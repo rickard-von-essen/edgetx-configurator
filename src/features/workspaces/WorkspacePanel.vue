@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import type { RawWorkspace, WorkspaceFile } from "./workspace";
+import BackupPanel from "../backups/BackupPanel.vue";
 
 const props = defineProps<{ workspace: RawWorkspace; busy: boolean }>();
 const emit = defineEmits<{ download: [file: WorkspaceFile] }>();
@@ -131,15 +132,8 @@ watch(
             </p>
         </section>
 
-        <section v-else-if="view === 'backup'" aria-labelledby="backup-heading" class="space-y-2">
-            <h4 id="backup-heading" class="font-semibold">Backup</h4>
-            <p>No backup archive has been created. Backup scopes and archive export are subsequent B01/B02 tasks.</p>
-            <p v-if="workspace.status === 'incomplete'" class="text-error">
-                This incomplete workspace must not be presented as a complete backup.
-            </p>
-        </section>
-
-        <section v-else aria-labelledby="restore-heading" class="space-y-2">
+        <BackupPanel v-show="view === 'backup'" :workspace="workspace" :active="view === 'backup'" :busy="busy" />
+        <section v-if="view === 'restore'" aria-labelledby="restore-heading" class="space-y-2">
             <h4 id="restore-heading" class="font-semibold">Restore</h4>
             <p>
                 Archive inspection and offline restore are subsequent B03/B04 tasks. Opening this view writes nothing to

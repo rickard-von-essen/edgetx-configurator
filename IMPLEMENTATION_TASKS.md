@@ -1,7 +1,8 @@
 # EdgeTX Configurator implementation backlog
 
-Status: F01 compatibility fixtures, F02 local access, F03 raw workspaces and the
-F04 qualified scalar-codec spike are implemented; remaining items are planned work. The application foundation is
+Status: F01 compatibility fixtures, F02 local access, F03 raw workspaces,
+F04 qualified scalar-codec spike and B01 backup scope/inventory review are
+implemented; remaining items are planned work. The application foundation is
 covered by [SETUP_TASKS.md](SETUP_TASKS.md). This backlog turns the Companion/Buddy
 replacement goal into incremental feature milestones.
 
@@ -23,17 +24,18 @@ editing and simulation, and Buddy firmware/SD-content workflows.
 
 ## Current application boundary
 
-At Configurator commit `9a43357`, the repository provides Vue 3, strict TypeScript,
-Vite, Nuxt UI/Tailwind, a minimal App/AppShell, component-test examples, browser
-smoke tests and CI. It has no EdgeTX domain model, codecs, file access,
-workspaces, backup/restore, model editor or hardware transport.
+The repository provides Vue 3, strict TypeScript, Vite, Nuxt UI/Tailwind,
+read-only local access, immutable RAM workspaces, a qualified verification-only
+scalar codec and backup scope/inventory review, with unit/browser tests and CI.
+Archive creation/inspection, offline restore, editing and hardware transport are
+not implemented.
 
 Keep the existing stack and checks. Introduce routing/shared state libraries only
 when actual workspace/navigation requirements justify them. Proposed feature
 locations include `src/features/workspaces`, `src/features/backups`,
 `src/features/models`, `src/features/updates`, `src/domain/edgetx` and
-`src/services/storage`; these are future boundaries, not existing directories
-or a requirement to create empty folders.
+`src/services/storage`. Workspace, backup-review, codec and storage boundaries
+now exist; the others remain proposals, not a requirement to create empty folders.
 
 Do not infer a Betaflight-style serial configuration protocol from the choice of
 UI stack. EdgeTX storage workflows and firmware flashing are separate concerns.
@@ -186,8 +188,8 @@ automatic persistent storage of user data or assumed radio identity.
 
 **Progress:** Immutable RAM snapshots retain relative paths, unknown/malformed
 files, empty directories, source metadata and diagnostics. Inventory is paginated,
-and Backup/Restore navigation explicitly reports that archive operations are not
-implemented. User-approved limits are 512 MiB total, 64 MiB/file, 20,000 entries
+and operation navigation separates inventory, B01 backup review and the
+unimplemented restore workflow. User-approved limits are 512 MiB total, 64 MiB/file, 20,000 entries
 and 64 nested directory levels. Unreadable/over-budget entries remain visible;
 entry/depth caps report unscanned regions and mark the workspace incomplete.
 Cancellation preserves the previous workspace. Downloads are detached from
@@ -234,6 +236,20 @@ confidence and warn that installed firmware is not captured.
 from a claimed full backup. Configuration exclusions are visible. Prevent
 overwriting known source files with the output; warn that the backup must be
 retained away from the radio/source tree. [S2-S3]
+
+**Progress:** Full-directory scope retains every raw entry. Configuration scope
+includes all `RADIO/` and `MODELS/` content plus the two declared root SD-pack
+metadata files; every exclusion remains visible in a filtered/paginated inventory.
+Sizes, empty directories and uncaptured bytes are shown. Incomplete captures
+block review in both scopes; individual files/opaque archives cannot qualify as
+directory backups. Profile confidence distinguishes file declarations, an
+explicit Pocket subset/checksum match, mismatch and unknown content without
+identifying hardware, validating models or altering bytes. Proposed archive names
+are checked against all recorded source names, with an outside-source retention
+acknowledgement. The eventual output location is not selected or checked yet.
+Unit/component and browser workflows cover scope membership, incomplete data,
+profile confidence, naming and review-state lifecycle. No archive or source-write
+operation is enabled; actual destination safety and archive creation remain B02.
 
 ### B02. Export a lossless, versioned backup archive
 

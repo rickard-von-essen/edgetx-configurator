@@ -7,9 +7,9 @@ to replace the [EdgeTX companion](https://github.com/EdgeTX/edgetx/tree/main/com
 The application follows the technology stack of the new [Betaflight Configurator](https://github.com/betaflight/betaflight-configurator).
 
 The repository currently provides an application shell, read-only local file
-and directory access, RAM-only raw workspaces with inventory/diagnostics,
-unchanged-file downloads, unit/component tests, browser smoke tests, code-style
-checks, and CI. The
+and directory access, RAM-only raw workspaces, backup scope/inventory review,
+a verification-only native YAML codec, unchanged-file downloads,
+unit/component tests, browser smoke tests, code-style checks, and CI. The
 [setup checklist](SETUP_TASKS.md) records the implementation scope and decisions.
 
 The [implementation backlog](IMPLEMENTATION_TASKS.md) covers planned backup/restore,
@@ -115,8 +115,9 @@ Run `npm run dev` and open `http://127.0.0.1:5173`.
 - **Download original** uses captured bytes even if the source changes afterward.
   The browser controls destination/completion; save outside the radio/SD card and
   verify the result. A file download or workspace snapshot is not a radio backup.
-- **Backup** and **Restore** provide operation navigation only. Archive creation,
-  inspection and offline restore are subsequent B01-B04 tasks.
+- **Backup** provides scope, inventory and source-profile review as described below.
+  Archive creation is not implemented. **Restore** remains navigation only;
+  archive inspection and offline restore are subsequent B02-B04 tasks.
 - **Cancel capture** preserves the previous workspace. Byte reads are abortable;
   an uncancellable directory metadata operation may need to finish first.
 - **Close workspace** releases the app's selection/snapshots without changing
@@ -148,6 +149,47 @@ Chromium coverage also reads nested origin-private filesystem handles and verifi
 that a later source edit does not alter captured downloads; it does not automate
 the OS picker itself. Firefox and WebKit cover file/download, workspace,
 navigation, cancellation and diagnostic workflows.
+
+### Backup scope and inventory review (B01)
+
+Open the SD-card root with **Select directory (read-only)**, then choose **Backup**.
+This step plans a backup; it does not create an archive or write any source files.
+
+- **Full-SD** includes every recorded file and directory, including custom,
+  unknown and malformed content. Coverage is only the selected directory tree,
+  not proof that the whole physical SD card was selected.
+- **Configuration only** includes all of `RADIO/` and `MODELS/`, including unknown
+  files, notes and metadata, plus root files `edgetx.sdcard.version` and
+  `edgetx.sdcard.target`. Sounds, scripts, images, logs, firmware files and other
+  root content are excluded. This is not a full or self-contained SD backup.
+- The inventory shows every inclusion/exclusion, source size, capture failure and
+  empty directory. Use the filter and pages to review all entries. An incomplete
+  capture blocks review readiness in either scope, even if an unreadable entry
+  would be excluded. Directories in an incomplete capture are not assumed empty.
+- **Optional source profile** defaults to unknown. Captured `RADIO/radio.yml`
+  declarations are informational; selecting Pocket ELRS/v2.12.4 explicitly
+  enables the F04 radio-file subset/checksum check. `format-match` does not
+  validate models or identify a physical radio. Unknown, mismatched and
+  unsupported content remains in the raw selection without conversion.
+- The proposed `.zip` filename must not match any recorded source filename or
+  directory name, including excluded entries. A separate acknowledgement requires
+  retaining the eventual backup away from the radio/source tree. No output
+  location has been selected; B02 must check the actual export destination.
+- Installed MCU, bootloader and RF-module firmware is **not captured**, even
+  when firmware files are present on the SD card. Individually selected files or
+  opaque `.etx`/ZIP archives cannot qualify as these directory backup scopes.
+
+Review choices survive Inventory/Backup/Restore navigation, but reset when the
+workspace changes. Profile inspection uses captured bytes, not a fresh source
+read. The raw workspace's content-validation state remains unchanged.
+**Review ready is not a retained or verified backup.** Archive creation is B02.
+
+Focused checks:
+
+```sh
+npm test -- tests/unit/BackupInventory.test.ts tests/unit/BackupProfile.test.ts tests/unit/BackupPanel.test.ts
+npm run test:smoke -- tests/smoke/backup-inventory.spec.ts
+```
 
 ### Native YAML scalar codec (F04)
 
@@ -226,7 +268,8 @@ rules. Unit/component tests live in `tests/unit/`; Playwright smoke tests live i
 `tests/smoke/`. Add focused behavior tests, not snapshots of implementation details.
 
 GitHub Actions runs formatting, lint, type checking, unit tests, and built-app
-smoke tests on pull requests and pushes to `main`. Git hooks are not required.
+smoke tests on pull requests and pushes to `main`. Its 20-minute job limit also
+covers browser/system-library installation. Git hooks are not required.
 `.github/mcp.json` configures interactive Playwright MCP browser tooling for
 Copilot CLI; it is separate from the automated `@playwright/test` suite.
 

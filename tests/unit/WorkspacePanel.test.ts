@@ -51,10 +51,10 @@ describe("WorkspacePanel", () => {
             files: Array.from({ length: 101 }, (_, index) => memoryFile(`file-${index}`, [])),
         });
         const wrapper = panel(workspace);
-        expect(wrapper.findAll("tbody tr")).toHaveLength(100);
+        expect(wrapper.findAll('[aria-label="Workspace inventory"] tbody tr')).toHaveLength(100);
         await wrapper.get('[aria-label="Next inventory page"]').trigger("click");
-        expect(wrapper.findAll("tbody tr")).toHaveLength(1);
-        expect(wrapper.get("tbody").text()).toContain("file-100");
+        expect(wrapper.findAll('[aria-label="Workspace inventory"] tbody tr')).toHaveLength(1);
+        expect(wrapper.get('[aria-label="Workspace inventory"] tbody').text()).toContain("file-100");
         await wrapper
             .findAll("button")
             .find((button) => button.text() === "Backup")!

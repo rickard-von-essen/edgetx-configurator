@@ -6,7 +6,7 @@ export function checkCaptureCancellation(signal?: AbortSignal): void {
     }
 }
 
-export function snapshotBlob(blob: Blob, signal?: AbortSignal): Promise<Blob> {
+export function readBlobBytes(blob: Blob, signal?: AbortSignal): Promise<ArrayBuffer> {
     checkCaptureCancellation(signal);
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -30,8 +30,7 @@ export function snapshotBlob(blob: Blob, signal?: AbortSignal): Promise<Blob> {
                 if (!(reader.result instanceof ArrayBuffer) || reader.result.byteLength !== blob.size) {
                     throw new Error("The source did not provide the expected binary file data.");
                 }
-                // Materialize bytes: retaining a File or slice alone can still depend on a changing disk file.
-                resolve(new Blob([reader.result], { type: blob.type }));
+                resolve(reader.result);
             } catch (error) {
                 reject(error);
             }
@@ -49,4 +48,11 @@ export function snapshotBlob(blob: Blob, signal?: AbortSignal): Promise<Blob> {
             reject(error);
         }
     });
+}
+
+export async function snapshotBlob(blob: Blob, signal?: AbortSignal): Promise<Blob> {
+    const bytes = await readBlobBytes(blob, signal);
+    checkCaptureCancellation(signal);
+    // Materialize bytes: retaining a File or slice alone can still depend on a changing disk file.
+    return new Blob([bytes], { type: blob.type });
 }
