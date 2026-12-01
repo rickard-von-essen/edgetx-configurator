@@ -7,7 +7,7 @@ to replace the [EdgeTX companion](https://github.com/EdgeTX/edgetx/tree/main/com
 The application follows the technology stack of the new [Betaflight Configurator](https://github.com/betaflight/betaflight-configurator).
 
 The repository currently provides an application shell, read-only local file
-and directory access, RAM-only raw workspaces, backup scope/inventory review,
+and directory access, RAM-only raw workspaces, backup scope/inventory review and ZIP export,
 a verification-only native YAML codec, unchanged-file downloads,
 unit/component tests, browser smoke tests, code-style checks, and CI. The
 [setup checklist](SETUP_TASKS.md) records the implementation scope and decisions.
@@ -115,9 +115,10 @@ Run `npm run dev` and open `http://127.0.0.1:5173`.
 - **Download original** uses captured bytes even if the source changes afterward.
   The browser controls destination/completion; save outside the radio/SD card and
   verify the result. A file download or workspace snapshot is not a radio backup.
-- **Backup** provides scope, inventory and source-profile review as described below.
-  Archive creation is not implemented. **Restore** remains navigation only;
-  archive inspection and offline restore are subsequent B02-B04 tasks.
+- **Backup** provides scope, inventory and source-profile review, followed by
+  archive generation and a separate download action as described below.
+  **Restore** remains navigation only; archive inspection and offline restore
+  are subsequent B03/B04 tasks.
 - **Cancel capture** preserves the previous workspace. Byte reads are abortable;
   an uncancellable directory metadata operation may need to finish first.
 - **Close workspace** releases the app's selection/snapshots without changing
@@ -153,7 +154,8 @@ navigation, cancellation and diagnostic workflows.
 ### Backup scope and inventory review (B01)
 
 Open the SD-card root with **Select directory (read-only)**, then choose **Backup**.
-This step plans a backup; it does not create an archive or write any source files.
+Review plans the backup without writing source files. Archive generation and
+download are separate B02 actions below.
 
 - **Full-SD** includes every recorded file and directory, including custom,
   unknown and malformed content. Coverage is only the selected directory tree,
@@ -174,7 +176,8 @@ This step plans a backup; it does not create an archive or write any source file
 - The proposed `.zip` filename must not match any recorded source filename or
   directory name, including excluded entries. A separate acknowledgement requires
   retaining the eventual backup away from the radio/source tree. No output
-  location has been selected; B02 must check the actual export destination.
+  location has been selected. Browser downloads cannot confirm the final location;
+  never save over the source or onto the radio/SD card.
 - Installed MCU, bootloader and RF-module firmware is **not captured**, even
   when firmware files are present on the SD card. Individually selected files or
   opaque `.etx`/ZIP archives cannot qualify as these directory backup scopes.
@@ -182,13 +185,64 @@ This step plans a backup; it does not create an archive or write any source file
 Review choices survive Inventory/Backup/Restore navigation, but reset when the
 workspace changes. Profile inspection uses captured bytes, not a fresh source
 read. The raw workspace's content-validation state remains unchanged.
-**Review ready is not a retained or verified backup.** Archive creation is B02.
+**Review ready is not a retained or verified backup.**
 
 Focused checks:
 
 ```sh
 npm test -- tests/unit/BackupInventory.test.ts tests/unit/BackupProfile.test.ts tests/unit/BackupPanel.test.ts
 npm run test:smoke -- tests/smoke/backup-inventory.spec.ts
+```
+
+### Lossless backup archive export (B02)
+
+After reviewing a complete directory selection, choose **Create backup archive**.
+This generates a ZIP in RAM; it does not start a download or confirm a saved backup.
+Then choose **Download backup archive**, save outside the source/radio tree, and
+verify the file. The browser controls the actual destination and download
+completion; the app reports only a download request, never confirmed retention.
+
+- Container version **1** uses root `manifest.json` and a separate `payload/`
+  namespace. Manifest entries record original paths, file sizes, SHA-256 digests
+  and captured modification times where available. It also records scope,
+  capture window, selected-directory coverage, generator version, every
+  configuration exclusion and source-profile confidence. Physical identity,
+  content compatibility and authenticity remain unverified.
+- Every included file is stored **without compression or modification**. Unknown,
+  malformed, empty and binary files survive; directory entries preserve empty
+  folders. A source file named `manifest.json` is stored under `payload/`, not
+  confused with container metadata. ZIP timestamps are generation metadata;
+  original captured file times are in the manifest.
+- Generation uses incremental ZIP output and hashes **one captured file at a
+  time**. It inherits the 512 MiB payload, 64 MiB/file, 20,000-entry and 64-level
+  capture bounds. Additional limits are **4096 UTF-8 bytes per relative path**
+  and **16 MiB of manifest metadata**; output is bounded by payload, manifest and
+  worst-case ZIP-header overhead. Exceeding a bound fails explicitly without
+  dropping or rewriting entries.
+- This is bounded **in-memory** generation, not streaming to disk. The raw
+  workspace, generated archive, temporary file read and hash buffers can coexist.
+  It does not assume every SD card fits in memory. SHA-256 needs a supporting
+  browser on HTTPS or localhost.
+- **Cancel archive generation** discards partial output. An active SHA-256
+  operation may need to finish before cancellation completes. Source selection,
+  closing and navigation are disabled during generation/download.
+- Changing scope, profile, filename, retention acknowledgement or source releases
+  the app's generated archive. **Discard generated archive** also releases it.
+  A previously requested browser download remains controlled by the browser.
+  Closing/reloading does not automatically persist workspaces or generated ZIPs.
+
+SHA-256 detects changed payload bytes; it does **not** authenticate the source.
+Unit tests and downloaded-archive browser tests independently reopen every
+generated payload and compare its bytes/digest, including empty/binary files and
+directories. **User-facing archive import/inspection is B03; offline restore is
+B04.** Opening ZIP/.etx files still treats them as opaque source files. This is not
+a Companion document, installed-firmware backup or enabled radio restore.
+
+Focused checks:
+
+```sh
+npm test -- tests/unit/BackupArchive.test.ts tests/unit/BackupPanel.test.ts tests/unit/LocalFilesPanel.test.ts
+npm run test:smoke -- tests/smoke/backup-export.spec.ts
 ```
 
 ### Native YAML scalar codec (F04)
@@ -249,7 +303,7 @@ To reproduce the verification when changing the codec:
 
 The timer is an explicitly synthetic seed added for this check: its existing
 start scalar changes from 30 to 60 seconds. It is not a radio-generated timer
-fixture. The helper uses Vite's TS loader and dev-only `fflate` ZIP tooling,
+fixture. The helper uses Vite's TS loader and the pinned `fflate` ZIP library,
 closes its loader, and writes only generated artifacts under the ignored
 `test-results/` directory. **Never write these synthetic-calibration artifacts
 to a radio or replace the reviewed corpus with them.**

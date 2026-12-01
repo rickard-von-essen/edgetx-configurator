@@ -6,6 +6,7 @@ import { LocalAccessError } from "../../src/services/storage/local";
 import { memoryDirectory } from "./helpers/memoryStorage";
 import * as workspaceStorage from "../../src/features/workspaces/workspace";
 import type { LocalDirectory } from "../../src/services/storage/local";
+import * as backupArchive from "../../src/features/backups/archive";
 
 enableAutoUnmount(afterEach);
 afterEach(() => vi.restoreAllMocks());
@@ -165,5 +166,50 @@ describe("LocalFilesPanel", () => {
         await flushPromises();
 
         expect(capture).not.toHaveBeenCalled();
+    });
+
+    it("prevents source replacement/closing during archive generation and restores controls after cancellation", async () => {
+        vi.spyOn(browserStorage, "selectDirectory").mockResolvedValue(memoryDirectory("SD", []));
+        vi.spyOn(backupArchive, "generateBackup").mockImplementation(
+            (_workspace, options) =>
+                new Promise((_resolve, reject) => {
+                    options.signal?.addEventListener("abort", () =>
+                        reject(new DOMException("Cancelled", "AbortError")),
+                    );
+                }),
+        );
+        const wrapper = panel();
+        await wrapper.findAll("button")[0]!.trigger("click");
+        await flushPromises();
+        await wrapper
+            .findAll("button")
+            .find((button) => button.text() === "Backup")!
+            .trigger("click");
+        await wrapper.get('input[type="checkbox"]').setValue(true);
+        await vi.waitFor(() =>
+            expect(wrapper.get('[aria-label="Backup review readiness"]').text()).toContain("satisfied"),
+        );
+        await wrapper
+            .findAll("button")
+            .find((button) => button.text() === "Create backup archive")!
+            .trigger("click");
+        expect(wrapper.get("input[type=file]").attributes("disabled")).toBeDefined();
+        expect(
+            wrapper
+                .findAll("button")
+                .find((button) => button.text() === "Close workspace")!
+                .attributes("disabled"),
+        ).toBeDefined();
+        await wrapper
+            .findAll("button")
+            .find((button) => button.text() === "Cancel archive generation")!
+            .trigger("click");
+        await vi.waitFor(() => expect(wrapper.get("input[type=file]").attributes("disabled")).toBeUndefined());
+        expect(
+            wrapper
+                .findAll("button")
+                .find((button) => button.text() === "Close workspace")!
+                .attributes("disabled"),
+        ).toBeUndefined();
     });
 });

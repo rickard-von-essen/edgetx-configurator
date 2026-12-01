@@ -131,6 +131,8 @@ describe("backup scopes and complete inventory", () => {
         expect(backupFilenameIssue(workspace, "old-backup.zip")).toContain("matches");
         expect(backupFilenameIssue(workspace, "../new.zip")).toContain("path separators");
         expect(backupFilenameIssue(workspace, "new\u007f.zip")).toContain("control characters");
+        expect(backupFilenameIssue(workspace, "CON.zip")).toContain("portable");
+        expect(backupFilenameIssue(workspace, "new?.zip")).toContain("portable");
         expect(backupFilenameIssue(workspace, "native.etx")).toContain("Use .zip");
         expect(backupFilenameIssue(workspace, "a".repeat(256) + ".zip")).toContain("too long");
         expect(backupFilenameIssue(workspace, "new-backup.zip")).toBeUndefined();

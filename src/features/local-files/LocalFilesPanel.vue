@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, shallowRef } from "vue";
+import { computed, onBeforeUnmount, ref, shallowRef } from "vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import { directoryCapability, downloadOriginal, selectDirectory } from "../../services/storage/browser";
 import { accessError, filesFromSelection } from "../../services/storage/local";
@@ -10,6 +10,8 @@ import type { RawWorkspace, WorkspaceFile, WorkspaceSource } from "../workspaces
 const capability = directoryCapability();
 const workspace = shallowRef<RawWorkspace>();
 const busy = ref(false);
+const backupBusy = ref(false);
+const operationBusy = computed(() => busy.value || backupBusy.value);
 const capturing = ref(false);
 const cancelling = ref(false);
 const status = ref("");
@@ -149,7 +151,7 @@ function closeWorkspace() {
                 id="local-file-input"
                 type="file"
                 multiple
-                :disabled="busy"
+                :disabled="operationBusy"
                 class="block w-full rounded-md border border-default p-3"
                 @change="selectFiles"
                 @cancel="cancelFiles"
@@ -158,7 +160,7 @@ function closeWorkspace() {
 
         <div class="space-y-2">
             <UButton
-                :disabled="!capability.available || busy"
+                :disabled="!capability.available || operationBusy"
                 aria-describedby="directory-capability"
                 @click="openDirectory"
             >
@@ -168,8 +170,14 @@ function closeWorkspace() {
         </div>
 
         <UButton v-if="capturing" :disabled="cancelling" @click="cancelCapture">Cancel capture</UButton>
-        <WorkspacePanel v-if="workspace" :workspace="workspace" :busy="busy" @download="download" />
-        <UButton v-if="workspace" variant="outline" color="neutral" :disabled="busy" @click="closeWorkspace">
+        <WorkspacePanel
+            v-if="workspace"
+            :workspace="workspace"
+            :busy="operationBusy"
+            @download="download"
+            @backup-busy="backupBusy = $event"
+        />
+        <UButton v-if="workspace" variant="outline" color="neutral" :disabled="operationBusy" @click="closeWorkspace">
             Close workspace
         </UButton>
         <p role="status" aria-live="polite">{{ status }}</p>

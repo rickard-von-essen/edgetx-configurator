@@ -7,8 +7,13 @@ import type { BackupScope } from "./inventory";
 import { inspectBackupProfile } from "./profileConfidence";
 import type { ProfileConfidence } from "./profileConfidence";
 import type { RawWorkspace } from "../workspaces/workspace";
+import { generateBackup, BACKUP_LIMITS } from "./archive";
+import type { GeneratedBackup } from "./archive";
+import { downloadOriginal } from "../../services/storage/browser";
+import { accessError } from "../../services/storage/local";
 
 const props = defineProps<{ workspace: RawWorkspace; active: boolean; busy: boolean }>();
+const emit = defineEmits<{ busy: [value: boolean] }>();
 const scope = ref<BackupScope>("full");
 const filename = ref("edgetx-backup.zip");
 const outsideSource = ref(false);
@@ -19,6 +24,16 @@ const profileLoading = ref(false);
 const profileInfo = shallowRef<ProfileConfidence>();
 let generation = 0;
 let controller: AbortController | undefined;
+const generating = ref(false);
+const downloading = ref(false);
+const archive = shallowRef<GeneratedBackup>();
+const archiveStatus = ref("");
+const archiveError = ref("");
+const progressPath = ref("");
+let archiveGeneration = 0;
+let archiveController: AbortController | undefined;
+let disposed = false;
+const operationBusy = computed(() => props.busy || generating.value || downloading.value);
 
 const inventory = computed(() => backupInventory(props.workspace, scope.value));
 const filenameIssue = computed(() => backupFilenameIssue(props.workspace, filename.value));
@@ -31,12 +46,24 @@ const pages = computed(() => Math.max(1, Math.ceil(rows.value.length / 100)));
 const visibleRows = computed(() => rows.value.slice(page.value * 100, (page.value + 1) * 100));
 const reviewReady = computed(
     () =>
-        !props.busy &&
+        !operationBusy.value &&
         !profileLoading.value &&
         !inventory.value.blockers.length &&
         !filenameIssue.value &&
         outsideSource.value,
 );
+watch([generating, downloading], () => emit("busy", generating.value || downloading.value));
+watch([() => props.workspace, scope, filename, profileId, outsideSource], () => {
+    const hadArchive = Boolean(archive.value) || generating.value;
+    archiveGeneration++;
+    archiveController?.abort();
+    archiveController = undefined;
+    generating.value = false;
+    downloading.value = false;
+    archive.value = undefined;
+    archiveError.value = "";
+    archiveStatus.value = hadArchive ? "Backup choices changed. No generated archive is retained in the app." : "";
+});
 
 watch(
     () => props.workspace,
@@ -85,16 +112,112 @@ watch(
     { immediate: true },
 );
 onBeforeUnmount(() => {
+    disposed = true;
     generation++;
     controller?.abort();
+    archiveGeneration++;
+    archiveController?.abort();
+    archive.value = undefined;
+    emit("busy", false);
 });
+
+async function createArchive() {
+    if (!reviewReady.value) {
+        archiveError.value =
+            "Resolve the backup review blockers and retention acknowledgement before generating an archive.";
+        return;
+    }
+    const current = ++archiveGeneration;
+    const capture = new AbortController();
+    archiveController = capture;
+    archive.value = undefined;
+    archiveError.value = "";
+    progressPath.value = "";
+    archiveStatus.value = "Generating an archive in RAM. No backup has been saved.";
+    generating.value = true;
+    try {
+        const result = await generateBackup(props.workspace, {
+            scope: scope.value,
+            filename: filename.value,
+            outsideSource: outsideSource.value,
+            selectedProfileId: profileId.value || undefined,
+            signal: capture.signal,
+            onProgress(progress) {
+                if (current !== archiveGeneration || disposed) return;
+                progressPath.value = progress.currentPath;
+                archiveStatus.value = `Processed ${progress.processedEntries}/${progress.totalEntries} entries; ${progress.payloadBytes} payload bytes. No backup has been saved.`;
+            },
+        });
+        if (current !== archiveGeneration || disposed) return;
+        archive.value = result;
+        archiveStatus.value =
+            "Archive generated in RAM, not saved. Use Download backup archive, then verify the saved file.";
+    } catch (error) {
+        if (current !== archiveGeneration || disposed) return;
+        archiveStatus.value = capture.signal.aborted ? "Archive generation cancelled. No backup was saved." : "";
+        if (!capture.signal.aborted) {
+            archiveError.value =
+                error instanceof Error ? error.message : "Archive generation failed. No backup was saved.";
+        }
+    } finally {
+        if (current === archiveGeneration) {
+            generating.value = false;
+            archiveController = undefined;
+            progressPath.value = "";
+        }
+    }
+}
+
+function cancelArchive() {
+    archiveStatus.value =
+        "Cancellation requested. The current SHA-256 operation may need to finish. No backup has been saved.";
+    archiveController?.abort();
+}
+
+async function downloadArchive() {
+    const result = archive.value;
+    if (!result || operationBusy.value) {
+        archiveError.value = "Create an archive and wait for the current operation before downloading.";
+        return;
+    }
+    const current = archiveGeneration;
+    archiveError.value = "";
+    downloading.value = true;
+    try {
+        await downloadOriginal({
+            name: result.filename,
+            size: result.blob.size,
+            type: result.blob.type,
+            async getBlob() {
+                return result.blob;
+            },
+        });
+        if (current !== archiveGeneration || disposed) return;
+        archiveStatus.value =
+            "Download requested. Save outside the source/radio tree and verify the file. The app cannot confirm the save or destination; retention and archive verification remain unconfirmed.";
+    } catch (error) {
+        if (current !== archiveGeneration || disposed) return;
+        archiveError.value = accessError(error, "download the backup archive").message;
+        archiveStatus.value = "The download request failed. No saved backup is confirmed; you can retry the download.";
+    } finally {
+        if (current === archiveGeneration) downloading.value = false;
+    }
+}
+
+function discardArchive() {
+    archive.value = undefined;
+    archiveStatus.value =
+        "Generated archive released from the app. Any requested download remains controlled by your browser.";
+    archiveError.value = "";
+}
 </script>
 
 <template>
     <section aria-labelledby="backup-heading" class="space-y-4">
         <h4 id="backup-heading" class="font-semibold">Backup scope and inventory</h4>
-        <p>No backup archive has been created. Archive creation is the subsequent B02 task.</p>
-        <fieldset :disabled="busy" class="space-y-2">
+        <p v-if="!archive">No backup archive has been created for the current review.</p>
+        <p>Backup ZIPs are distinct from Companion .etx documents. No source or radio files are written.</p>
+        <fieldset :disabled="operationBusy" class="space-y-2">
             <legend class="font-medium">Backup scope</legend>
             <label class="flex items-start gap-2">
                 <input v-model="scope" type="radio" value="full" name="backup-scope" />
@@ -144,7 +267,7 @@ onBeforeUnmount(() => {
             <select
                 id="backup-profile"
                 v-model="profileId"
-                :disabled="busy"
+                :disabled="operationBusy"
                 class="rounded-md border border-default bg-default p-2"
             >
                 <option value="">Unknown / no profile selected</option>
@@ -167,27 +290,55 @@ onBeforeUnmount(() => {
             <input
                 id="backup-filename"
                 v-model="filename"
-                :disabled="busy"
+                :disabled="operationBusy"
                 type="text"
                 maxlength="255"
                 aria-describedby="backup-filename-help"
                 class="w-full rounded-md border border-default p-2"
             />
             <p id="backup-filename-help" class="text-sm text-muted">
-                Checks all recorded source names, including excluded entries. No output location is selected or written
-                yet.
+                Checks all recorded source names, including excluded entries. Browser downloads do not let the app check
+                the final destination; save outside the source and radio/SD card.
             </p>
             <p v-if="filenameIssue" class="text-error">{{ filenameIssue }}</p>
             <label class="flex items-start gap-2">
-                <input v-model="outsideSource" :disabled="busy" type="checkbox" />
+                <input v-model="outsideSource" :disabled="operationBusy" type="checkbox" />
                 <span>I will retain the backup outside this source directory and radio/SD card.</span>
             </label>
             <p aria-label="Backup review readiness">
                 {{
                     reviewReady
-                        ? "Inventory and filename review requirements are satisfied; archive creation still requires B02."
-                        : "Backup review is blocked or incomplete. No archive has been created."
+                        ? "Inventory and filename review requirements are satisfied; you can generate an archive."
+                        : "Backup review is blocked, incomplete or an operation is in progress."
                 }}
+            </p>
+        </div>
+
+        <div class="space-y-2">
+            <p class="text-sm text-muted">
+                Stored ZIP entries use original bytes without compression. Generation hashes one file at a time, within
+                {{ BACKUP_LIMITS.maxTotalBytes / (1024 * 1024) }} MiB payload and
+                {{ BACKUP_LIMITS.maxFileBytes / (1024 * 1024) }} MiB/file. Raw and generated blobs coexist in RAM; this
+                is not a disk-streaming or automatic-save operation.
+            </p>
+            <div class="flex flex-wrap gap-2">
+                <UButton :disabled="!reviewReady" @click="createArchive">Create backup archive</UButton>
+                <UButton v-if="generating" @click="cancelArchive">Cancel archive generation</UButton>
+                <UButton v-if="archive" :disabled="operationBusy" @click="downloadArchive"
+                    >Download backup archive</UButton
+                >
+                <UButton v-if="archive" :disabled="operationBusy" @click="discardArchive"
+                    >Discard generated archive</UButton
+                >
+            </div>
+            <p v-if="archive">Archive: {{ archive.filename }}; {{ archive.blob.size }} ZIP bytes.</p>
+            <p v-if="progressPath" class="break-all">Current entry: {{ progressPath }}</p>
+            <p v-if="archiveStatus" role="status" aria-live="polite" aria-label="Backup export status">
+                {{ archiveStatus }}
+            </p>
+            <p v-if="archiveError" role="alert" class="text-error">{{ archiveError }}</p>
+            <p class="text-sm text-muted">
+                SHA-256 digests provide integrity, not authenticity. Reopening/inspection is B03; restore is B04.
             </p>
         </div>
 

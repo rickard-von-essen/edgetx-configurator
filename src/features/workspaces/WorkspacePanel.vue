@@ -5,7 +5,7 @@ import type { RawWorkspace, WorkspaceFile } from "./workspace";
 import BackupPanel from "../backups/BackupPanel.vue";
 
 const props = defineProps<{ workspace: RawWorkspace; busy: boolean }>();
-const emit = defineEmits<{ download: [file: WorkspaceFile] }>();
+const emit = defineEmits<{ download: [file: WorkspaceFile]; backupBusy: [value: boolean] }>();
 const view = ref<"inventory" | "backup" | "restore">("inventory");
 const page = ref(0);
 const pageSize = 100;
@@ -60,9 +60,11 @@ watch(
         </ul>
 
         <nav aria-label="Workspace operations" class="flex flex-wrap gap-2">
-            <UButton :aria-pressed="view === 'inventory'" @click="view = 'inventory'">Inventory</UButton>
-            <UButton :aria-pressed="view === 'backup'" @click="view = 'backup'">Backup</UButton>
-            <UButton :aria-pressed="view === 'restore'" @click="view = 'restore'">Restore</UButton>
+            <UButton :disabled="busy" :aria-pressed="view === 'inventory'" @click="view = 'inventory'"
+                >Inventory</UButton
+            >
+            <UButton :disabled="busy" :aria-pressed="view === 'backup'" @click="view = 'backup'">Backup</UButton>
+            <UButton :disabled="busy" :aria-pressed="view === 'restore'" @click="view = 'restore'">Restore</UButton>
         </nav>
 
         <section v-if="view === 'inventory'" aria-labelledby="inventory-heading" class="space-y-3">
@@ -132,7 +134,13 @@ watch(
             </p>
         </section>
 
-        <BackupPanel v-show="view === 'backup'" :workspace="workspace" :active="view === 'backup'" :busy="busy" />
+        <BackupPanel
+            v-show="view === 'backup'"
+            :workspace="workspace"
+            :active="view === 'backup'"
+            :busy="busy"
+            @busy="emit('backupBusy', $event)"
+        />
         <section v-if="view === 'restore'" aria-labelledby="restore-heading" class="space-y-2">
             <h4 id="restore-heading" class="font-semibold">Restore</h4>
             <p>

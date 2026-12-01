@@ -1,8 +1,8 @@
 # EdgeTX Configurator implementation backlog
 
 Status: F01 compatibility fixtures, F02 local access, F03 raw workspaces,
-F04 qualified scalar-codec spike and B01 backup scope/inventory review are
-implemented; remaining items are planned work. The application foundation is
+F04 qualified scalar-codec spike, B01 backup review and B02 lossless ZIP export
+are implemented; remaining items are planned work. The application foundation is
 covered by [SETUP_TASKS.md](SETUP_TASKS.md). This backlog turns the Companion/Buddy
 replacement goal into incremental feature milestones.
 
@@ -26,9 +26,9 @@ editing and simulation, and Buddy firmware/SD-content workflows.
 
 The repository provides Vue 3, strict TypeScript, Vite, Nuxt UI/Tailwind,
 read-only local access, immutable RAM workspaces, a qualified verification-only
-scalar codec and backup scope/inventory review, with unit/browser tests and CI.
-Archive creation/inspection, offline restore, editing and hardware transport are
-not implemented.
+scalar codec, backup scope/inventory review and lossless ZIP generation/download,
+with unit/browser tests and CI. Archive inspection, offline restore, editing and
+hardware transport are not implemented.
 
 Keep the existing stack and checks. Introduce routing/shared state libraries only
 when actual workspace/navigation requirements justify them. Proposed feature
@@ -246,10 +246,10 @@ directory backups. Profile confidence distinguishes file declarations, an
 explicit Pocket subset/checksum match, mismatch and unknown content without
 identifying hardware, validating models or altering bytes. Proposed archive names
 are checked against all recorded source names, with an outside-source retention
-acknowledgement. The eventual output location is not selected or checked yet.
+acknowledgement. Browser downloads cannot confirm the final output location.
 Unit/component and browser workflows cover scope membership, incomplete data,
-profile confidence, naming and review-state lifecycle. No archive or source-write
-operation is enabled; actual destination safety and archive creation remain B02.
+profile confidence, naming and review-state lifecycle. B02 adds archive generation
+and download without enabling source writes or claiming confirmed browser saves.
 
 ### B02. Export a lossless, versioned backup archive
 
@@ -264,6 +264,20 @@ fits in browser memory.
 binary files. Unknown files and directories survive. Cancellation/download
 failure is not reported as a retained backup; distinguish archive generation
 from confirmed persistence. Digests provide integrity, not authenticity.
+
+**Progress:** Version-1 ZIP export uses `manifest.json` and `payload/` with original
+bytes/paths, explicit directory records and SHA-256 per file. Scope, exclusions,
+capture provenance and unverified source-profile confidence are retained.
+Pinned `fflate` is now a runtime dependency; stored entries avoid compression
+buffers and output is collected incrementally as blobs. Generation hashes one
+captured file at a time with cancellation/progress and finite entry, payload,
+path, manifest and output limits. Raw and generated data still coexist in RAM;
+there is no disk-streaming or automatic save. A separate browser download action
+reports only a request, with filename guards and outside-source retention advice.
+Choice/source changes release generated output. Unit and downloaded-archive
+browser checks reopen payloads and independently compare bytes/digests, including
+empty/binary files, unknown content and empty directories. User-facing archive
+inspection and offline restore remain B03/B04; no radio/source writes are enabled.
 
 ### B03. Inspect backups and preview a restore without writes
 

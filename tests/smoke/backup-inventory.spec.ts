@@ -20,7 +20,7 @@ test("does not treat an opaque selected file as a complete SD backup", async ({ 
 
     await expect(page.getByRole("list", { name: "Backup review blockers" })).toContainText("Individual files");
     await expect(page.getByLabel("Backup review readiness")).toContainText("blocked");
-    await expect(page.getByText("No backup archive has been created.", { exact: false })).toBeVisible();
+    await expect(page.getByText("No backup archive has been created", { exact: false })).toBeVisible();
 });
 
 test("reviews directory scopes, exclusions, explicit profile checks and source-name collision guards", async ({
@@ -75,7 +75,7 @@ test("reviews directory scopes, exclusions, explicit profile checks and source-n
     await expect(page.getByLabel("Backup review readiness")).toContainText("blocked");
     await page.getByLabel("Proposed archive filename").fill("new-backup.zip");
     await expect(page.getByLabel("Backup review readiness")).toContainText("satisfied");
-    await expect(page.getByText("No backup archive has been created.", { exact: false })).toBeVisible();
+    await expect(page.getByText("No backup archive has been created", { exact: false })).toBeVisible();
     await page.getByRole("button", { name: "Inventory", exact: true }).click();
     await page.getByRole("button", { name: "Backup", exact: true }).click();
     await expect(page.getByRole("radio", { name: /Configuration only/ })).toBeChecked();

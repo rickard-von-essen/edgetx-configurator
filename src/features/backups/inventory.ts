@@ -89,7 +89,7 @@ export function backupInventory(workspace: RawWorkspace, scope: BackupScope): Ba
     const warnings = [
         "Only the selected directory tree is covered; the app cannot prove it is the entire SD card.",
         "Installed MCU, bootloader and RF-module firmware are not captured, even when firmware files exist in the tree.",
-        "This review creates no archive and writes nothing to the source.",
+        "Archive generation uses captured bytes and writes nothing to the source. A generated archive is not a confirmed save.",
     ];
     if (workspace.source.kind !== "directory") {
         blockers.push(
@@ -143,6 +143,16 @@ export function backupFilenameIssue(workspace: RawWorkspace, name: string): stri
         return "Use a filename without path separators or control characters.";
     }
     if (!/\.zip$/i.test(name)) return "Use .zip for a Configurator backup, not the native Companion .etx format.";
+    if (
+        /[<>:"|?*]/u.test(name) ||
+        /[ .]$/u.test(name) ||
+        /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:[ .]|$)/i.test(name)
+    ) {
+        return "Use a portable archive filename without reserved characters, device names or trailing spaces/dots.";
+    }
+    if (new TextDecoder().decode(new TextEncoder().encode(name)) !== name) {
+        return "The archive filename cannot be preserved as UTF-8.";
+    }
     if (new TextEncoder().encode(name).byteLength > 255) return "The output filename is too long for a portable file.";
     if (workspace.entries.some((entry) => portableName(entry.name) === portableName(name))) {
         return "That name matches a recorded source file or directory. Choose a distinct backup filename.";

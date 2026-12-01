@@ -14,7 +14,7 @@ test("keeps malformed/unknown files accessible and navigates without executing b
     await expect(inventory).toContainText("Captured, unvalidated");
     await expect(page.getByText("Unverified. No board or firmware version has been inferred.")).toBeVisible();
     await page.getByRole("button", { name: "Backup", exact: true }).click();
-    await expect(page.getByText("No backup archive has been created.", { exact: false })).toBeVisible();
+    await expect(page.getByText("No backup archive has been created", { exact: false })).toBeVisible();
     await page.getByRole("button", { name: "Restore", exact: true }).click();
     await expect(page.getByText("Opening this view writes nothing", { exact: false })).toBeVisible();
     await page.getByRole("button", { name: "Inventory", exact: true }).click();
