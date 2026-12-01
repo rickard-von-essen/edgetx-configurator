@@ -144,8 +144,9 @@ watch(
         <section v-if="view === 'restore'" aria-labelledby="restore-heading" class="space-y-2">
             <h4 id="restore-heading" class="font-semibold">Restore</h4>
             <p>
-                Archive inspection and offline restore are subsequent B03/B04 tasks. Opening this view writes nothing to
-                your source or radio.
+                Opening this view writes nothing to your source or radio. Use the dedicated
+                <a href="#backup-inspection" class="underline">backup inspection and restore preview</a>
+                below to verify a saved Configurator backup. Offline reconstruction remains B04.
             </p>
         </section>
     </section>

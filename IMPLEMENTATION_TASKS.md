@@ -1,8 +1,8 @@
 # EdgeTX Configurator implementation backlog
 
 Status: F01 compatibility fixtures, F02 local access, F03 raw workspaces,
-F04 qualified scalar-codec spike, B01 backup review and B02 lossless ZIP export
-are implemented; remaining items are planned work. The application foundation is
+F04 qualified scalar-codec spike, B01 backup review, B02 ZIP export and B03 read-only
+inspection are implemented; remaining items are planned work. The application foundation is
 covered by [SETUP_TASKS.md](SETUP_TASKS.md). This backlog turns the Companion/Buddy
 replacement goal into incremental feature milestones.
 
@@ -26,8 +26,8 @@ editing and simulation, and Buddy firmware/SD-content workflows.
 
 The repository provides Vue 3, strict TypeScript, Vite, Nuxt UI/Tailwind,
 read-only local access, immutable RAM workspaces, a qualified verification-only
-scalar codec, backup scope/inventory review and lossless ZIP generation/download,
-with unit/browser tests and CI. Archive inspection, offline restore, editing and
+scalar codec, backup scope/inventory review, lossless ZIP generation/download
+and verified restore preview, with unit/browser tests and CI. Offline restore, editing and
 hardware transport are not implemented.
 
 Keep the existing stack and checks. Introduce routing/shared state libraries only
@@ -277,7 +277,7 @@ reports only a request, with filename guards and outside-source retention advice
 Choice/source changes release generated output. Unit and downloaded-archive
 browser checks reopen payloads and independently compare bytes/digests, including
 empty/binary files, unknown content and empty directories. User-facing archive
-inspection and offline restore remain B03/B04; no radio/source writes are enabled.
+inspection is implemented in B03; offline restore remains B04. No radio/source writes are enabled.
 
 ### B03. Inspect backups and preview a restore without writes
 
@@ -290,6 +290,22 @@ duplicates/case collisions, corrupt/truncated data and unsafe expansion.
 **Acceptance/tests:** Inspection never requests write permission. Bad archives
 cannot reach the restore stage. Unknown schema/container variants get an explicit
 unsupported state; avoid treating any ZIP as a native `.etx` document.
+
+**Progress:** A standalone read-only selector verifies Configurator version-1
+stored ZIP32 archives using bounded range reads. It checks central/local layout,
+flags, attributes, names, data descriptors, CRC-32 values, schema/scope/tree
+consistency and every payload SHA-256 before publishing detached verified blobs.
+Traversal, duplicates/case/Unicode aliases, links, overlaps, hidden/unlisted data,
+size conflicts and corrupt/truncated archives are rejected. Unknown schema/
+container variants and compressed/encrypted/ZIP64/extended ZIPs report
+unsupported without expansion. Strict bounded JSON rejects duplicate keys and
+excessive depth/nodes. The paginated preview shows included files/directories,
+scope, exclusions and archived profile claims without implying authenticity,
+hardware identity or model compatibility. Cancellation and replacement discard
+partial/stale previews; source selection/export are gated during inspection.
+Unit/browser checks cover B02 round trips and malformed archives without requesting
+directory/write permission. No destination selection, offline reconstruction or
+radio apply is enabled.
 
 ### B04. Restore into a new offline working folder
 

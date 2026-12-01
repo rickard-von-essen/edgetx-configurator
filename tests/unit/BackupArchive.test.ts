@@ -162,6 +162,9 @@ describe("lossless versioned backup export", () => {
         await expect(
             generateBackup({ ...workspace, entries: [{ ...entry, path: "missing/file.dat" }] }, options),
         ).rejects.toThrow("Missing or conflicting");
+        await expect(
+            generateBackup({ ...workspace, entries: [{ ...entry, path: "C:file.dat" }] }, options),
+        ).rejects.toThrow("relative path");
     });
 
     it("reports unavailable hashing and byte-read failures explicitly", async () => {

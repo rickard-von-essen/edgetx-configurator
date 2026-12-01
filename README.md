@@ -7,7 +7,8 @@ to replace the [EdgeTX companion](https://github.com/EdgeTX/edgetx/tree/main/com
 The application follows the technology stack of the new [Betaflight Configurator](https://github.com/betaflight/betaflight-configurator).
 
 The repository currently provides an application shell, read-only local file
-and directory access, RAM-only raw workspaces, backup scope/inventory review and ZIP export,
+and directory access, RAM-only raw workspaces, backup scope/inventory review,
+ZIP export and verified read-only restore previews,
 a verification-only native YAML codec, unchanged-file downloads,
 unit/component tests, browser smoke tests, code-style checks, and CI. The
 [setup checklist](SETUP_TASKS.md) records the implementation scope and decisions.
@@ -117,8 +118,8 @@ Run `npm run dev` and open `http://127.0.0.1:5173`.
   verify the result. A file download or workspace snapshot is not a radio backup.
 - **Backup** provides scope, inventory and source-profile review, followed by
   archive generation and a separate download action as described below.
-  **Restore** remains navigation only; archive inspection and offline restore
-  are subsequent B03/B04 tasks.
+  **Restore** links to the dedicated backup inspection/preview panel.
+  Offline reconstruction is a subsequent B04 task.
 - **Cancel capture** preserves the previous workspace. Byte reads are abortable;
   an uncancellable directory metadata operation may need to finish first.
 - **Close workspace** releases the app's selection/snapshots without changing
@@ -234,14 +235,67 @@ completion; the app reports only a download request, never confirmed retention.
 SHA-256 detects changed payload bytes; it does **not** authenticate the source.
 Unit tests and downloaded-archive browser tests independently reopen every
 generated payload and compare its bytes/digest, including empty/binary files and
-directories. **User-facing archive import/inspection is B03; offline restore is
-B04.** Opening ZIP/.etx files still treats them as opaque source files. This is not
+directories. **Read-only inspection is available below; offline restore is
+B04.** The ordinary raw workspace selector still treats ZIP/.etx files as opaque
+source files. This is not
 a Companion document, installed-firmware backup or enabled radio restore.
 
 Focused checks:
 
 ```sh
 npm test -- tests/unit/BackupArchive.test.ts tests/unit/BackupPanel.test.ts tests/unit/LocalFilesPanel.test.ts
+npm run test:smoke -- tests/smoke/backup-export.spec.ts
+```
+
+### Backup inspection and restore preview (B03)
+
+Use **Select backup archive for inspection** in the standalone inspection panel,
+then choose **Inspect backup archive**. It is available without opening a raw
+workspace. The raw workspace's Restore view links to the same panel.
+Selection alone does not validate an archive. Only complete verification produces
+the **Verified restore inventory**; an invalid, cancelled or newly selected
+archive never retains an old preview as if it were the new result.
+
+- The supported container is Configurator version **1**, using **stored
+  (uncompressed), unencrypted ZIP32** entries as produced by B02. Compression,
+  ZIP64, multi-disk layouts, extra fields and ZIP comments are explicitly
+  unsupported. No decompression is attempted, including for archive bombs.
+  Ordinary ZIPs and Companion `.etx` documents are not interpreted as backups.
+- ZIP local/central names, attributes, flags, offsets, sizes, CRC-32 values and
+  streaming data descriptors must agree. Unexpected data, links/special entries,
+  unlisted/missing members, traversal, absolute/drive/alternate-stream paths,
+  file/directory conflicts and case/Unicode-normalized aliases are rejected.
+  Paths are never normalized, repaired or silently rebased. Export also refuses
+  colon-containing relative paths so newly generated backups meet this boundary.
+- A bounded, strict UTF-8/JSON manifest parser rejects duplicate/escaped duplicate
+  keys, nesting over **12 levels** and excessive nodes. The version-1 schema,
+  scope membership, parent paths, sizes and exclusions must be consistent;
+  unknown versions/schema fields report unsupported rather than being dropped.
+- Inspection inherits B02's **512 MiB payload, 64 MiB/file, 20,000 recorded paths,
+  64 directory levels, 4096 UTF-8 bytes/path and 16 MiB manifest** bounds, with
+  finite archive/central-directory limits. It reads archive ranges rather than
+  loading the whole ZIP into a raw workspace. Every file's ZIP CRC-32 and
+  **SHA-256** must match before any verified preview is published.
+- Original verified bytes are detached into RAM; empty files/directories and
+  unknown content remain present. The preview paginates included paths/sizes and
+  every exclusion. **Close backup inspection**, replacement or reload releases
+  the app's inspection data. Other raw/generated workspace data may coexist.
+- **Cancel backup inspection** discards partial results. The active
+  checksum/hash operation may need to finish first. Source/export controls are
+  gated while inspection runs; no directory or write permission is requested.
+
+Archived source names, capture windows, generator versions and profile confidence
+are **claims from the manifest**, not newly authenticated facts. The preview does
+not requalify a profile, validate native YAML/models, identify the physical radio
+or prove full physical SD-card coverage. Digests provide integrity, not
+authenticity. Installed MCU/bootloader/RF firmware remains outside the backup.
+**No target folder is selected and no files are restored or written.** Offline
+reconstruction remains B04; radio restore/apply stays disabled.
+
+Focused checks:
+
+```sh
+npm test -- tests/unit/BackupInspection.test.ts tests/unit/RestorePreview.test.ts
 npm run test:smoke -- tests/smoke/backup-export.spec.ts
 ```
 

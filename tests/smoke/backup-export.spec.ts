@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { unzipSync } from "fflate";
+import { unzipSync, zipSync } from "fflate";
 import { expect, test } from "@playwright/test";
 import type { BackupManifest } from "../../src/features/backups/archive";
 
@@ -77,4 +77,39 @@ test("generates a lossless ZIP, downloads it separately and never claims confirm
     expect(await page.evaluate(() => Reflect.get(window, "backupSourceReads"))).toBe(sourceReads);
     await page.getByRole("radio", { name: /Configuration only/ }).check();
     await expect(page.getByRole("button", { name: "Download backup archive", exact: true })).toHaveCount(0);
+
+    // Inspection uses the saved bytes, not the live source or the generated archive reference.
+    await page.evaluate(() => {
+        Object.defineProperty(window, "showDirectoryPicker", {
+            configurable: true,
+            value: () => {
+                throw new Error("Inspection must not request directory permission");
+            },
+        });
+        Object.defineProperty(window, "showSaveFilePicker", {
+            configurable: true,
+            value: () => {
+                throw new Error("Inspection must not request write permission");
+            },
+        });
+    });
+    await page.getByLabel("Select backup archive for inspection").setInputFiles(path);
+    await page.getByRole("button", { name: "Inspect backup archive", exact: true }).click();
+    await expect(page.getByRole("table", { name: "Verified restore inventory" })).toContainText("SCRIPTS/custom.bin");
+    await expect(page.getByRole("table", { name: "Verified restore inventory" })).toContainText("MODELS/EMPTY");
+    await expect(page.getByLabel("Backup inspection status")).toContainText("Archive integrity verified");
+    await expect(page.getByText("No destination is selected.", { exact: false })).toBeVisible();
+    await page.getByRole("button", { name: "Close backup inspection", exact: true }).click();
+    await expect(page.getByRole("table", { name: "Verified restore inventory" })).toHaveCount(0);
+
+    payload["payload/SCRIPTS/custom.bin"] = new Uint8Array([1, 2, 3, 4]);
+    await page.getByLabel("Select backup archive for inspection").setInputFiles({
+        name: "corrupt.zip",
+        mimeType: "application/zip",
+        buffer: Buffer.from(zipSync(payload, { level: 0 })),
+    });
+    await page.getByRole("button", { name: "Inspect backup archive", exact: true }).click();
+    await expect(page.getByRole("alert")).toContainText("SHA-256 verification failed");
+    await expect(page.getByRole("table", { name: "Verified restore inventory" })).toHaveCount(0);
+    expect(await page.evaluate(() => Reflect.get(window, "backupSourceReads"))).toBe(sourceReads);
 });

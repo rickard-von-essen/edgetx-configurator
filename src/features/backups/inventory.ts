@@ -30,7 +30,7 @@ export function portableName(value: string): string {
     return value.normalize("NFC").toLowerCase();
 }
 
-function configurationEntry(entry: WorkspaceEntry) {
+export function configurationEntry(entry: Pick<WorkspaceEntry, "path" | "kind">) {
     const path = portableName(entry.path);
     return (
         path === "radio" ||

@@ -97,7 +97,7 @@ interface BackupOptions {
 
 const encoder = new TextEncoder();
 
-function checkedLimits(overrides?: Partial<BackupLimits>): BackupLimits {
+export function checkedBackupLimits(overrides?: Partial<BackupLimits>): BackupLimits {
     const limits = { ...BACKUP_LIMITS, ...overrides };
     for (const key of Object.keys(BACKUP_LIMITS) as (keyof BackupLimits)[]) {
         if (!Number.isSafeInteger(limits[key]) || limits[key] < 0 || limits[key] > BACKUP_LIMITS[key]) {
@@ -107,13 +107,14 @@ function checkedLimits(overrides?: Partial<BackupLimits>): BackupLimits {
     return limits;
 }
 
-function validatePath(path: string, limits: BackupLimits) {
+export function validateBackupPath(path: string, limits: BackupLimits) {
     const bytes = encoder.encode(path);
     if (
         !path ||
         bytes.length > limits.maxPathBytes ||
         new TextDecoder().decode(bytes) !== path ||
         path.includes("\\") ||
+        path.includes(":") ||
         path.split("/").some((segment) => !segment || segment === "." || segment === "..") ||
         [...path].some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)
     ) {
@@ -135,7 +136,7 @@ export async function generateBackup(workspace: RawWorkspace, options: BackupOpt
         throw new Error("SHA-256 is unavailable. Open the app on HTTPS or localhost in a supported browser.");
     }
 
-    const limits = checkedLimits(options.limits);
+    const limits = checkedBackupLimits(options.limits);
     if (workspace.entries.length > limits.maxEntries || inventory.capturedBytes > limits.maxTotalBytes) {
         throw new Error("The selection exceeds the backup entry or payload limit. No archive was created.");
     }
@@ -144,7 +145,7 @@ export async function generateBackup(workspace: RawWorkspace, options: BackupOpt
     }
     const paths = new Map<string, "file" | "directory">();
     for (const entry of workspace.entries) {
-        validatePath(entry.path, limits);
+        validateBackupPath(entry.path, limits);
         const key = portableName(entry.path);
         if (paths.has(key) || entry.diagnostics.length)
             throw new Error(`Ambiguous or incomplete source entry: "${entry.path}".`);

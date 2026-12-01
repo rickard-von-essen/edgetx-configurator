@@ -6,12 +6,14 @@ import { accessError, filesFromSelection } from "../../services/storage/local";
 import WorkspacePanel from "../workspaces/WorkspacePanel.vue";
 import { captureWorkspace, snapshotFile, WORKSPACE_LIMITS } from "../workspaces/workspace";
 import type { RawWorkspace, WorkspaceFile, WorkspaceSource } from "../workspaces/workspace";
+import RestorePreview from "../backups/RestorePreview.vue";
 
 const capability = directoryCapability();
 const workspace = shallowRef<RawWorkspace>();
 const busy = ref(false);
 const backupBusy = ref(false);
-const operationBusy = computed(() => busy.value || backupBusy.value);
+const inspectionBusy = ref(false);
+const operationBusy = computed(() => busy.value || backupBusy.value || inspectionBusy.value);
 const capturing = ref(false);
 const cancelling = ref(false);
 const status = ref("");
@@ -182,5 +184,6 @@ function closeWorkspace() {
         </UButton>
         <p role="status" aria-live="polite">{{ status }}</p>
         <p v-if="errorMessage" role="alert" class="text-error">{{ errorMessage }}</p>
+        <RestorePreview :busy="operationBusy" @busy="inspectionBusy = $event" />
     </section>
 </template>
