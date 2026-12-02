@@ -3,10 +3,11 @@ import { computed, ref, watch } from "vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import type { RawWorkspace, WorkspaceFile } from "./workspace";
 import BackupPanel from "../backups/BackupPanel.vue";
+import ModelBrowser from "../models/ModelBrowser.vue";
 
 const props = defineProps<{ workspace: RawWorkspace; busy: boolean }>();
 const emit = defineEmits<{ download: [file: WorkspaceFile]; backupBusy: [value: boolean] }>();
-const view = ref<"inventory" | "backup" | "restore">("inventory");
+const view = ref<"inventory" | "backup" | "restore" | "models">("inventory");
 const page = ref(0);
 const pageSize = 100;
 const pageCount = computed(() => Math.max(1, Math.ceil(props.workspace.entries.length / pageSize)));
@@ -64,6 +65,7 @@ watch(
                 >Inventory</UButton
             >
             <UButton :disabled="busy" :aria-pressed="view === 'backup'" @click="view = 'backup'">Backup</UButton>
+            <UButton :disabled="busy" :aria-pressed="view === 'models'" @click="view = 'models'">Models</UButton>
             <UButton :disabled="busy" :aria-pressed="view === 'restore'" @click="view = 'restore'">Restore</UButton>
         </nav>
 
@@ -141,6 +143,7 @@ watch(
             :busy="busy"
             @busy="emit('backupBusy', $event)"
         />
+        <ModelBrowser v-if="view === 'models'" :workspace="workspace" :busy="busy" />
         <section v-if="view === 'restore'" aria-labelledby="restore-heading" class="space-y-2">
             <h4 id="restore-heading" class="font-semibold">Restore</h4>
             <p>

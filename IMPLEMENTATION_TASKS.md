@@ -1,8 +1,9 @@
 # EdgeTX Configurator implementation backlog
 
 Status: F01 compatibility fixtures, F02 local access, F03 raw workspaces,
-F04 qualified scalar-codec spike, B01 backup review, B02 ZIP export and B03 read-only
-inspection are implemented; remaining items are planned work. The application foundation is
+F04 qualified scalar-codec spike, B01 backup review, B02 ZIP export, B03 read-only
+inspection and E01 read-only model browsing are implemented; remaining items are
+planned work. The application foundation is
 covered by [SETUP_TASKS.md](SETUP_TASKS.md). This backlog turns the Companion/Buddy
 replacement goal into incremental feature milestones.
 
@@ -333,6 +334,20 @@ output and RF summaries without changing data.
 **Acceptance/tests:** Slot gaps, duplicate names, missing metadata, invalid models
 and unknown fields are visible. Unsupported profiles cannot enter edit mode.
 No selected file is silently assigned the current app's board profile. [S2, S6]
+
+**Progress:** Read-only browsing lists captured native YAML candidates separately
+from opaque archives, preserving invalid/unsupported/unreadable/oversized rows.
+Filename indices, saved names, module/receiver IDs and labels are distinct;
+duplicate names/indices, filename gaps and missing metadata are visible without
+renumbering or declaring empty radio slots. An unknown-by-default format context
+can explicitly select Pocket for the pinned subset and saved numbered active
+reference; conflicting filename declarations never override Pocket numbering.
+Setup/timer/input/mix/output/RF summaries and bounded raw scalar views retain
+unknown fields, with explicit display truncation and structural-safety guards.
+Labels/list files remain raw capability-dependent metadata. Unit and browser
+coverage exercise identity boundaries, invalid/unsupported data, pagination and
+replacement lifecycle. No editing, conversion, source writes or model export is
+enabled. E01 is independent of the still-unresolved B04 native-write scope.
 
 ### E02. Add reversible draft editing, validation and change review
 

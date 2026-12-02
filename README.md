@@ -299,6 +299,46 @@ npm test -- tests/unit/BackupInspection.test.ts tests/unit/RestorePreview.test.t
 npm run test:smoke -- tests/smoke/backup-export.spec.ts
 ```
 
+### Read-only model browser (E01)
+
+Open a raw workspace and choose **Models**. Direct YAML children of `MODELS/`,
+or individually selected YAML files, are candidates; ZIP/.etx files remain opaque.
+The catalogue retains invalid, unsupported, oversized and metadata entries.
+Nothing is edited, converted or written.
+
+- **Model format context** defaults to unknown. Explicit Pocket ELRS/v2.12.4
+  selection checks only the existing pinned codec subset; it does not identify
+  hardware, validate every model field or enable editing.
+- Filenames, numeric filename indices, saved names, labels and module/receiver
+  IDs are separate declarations. Duplicate names/indices, filename gaps,
+  incomplete capture and missing organization metadata are reported without
+  renumbering models or treating gaps as proof of empty radio slots.
+- A unique captured `RADIO/radio.yml` can supply saved active declarations.
+  Only explicit matching Pocket context with qualified radio settings resolves
+  its numbered `currModel` reference. `currModelFilename` stays a separate
+  declaration; it does not override Pocket numbering. No connected-radio state
+  is inferred.
+- **Inspect** shows setup/header, timer, input, mix, output and RF collection
+  counts plus original scalar paths/tokens, including unknown fields.
+  Missing groups do not imply defaults or disabled channels. RF identifiers
+  are not slot numbers. Labels/list files remain raw metadata; unsupported
+  organization profiles cannot reorder or edit models.
+- Reads use captured bytes, one file at a time, under the codec's 1 MiB,
+  50,000-node and 64-container limits. The catalogue paginates 100 entries.
+  Details display the first 500 scalars and explicitly mark text longer than
+  256 characters as display-truncated; originals remain unchanged. Structural
+  ambiguity, aliases or invalid YAML cannot produce a trusted scalar view.
+
+The pinned [storage implementation](https://github.com/EdgeTX/edgetx/blob/def35ad324896b45d6607d4778536b1bc5360d20/companion/src/storage/labeled.cpp)
+distinguishes numbered models from label-capable organization; the
+[model serializer](https://github.com/EdgeTX/edgetx/blob/def35ad324896b45d6607d4778536b1bc5360d20/companion/src/firmwares/edgetx/yaml_modeldata.cpp)
+places module/receiver IDs in `header.modelId`, separately from storage indices.
+
+```sh
+npm test -- tests/unit/ModelBrowser.test.ts tests/unit/NativeYaml.test.ts
+npm run test:smoke -- tests/smoke/models.spec.ts
+```
+
 ### Native YAML scalar codec (F04)
 
 `src/domain/edgetx/` contains a **verification-only** codec, not an editing UI

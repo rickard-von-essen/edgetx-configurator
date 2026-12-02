@@ -24,9 +24,12 @@ export interface NativeDocument {
     readonly board: string | undefined;
     readonly mode: "read-only" | "verification-only";
     readonly radioWritesQualified: false;
+    readonly structurallyReadable: boolean;
     readonly diagnostics: readonly NativeDiagnostic[];
     originalBytes(): Uint8Array<ArrayBuffer>;
     scalarText(path: NativePath): string | undefined;
+    childKeys(path: NativePath): readonly (string | number)[] | undefined;
+    readOnlyScalars(limit: number): readonly { readonly path: NativePath; readonly text: string }[];
     field(path: NativePath): NativeField;
     companionVerificationCandidate(edits: readonly NativeEdit[]): Uint8Array<ArrayBuffer>;
 }
@@ -226,6 +229,7 @@ export function inspectNativeYaml(bytes: Uint8Array, options: { readonly profile
             problem = scanStructure(document, kind, owned);
         }
     }
+    const structurallyReadable = !problem && Boolean(document);
     const version = scalarText(document, ["semver"]);
     const board = scalarText(document, ["board"]);
     if (!problem) {
@@ -308,12 +312,47 @@ export function inspectNativeYaml(bytes: Uint8Array, options: { readonly profile
         board,
         mode,
         radioWritesQualified: false,
+        structurallyReadable,
         diagnostics,
         originalBytes() {
             return new Uint8Array(original);
         },
         scalarText(path: NativePath) {
             return scalarText(document, path);
+        },
+        childKeys(path: NativePath) {
+            if (!structurallyReadable) return undefined;
+            const node = nodeAt(document, path);
+            if (isSeq(node)) return Object.freeze(node.items.map((_, index) => index));
+            if (isMap(node))
+                return Object.freeze(node.items.map((pair) => String(isScalar(pair.key) ? pair.key.value : "")));
+            return undefined;
+        },
+        readOnlyScalars(limit: number) {
+            if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1000)
+                throw new RangeError("Invalid scalar view limit.");
+            const result: { readonly path: NativePath; readonly text: string }[] = [];
+            if (!structurallyReadable || !isNode(document?.contents)) return Object.freeze(result);
+            const stack: { node: Node; path: NativePath }[] = [{ node: document.contents, path: [] }];
+            while (stack.length && result.length < limit) {
+                const frame = stack.pop();
+                if (!frame) break;
+                if (isScalar(frame.node) && typeof frame.node.value === "string") {
+                    result.push(Object.freeze({ path: Object.freeze(frame.path), text: frame.node.value }));
+                } else if (isMap(frame.node)) {
+                    for (const pair of [...frame.node.items].reverse()) {
+                        if (isScalar(pair.key) && typeof pair.key.value === "string" && isNode(pair.value)) {
+                            stack.push({ node: pair.value, path: [...frame.path, pair.key.value] });
+                        }
+                    }
+                } else if (isSeq(frame.node)) {
+                    for (let index = frame.node.items.length - 1; index >= 0; index--) {
+                        const child = frame.node.items[index];
+                        if (isNode(child)) stack.push({ node: child, path: [...frame.path, index] });
+                    }
+                }
+            }
+            return Object.freeze(result);
         },
         field(path: NativePath) {
             if (problem)
