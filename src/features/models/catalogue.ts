@@ -18,6 +18,7 @@ export interface ModelRow {
     readonly groups: readonly { readonly name: string; readonly count: number | undefined }[];
     readonly scalars: readonly { readonly path: string; readonly text: string }[];
     readonly scalarLimitReached: boolean;
+    readonly draftEligible: boolean;
 }
 export interface ModelCatalogue {
     readonly rows: readonly ModelRow[];
@@ -63,6 +64,7 @@ export async function inspectModelFile(
         groups: Object.freeze([]),
         scalars: Object.freeze([]),
         scalarLimitReached: false,
+        draftEligible: false,
     };
     if (!file.data || file.diagnostics.length || file.data.size > NATIVE_YAML_LIMITS.bytes) {
         return Object.freeze({
@@ -145,6 +147,7 @@ export async function inspectModelFile(
             ),
         ),
         scalarLimitReached: scalars.length > 500,
+        draftEligible: role === "model" && doc.kind === "model" && doc.mode === "verification-only",
     });
 }
 
@@ -161,7 +164,7 @@ export async function browseModels(
         onProgress?.(rows.length, candidates.length);
     }
     const warnings = [
-        "All views are read-only. File declarations and selected format context do not identify a physical radio.",
+        "The catalogue and captured originals are read-only; RAM drafts are separate. File declarations and selected format context do not identify a physical radio.",
     ];
     if (workspace.status === "incomplete")
         warnings.push("Workspace incomplete: missing or unscanned models cannot be ruled out.");

@@ -2,8 +2,9 @@
 
 Status: F01 compatibility fixtures, F02 local access, F03 raw workspaces,
 F04 qualified scalar-codec spike, B01 backup review, B02 ZIP export, B03 read-only
-inspection, B04 native offline restoration/manual-extraction fallback and E01
-read-only model browsing are implemented. Remaining items are planned work. The application foundation is
+inspection, B04 native offline restoration/manual-extraction fallback, E01
+read-only model browsing and E02 reversible RAM-only drafts are implemented.
+Remaining items are planned work. The application foundation is
 covered by [SETUP_TASKS.md](SETUP_TASKS.md). This backlog turns the Companion/Buddy
 replacement goal into incremental feature milestones.
 
@@ -29,8 +30,9 @@ The repository provides Vue 3, strict TypeScript, Vite, Nuxt UI/Tailwind,
 read-only local access, immutable RAM workspaces, a qualified verification-only
 scalar codec, backup scope/inventory review, lossless ZIP generation/download
 and verified restore preview, with unit/browser tests and CI. B04 adds new-folder
-offline restoration and write-free extraction export. Editing and hardware
-transport are not implemented.
+offline restoration and write-free extraction export. E02 provides a reversible
+RAM-only name draft for explicitly qualified models; native model export,
+broader editing and hardware transport are not implemented.
 
 Keep the existing stack and checks. Introduce routing/shared state libraries only
 when actual workspace/navigation requirements justify them. Proposed feature
@@ -372,8 +374,9 @@ Setup/timer/input/mix/output/RF summaries and bounded raw scalar views retain
 unknown fields, with explicit display truncation and structural-safety guards.
 Labels/list files remain raw capability-dependent metadata. Unit and browser
 coverage exercise identity boundaries, invalid/unsupported data, pagination and
-replacement lifecycle. No editing, conversion, source writes or model export is
-enabled. E01 is independent of B04's offline restoration workflow.
+replacement lifecycle. Captured originals remain read-only; E02 adds separate
+RAM drafts. No conversion, source writes or model export is enabled. E01 is
+independent of B04's offline restoration workflow.
 
 ### E02. Add reversible draft editing, validation and change review
 
@@ -387,6 +390,25 @@ from radio apply; undoing an editor change must not imply undoing a hardware wri
 warns about unsaved edits. Invalid commands cannot reach export; edit operations
 are covered independently from rendering.
 
+**Progress:** A model-only verification draft engine keeps immutable original
+bytes and validated existing-scalar commands, with undo/redo/reset, dirty state,
+typed semantic changes and file byte-span/size review. Rebuilding candidates
+from the original preserves unrelated data and restores original scalar spelling
+on semantic reversion. Invalid commands are atomic; no-op/rejected commands
+retain redo. The initial UI exposes only Pocket-qualified model names, in RAM.
+The explicitly approved 100-step undo history reports dropped oldest steps;
+reset always restores the original and clears history.
+
+Unapplied/invalid text counts as unsaved. Model/profile/tab/source/draft/workspace
+changes get an explicit keep/discard review; source permission selection waits
+for the confirmation click's fresh activation. Browser close/reload warnings
+are best-effort, never persistence/recovery claims. Originals, inventory,
+downloads and backups remain unchanged. Unit/component coverage exercises
+commands, history, byte preservation, invalid input, cancellation/stale reads,
+qualification and discard boundaries. Browser coverage checks the RAM workflow,
+unchanged original downloads, real Chromium reload prompts and delayed
+confirmation/picker activation. No draft export or source/radio writes are enabled.
+
 ### E03. Deliver the first model-name edit/export slice
 
 **Priority:** P1. **Depends on:** E02.
@@ -395,6 +417,9 @@ are covered independently from rendering.
 the supported native model file. Preserve filename/slot, RF settings and all
 unrelated data. Detect name-associated notes and warn about associations needing
 review until E04 manages them.
+
+The RAM-only name input exists in E02; native-file export and associated-notes
+review remain this milestone's work.
 
 **Acceptance/tests:** The exported model opens in matching Companion and the
 pinned radio fixture path. No-op export retains original bytes; over-limit names

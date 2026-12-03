@@ -77,6 +77,7 @@ describe("read-only native model browsing", () => {
         const result = await browseModels(workspace);
         expect(result.rows).toHaveLength(5);
         expect(result.activeEntryId).toBeUndefined();
+        expect(result.rows.every((row) => !row.draftEligible)).toBe(true);
         expect(result.rows[0]).toMatchObject({
             name: "Trainer",
             filenameIndex: 7,
@@ -99,6 +100,9 @@ describe("read-only native model browsing", () => {
         const workspace = await source();
         const result = await browseModels(workspace, POCKET_2_12_4.id);
         expect(result.rows[0]?.status).toContain("Pinned subset checked");
+        expect(result.rows[0]?.draftEligible).toBe(true);
+        expect(result.rows[3]?.draftEligible).toBe(false);
+        expect(result.rows[4]?.draftEligible).toBe(false);
         expect(result.activeEntryId).toBe(result.rows[0]?.file.id);
         const missing = { ...workspace, entries: workspace.entries.filter((entry) => entry.name !== "model07.yml") };
         expect((await browseModels(missing, POCKET_2_12_4.id)).warnings.join(" ")).toContain("missing or ambiguous");

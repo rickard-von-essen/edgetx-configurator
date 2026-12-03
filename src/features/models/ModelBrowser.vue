@@ -5,8 +5,16 @@ import type { RawWorkspace } from "../workspaces/workspace";
 import { POCKET_2_12_4 } from "../../domain/edgetx/profile";
 import { browseModels, inspectModelFile } from "./catalogue";
 import type { ModelCatalogue, ModelRow } from "./catalogue";
+import ModelDraftPanel from "./ModelDraftPanel.vue";
+import type { DraftGuardState } from "./modelDraft";
 
 const props = defineProps<{ workspace: RawWorkspace; busy: boolean }>();
+const emit = defineEmits<{
+    draftGuard: [value: DraftGuardState | undefined];
+    requestDiscard: [label: string, action: () => void];
+}>();
+const draftOpen = ref(false);
+const draftGuard = shallowRef<DraftGuardState>();
 const profileId = ref("");
 const catalogue = shallowRef<ModelCatalogue>();
 const detail = shallowRef<ModelRow>();
@@ -37,6 +45,7 @@ watch(
         selectedId.value = undefined;
         detail.value = undefined;
         detailError.value = "";
+        closeDraft();
         catalogue.value = undefined;
         page.value = 0;
         loading.value = true;
@@ -91,7 +100,41 @@ onBeforeUnmount(() => {
     detailGeneration++;
     controller?.abort();
     detailController?.abort();
+    emit("draftGuard", undefined);
 });
+function updateGuard(value: DraftGuardState | undefined) {
+    draftGuard.value = value;
+    emit("draftGuard", value);
+}
+function closeDraft() {
+    draftOpen.value = false;
+    updateGuard(undefined);
+}
+function guarded(label: string, action: () => void) {
+    if (props.busy) return;
+    if (draftGuard.value?.dirty) {
+        status.value = "Unsaved draft changes require discard review before continuing.";
+        emit("requestDiscard", label, action);
+    } else action();
+}
+function selectProfile(event: Event) {
+    const input = event.currentTarget;
+    if (!(input instanceof HTMLSelectElement)) return;
+    const next = input.value;
+    input.value = profileId.value;
+    if (next === profileId.value) return;
+    guarded("change the model format context", () => {
+        closeDraft();
+        profileId.value = next;
+    });
+}
+function selectModel(id: number) {
+    if (id === selectedId.value) return;
+    guarded("inspect another model", () => {
+        closeDraft();
+        selectedId.value = id;
+    });
+}
 </script>
 
 <template>
@@ -99,15 +142,16 @@ onBeforeUnmount(() => {
         <h4 id="model-browser-heading" class="font-semibold">Read-only model browser</h4>
         <p>
             Native YAML candidates in MODELS/ (or individually selected YAML files) are listed without unpacking
-            ZIP/.etx files. Nothing is edited, converted or written. Unknown fields and original files remain available
-            in Inventory.
+            ZIP/.etx files. Originals are never edited or written. Qualified models can open a separate RAM-only name
+            draft. Unknown fields and original files remain available in Inventory.
         </p>
         <label for="model-profile" class="block font-medium">Model format context</label>
         <select
             id="model-profile"
-            v-model="profileId"
+            :value="profileId"
             :disabled="busy || loading"
             class="rounded-md border border-default bg-default p-2"
+            @change="selectProfile"
         >
             <option value="">Unknown / no profile selected</option>
             <option :value="POCKET_2_12_4.id">Pocket ELRS / v2.12.4 (explicit context only)</option>
@@ -183,7 +227,7 @@ onBeforeUnmount(() => {
                                 <UButton
                                     :disabled="busy"
                                     :aria-label="`Inspect model file ${row.file.path}`"
-                                    @click="selectedId = row.file.id"
+                                    @click="selectModel(row.file.id)"
                                     >Inspect</UButton
                                 >
                             </td>
@@ -200,7 +244,19 @@ onBeforeUnmount(() => {
         <p v-if="detailError" role="alert" class="text-error">{{ detailError }}</p>
         <section v-if="detail" aria-labelledby="model-details-heading" class="space-y-2">
             <h5 id="model-details-heading" class="font-semibold">Native model details: {{ detail.file.path }}</h5>
-            <p>{{ detail.status }}. Editing/export/apply controls are not enabled for any profile.</p>
+            <p>{{ detail.status }}. Native-file export and radio apply are not enabled for any profile.</p>
+            <UButton v-if="detail.draftEligible && !draftOpen" :disabled="busy" @click="draftOpen = true">
+                Start RAM-only name draft
+            </UButton>
+            <ModelDraftPanel
+                v-if="draftOpen"
+                :file="detail.file"
+                :profile-id="profileId"
+                :busy="busy"
+                @guard="updateGuard"
+                @close="closeDraft"
+                @request-discard="guarded"
+            />
             <p>
                 Setup is recorded under header/top-level fields; timers use timers, inputs expoData, mixes mixData,
                 outputs limitData and RF module settings moduleData. header.modelId contains module/receiver IDs, not

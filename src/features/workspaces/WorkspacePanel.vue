@@ -1,12 +1,19 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, ref, shallowRef, watch } from "vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import type { RawWorkspace, WorkspaceFile } from "./workspace";
 import BackupPanel from "../backups/BackupPanel.vue";
 import ModelBrowser from "../models/ModelBrowser.vue";
+import type { DraftGuardState } from "../models/modelDraft";
 
 const props = defineProps<{ workspace: RawWorkspace; busy: boolean }>();
-const emit = defineEmits<{ download: [file: WorkspaceFile]; backupBusy: [value: boolean] }>();
+const emit = defineEmits<{
+    download: [file: WorkspaceFile];
+    backupBusy: [value: boolean];
+    draftGuard: [value: DraftGuardState | undefined];
+    requestDiscard: [label: string, action: () => void];
+}>();
+const draftGuard = shallowRef<DraftGuardState>();
 const view = ref<"inventory" | "backup" | "restore" | "models">("inventory");
 const page = ref(0);
 const pageSize = 100;
@@ -20,8 +27,21 @@ watch(
     () => {
         page.value = 0;
         view.value = "inventory";
+        updateGuard(undefined);
     },
 );
+function updateGuard(value: DraftGuardState | undefined) {
+    draftGuard.value = value;
+    emit("draftGuard", value);
+}
+function navigate(next: typeof view.value) {
+    if (props.busy || next === view.value) return;
+    const action = () => {
+        view.value = next;
+    };
+    if (draftGuard.value?.dirty) emit("requestDiscard", `leave Models for ${next}`, action);
+    else action();
+}
 </script>
 
 <template>
@@ -61,12 +81,12 @@ watch(
         </ul>
 
         <nav aria-label="Workspace operations" class="flex flex-wrap gap-2">
-            <UButton :disabled="busy" :aria-pressed="view === 'inventory'" @click="view = 'inventory'"
+            <UButton :disabled="busy" :aria-pressed="view === 'inventory'" @click="navigate('inventory')"
                 >Inventory</UButton
             >
-            <UButton :disabled="busy" :aria-pressed="view === 'backup'" @click="view = 'backup'">Backup</UButton>
-            <UButton :disabled="busy" :aria-pressed="view === 'models'" @click="view = 'models'">Models</UButton>
-            <UButton :disabled="busy" :aria-pressed="view === 'restore'" @click="view = 'restore'">Restore</UButton>
+            <UButton :disabled="busy" :aria-pressed="view === 'backup'" @click="navigate('backup')">Backup</UButton>
+            <UButton :disabled="busy" :aria-pressed="view === 'models'" @click="navigate('models')">Models</UButton>
+            <UButton :disabled="busy" :aria-pressed="view === 'restore'" @click="navigate('restore')">Restore</UButton>
         </nav>
 
         <section v-if="view === 'inventory'" aria-labelledby="inventory-heading" class="space-y-3">
@@ -143,7 +163,13 @@ watch(
             :busy="busy"
             @busy="emit('backupBusy', $event)"
         />
-        <ModelBrowser v-if="view === 'models'" :workspace="workspace" :busy="busy" />
+        <ModelBrowser
+            v-if="view === 'models'"
+            :workspace="workspace"
+            :busy="busy"
+            @draft-guard="updateGuard"
+            @request-discard="(label, action) => emit('requestDiscard', label, action)"
+        />
         <section v-if="view === 'restore'" aria-labelledby="restore-heading" class="space-y-2">
             <h4 id="restore-heading" class="font-semibold">Restore</h4>
             <p>

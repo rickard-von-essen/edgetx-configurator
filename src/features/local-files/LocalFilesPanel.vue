@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import { directoryCapability, downloadOriginal, selectDirectory } from "../../services/storage/browser";
 import { accessError, filesFromSelection } from "../../services/storage/local";
@@ -7,13 +7,23 @@ import WorkspacePanel from "../workspaces/WorkspacePanel.vue";
 import { captureWorkspace, snapshotFile, WORKSPACE_LIMITS } from "../workspaces/workspace";
 import type { RawWorkspace, WorkspaceFile, WorkspaceSource } from "../workspaces/workspace";
 import RestorePreview from "../backups/RestorePreview.vue";
+import type { DraftGuardState } from "../models/modelDraft";
 
 const capability = directoryCapability();
 const workspace = shallowRef<RawWorkspace>();
 const busy = ref(false);
 const backupBusy = ref(false);
 const inspectionBusy = ref(false);
-const operationBusy = computed(() => busy.value || backupBusy.value || inspectionBusy.value);
+const draftGuard = shallowRef<DraftGuardState>();
+const pendingDiscard = shallowRef<{
+    readonly label: string;
+    readonly action: () => void | Promise<void>;
+    readonly previousFocus: HTMLElement | null;
+}>();
+const discardReview = ref<HTMLElement>();
+const operationBusy = computed(
+    () => busy.value || backupBusy.value || inspectionBusy.value || Boolean(pendingDiscard.value),
+);
 const capturing = ref(false);
 const cancelling = ref(false);
 const status = ref("");
@@ -21,11 +31,64 @@ const errorMessage = ref("");
 let captureController: AbortController | undefined;
 let disposed = false;
 
+function beforeUnload(event: BeforeUnloadEvent) {
+    if (draftGuard.value?.dirty) {
+        event.preventDefault();
+        event.returnValue = "";
+    }
+}
+onMounted(() => window.addEventListener("beforeunload", beforeUnload));
 onBeforeUnmount(() => {
     disposed = true;
+    window.removeEventListener("beforeunload", beforeUnload);
+    draftGuard.value = undefined;
+    pendingDiscard.value = undefined;
     captureController?.abort();
     workspace.value = undefined;
 });
+watch(pendingDiscard, async (pending) => {
+    if (pending) {
+        await nextTick();
+        discardReview.value?.focus();
+    }
+});
+async function runAction(action: () => void | Promise<void>) {
+    try {
+        await action();
+    } catch (error) {
+        if (!disposed) report(error);
+    }
+}
+function requestDiscard(label: string, action: () => void | Promise<void>) {
+    if (operationBusy.value) {
+        status.value = "Finish the current operation or discard review before continuing.";
+        return;
+    }
+    if (!draftGuard.value?.dirty) {
+        void runAction(action);
+        return;
+    }
+    pendingDiscard.value = {
+        label,
+        action,
+        previousFocus: document.activeElement instanceof HTMLElement ? document.activeElement : null,
+    };
+}
+async function keepDraft() {
+    const previous = pendingDiscard.value?.previousFocus;
+    pendingDiscard.value = undefined;
+    await nextTick();
+    if (previous?.isConnected) previous.focus();
+}
+function discardAndContinue() {
+    const pending = pendingDiscard.value;
+    if (!pending) return;
+    pendingDiscard.value = undefined;
+    draftGuard.value?.discard();
+    draftGuard.value = undefined;
+    // Run immediately from this click so a directory picker retains fresh user activation.
+    void runAction(pending.action);
+}
 
 function report(error: unknown) {
     const failure = accessError(error, "access local files");
@@ -73,7 +136,7 @@ async function openWorkspace(source: WorkspaceSource) {
     }
 }
 
-async function selectFiles(event: Event) {
+function selectFiles(event: Event) {
     const input = event.currentTarget;
     if (!(input instanceof HTMLInputElement)) {
         errorMessage.value = "The file selector is unavailable. Reload the page and try again.";
@@ -85,7 +148,9 @@ async function selectFiles(event: Event) {
     }
     const files = filesFromSelection(input.files);
     input.value = "";
-    await openWorkspace({ kind: "files", name: "Selected files", files });
+    requestDiscard("replace the workspace with selected files", () =>
+        openWorkspace({ kind: "files", name: "Selected files", files }),
+    );
 }
 
 async function openDirectory() {
@@ -124,9 +189,11 @@ function cancelCapture() {
 }
 
 function closeWorkspace() {
-    workspace.value = undefined;
-    errorMessage.value = "";
-    status.value = "Workspace closed. Source files are unchanged.";
+    requestDiscard("close the workspace", () => {
+        workspace.value = undefined;
+        errorMessage.value = "";
+        status.value = "Workspace closed. Source files are unchanged.";
+    });
 }
 </script>
 
@@ -164,12 +231,31 @@ function closeWorkspace() {
             <UButton
                 :disabled="!capability.available || operationBusy"
                 aria-describedby="directory-capability"
-                @click="openDirectory"
+                @click="requestDiscard('open another source directory', openDirectory)"
             >
                 Select directory (read-only)
             </UButton>
             <p id="directory-capability" class="text-sm text-muted">{{ capability.reason }}</p>
         </div>
+
+        <section
+            v-if="pendingDiscard"
+            ref="discardReview"
+            tabindex="-1"
+            role="alert"
+            aria-labelledby="discard-draft-heading"
+            class="space-y-3 rounded-md border border-warning p-3"
+        >
+            <h3 id="discard-draft-heading" class="font-semibold">Discard unsaved model draft?</h3>
+            <p>
+                To {{ pendingDiscard.label }}, discard the RAM draft and any unapplied text. Nothing has been exported
+                or written to the source/radio. This cannot be recovered after discarding.
+            </p>
+            <div class="flex flex-wrap gap-2">
+                <UButton @click="keepDraft">Keep model draft</UButton>
+                <UButton @click="discardAndContinue">Discard draft and continue</UButton>
+            </div>
+        </section>
 
         <UButton v-if="capturing" :disabled="cancelling" @click="cancelCapture">Cancel capture</UButton>
         <WorkspacePanel
@@ -178,6 +264,8 @@ function closeWorkspace() {
             :busy="operationBusy"
             @download="download"
             @backup-busy="backupBusy = $event"
+            @draft-guard="draftGuard = $event"
+            @request-discard="requestDiscard"
         />
         <UButton v-if="workspace" variant="outline" color="neutral" :disabled="operationBusy" @click="closeWorkspace">
             Close workspace

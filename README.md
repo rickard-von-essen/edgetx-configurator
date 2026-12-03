@@ -9,8 +9,8 @@ The application follows the technology stack of the new [Betaflight Configurator
 The repository currently provides an application shell, read-only local file
 and directory access, RAM-only raw workspaces, backup scope/inventory review,
 ZIP export, verified read-only restore previews, new-folder offline restoration
-and manual-extraction output,
-a verification-only native YAML codec, unchanged-file downloads,
+and manual-extraction output, read-only model browsing, reversible RAM-only
+model-name drafts, a verification-only native YAML codec, unchanged-file downloads,
 unit/component tests, browser smoke tests, code-style checks, and CI. The
 [setup checklist](SETUP_TASKS.md) records the implementation scope and decisions.
 
@@ -402,11 +402,12 @@ npm run test:smoke -- tests/smoke/backup-export.spec.ts
 Open a raw workspace and choose **Models**. Direct YAML children of `MODELS/`,
 or individually selected YAML files, are candidates; ZIP/.etx files remain opaque.
 The catalogue retains invalid, unsupported, oversized and metadata entries.
-Nothing is edited, converted or written.
+Captured originals are never edited, converted or written. Qualified models can
+open a separate RAM-only name draft as described below.
 
 - **Model format context** defaults to unknown. Explicit Pocket ELRS/v2.12.4
   selection checks only the existing pinned codec subset; it does not identify
-  hardware, validate every model field or enable editing.
+  hardware, validate every model field or qualify export/radio writes.
 - Filenames, numeric filename indices, saved names, labels and module/receiver
   IDs are separate declarations. Duplicate names/indices, filename gaps,
   incomplete capture and missing organization metadata are reported without
@@ -437,10 +438,64 @@ npm test -- tests/unit/ModelBrowser.test.ts tests/unit/NativeYaml.test.ts
 npm run test:smoke -- tests/smoke/models.spec.ts
 ```
 
+### Reversible RAM-only model drafts (E02)
+
+In **Models**, explicitly select **Pocket ELRS / v2.12.4**, inspect a qualified
+model and choose **Start RAM-only name draft**. Unknown profiles, unsupported/
+invalid models, ambiguous captures and organization metadata cannot start drafts.
+This is verification-only experimentation, not a native-file export or a radio write.
+
+1. Type a **Draft model name** and choose **Apply name to RAM draft**. The pinned
+   codec validates the existing name scalar's supported characters and ten-character
+   limit. Invalid/over-limit input remains visible and is rejected without
+   truncation, modifying the valid draft or consuming an undo step.
+2. Review typed original/draft values in **Draft semantic changes** and the
+   filename, byte sizes, enclosing changed byte offsets and original/draft scalar
+   tokens in **Draft file review**. Offsets are zero-based and end-exclusive.
+   A general enclosing span can contain unchanged bytes between separate edits;
+   this UI exposes only the existing name scalar.
+3. Use **Undo draft command** / **Redo draft command**. One applied name is one
+   command. At most **100 undo steps** are retained, with a visible discarded-step
+   count when full; the immutable original is never dropped. A valid new command
+   after undo discards the redo branch; rejected and semantic no-op commands do not.
+4. **Discard unapplied text** restores the last valid draft input. Unapplied
+   text, including invalid input, counts as unsaved and disables undo/redo until
+   applied or discarded. **Reset draft to original** restores exact captured
+   bytes, clears unapplied text and clears undo/redo history.
+
+Candidates are rebuilt from immutable original bytes using existing scalar
+ranges, not serialized whole-document YAML or repeatedly rewritten drafts.
+Reverting a value restores its original byte spelling. Comments, unknown fields,
+line endings, filenames/slots and RF declarations remain unchanged. The
+catalogue and raw scalar inventory continue to show captured originals.
+Backups and **Download original** also use original snapshots, never draft data.
+
+Switching model/profile, leaving Models, closing the draft/workspace or replacing
+the source presents a focused **Discard unsaved model draft?** review when a
+draft or unapplied text would be lost. **Keep model draft** cancels the action.
+**Discard draft and continue** explicitly releases the draft before continuing;
+it remains discarded even if a subsequent picker is cancelled or capture fails.
+Directory selection starts from that confirmation click, retaining fresh browser
+user activation rather than opening a picker behind the review.
+
+Only one draft is held, in RAM. A `beforeunload` handler requests a browser
+close/reload warning while dirty, but browser/platform restrictions can suppress
+it; it is not persistence or recovery. Confirmed reload/close drops drafts.
+Undo/reset do not undo downloads, offline folder writes or hardware operations.
+**No draft save/download/export, source write or radio apply is enabled.**
+E03 still owns native model-file export and name-associated notes review.
+
+Focused checks:
+
+```sh
+npm test -- tests/unit/ModelDraft.test.ts tests/unit/ModelDraftUi.test.ts tests/unit/ModelBrowser.test.ts
+npm run test:smoke -- tests/smoke/models.spec.ts
+```
+
 ### Native YAML scalar codec (F04)
 
-`src/domain/edgetx/` contains a **verification-only** codec, not an editing UI
-or radio-write feature. The raw workspace still reports content validation as
+`src/domain/edgetx/` contains a **verification-only** codec used by the RAM draft
+UI, not a production export or radio-write codec. The raw workspace still reports content validation as
 not run. The codec requires an explicitly selected Pocket ELRS/v2.12.4 target;
 it never infers a model's board from the filename or current project target.
 
@@ -474,8 +529,8 @@ The sanitized baseline and both edited candidate archives have been opened in
 Companion 2.12.4. Reexported model fields passed `codec:compare`. The displayed
 `I2:Ele` and `SB-` correspond to native `I1` and `SB1`; an unchecked weight
 "Use source" checkbox is correct for the literal value 75%.
-This is qualification of the tested scalar subset, not an enabled editing UI,
-whole-model equivalence or radio-write qualification.
+This is qualification of the tested scalar subset used by verification drafts,
+not native-file export, whole-model equivalence or radio-write qualification.
 
 To reproduce the verification when changing the codec:
 
