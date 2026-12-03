@@ -1,4 +1,3 @@
-import { Zip, ZipPassThrough } from "fflate";
 import { name as appName, version as appVersion } from "../../../package.json";
 import { WORKSPACE_LIMITS } from "../workspaces/workspace";
 import type { RawWorkspace } from "../workspaces/workspace";
@@ -7,6 +6,7 @@ import { backupFilenameIssue, backupInventory, portableName } from "./inventory"
 import type { BackupScope } from "./inventory";
 import { inspectBackupProfile } from "./profileConfidence";
 import type { ProfileConfidence } from "./profileConfidence";
+import { storedZip } from "./storedZip";
 
 export const BACKUP_FORMAT = "edgetx-configurator-backup";
 export const BACKUP_FORMAT_VERSION = 1;
@@ -226,30 +226,14 @@ export async function generateBackup(workspace: RawWorkspace, options: BackupOpt
         }
     }
 
-    const parts: Blob[] = [];
-    let archiveBytes = 0;
-    let finished = false;
-    const zip = new Zip((error, data, final) => {
-        checkCaptureCancellation(options.signal);
-        if (error) throw error;
-        archiveBytes += data.byteLength;
-        if (archiveBytes > limits.maxArchiveBytes) throw new Error("The generated archive exceeds its output limit.");
-        if (data.byteLength) parts.push(new Blob([data]));
-        finished = final;
-    });
-    function add(path: string, bytes: Uint8Array, directory = false) {
-        const file = new ZipPassThrough(path);
-        if (directory) file.attrs = 0x10;
-        zip.add(file);
-        file.push(bytes, true);
-    }
+    const zip = storedZip(limits.maxArchiveBytes, options.signal);
     let payloadBytes = 0;
     try {
-        add("payload/", new Uint8Array(), true);
+        zip.add("payload/", new Uint8Array(), true);
         for (const [index, entry] of inventory.includedEntries.entries()) {
             checkCaptureCancellation(options.signal);
             if (entry.kind === "directory") {
-                add(`payload/${entry.path}/`, new Uint8Array(), true);
+                zip.add(`payload/${entry.path}/`, new Uint8Array(), true);
             } else {
                 if (!entry.data) throw new Error(`Missing captured bytes: "${entry.path}".`);
                 const bytes = await readBlobBytes(entry.data, options.signal);
@@ -259,7 +243,7 @@ export async function generateBackup(workspace: RawWorkspace, options: BackupOpt
                 if (metadata?.kind !== "file") throw new Error("The backup manifest does not match its payload.");
                 const sha256 = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
                 entries[index] = Object.freeze({ ...metadata, sha256 });
-                add(`payload/${entry.path}`, new Uint8Array(bytes));
+                zip.add(`payload/${entry.path}`, new Uint8Array(bytes));
                 payloadBytes += bytes.byteLength;
             }
             options.onProgress?.({
@@ -274,20 +258,17 @@ export async function generateBackup(workspace: RawWorkspace, options: BackupOpt
         const metadata = encoder.encode(JSON.stringify(manifest));
         if (metadata.length > limits.maxManifestBytes)
             throw new Error("The backup manifest exceeds its metadata limit.");
-        add("manifest.json", metadata);
-        zip.end();
-        checkCaptureCancellation(options.signal);
-        if (!finished || payloadBytes !== manifest.payloadBytes)
-            throw new Error("The backup archive did not finish completely.");
+        zip.add("manifest.json", metadata);
+        if (payloadBytes !== manifest.payloadBytes) throw new Error("The backup archive did not finish completely.");
+        const blob = zip.finish();
         Object.freeze(entries);
         Object.freeze(excludedEntries);
         return Object.freeze({
             filename: options.filename,
-            blob: new Blob(parts, { type: "application/zip" }),
+            blob,
             manifest: Object.freeze(manifest),
         });
     } finally {
-        zip.terminate();
-        parts.length = 0;
+        zip.dispose();
     }
 }

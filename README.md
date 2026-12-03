@@ -8,7 +8,8 @@ The application follows the technology stack of the new [Betaflight Configurator
 
 The repository currently provides an application shell, read-only local file
 and directory access, RAM-only raw workspaces, backup scope/inventory review,
-ZIP export and verified read-only restore previews,
+ZIP export, verified read-only restore previews, new-folder offline restoration
+and manual-extraction output,
 a verification-only native YAML codec, unchanged-file downloads,
 unit/component tests, browser smoke tests, code-style checks, and CI. The
 [setup checklist](SETUP_TASKS.md) records the implementation scope and decisions.
@@ -119,7 +120,8 @@ Run `npm run dev` and open `http://127.0.0.1:5173`.
 - **Backup** provides scope, inventory and source-profile review, followed by
   archive generation and a separate download action as described below.
   **Restore** links to the dedicated backup inspection/preview panel.
-  Offline reconstruction is a subsequent B04 task.
+  Verified data can be reconstructed into a new offline child folder on supporting
+  Chromium browsers, or prepared as a write-free manual-extraction ZIP.
 - **Cancel capture** preserves the previous workspace. Byte reads are abortable;
   an uncancellable directory metadata operation may need to finish first.
 - **Close workspace** releases the app's selection/snapshots without changing
@@ -213,7 +215,10 @@ completion; the app reports only a download request, never confirmed retention.
   malformed, empty and binary files survive; directory entries preserve empty
   folders. A source file named `manifest.json` is stored under `payload/`, not
   confused with container metadata. ZIP timestamps are generation metadata;
-  original captured file times are in the manifest.
+  original captured file times are in the manifest. Earlier B02 exports may
+  have different local/central generation timestamps; inspection does not treat
+  these unauthenticated timestamps as payload integrity. New output freezes each
+  entry's generation time for consistent ZIP headers.
 - Generation uses incremental ZIP output and hashes **one captured file at a
   time**. It inherits the 512 MiB payload, 64 MiB/file, 20,000-entry and 64-level
   capture bounds. Additional limits are **4096 UTF-8 bytes per relative path**
@@ -289,13 +294,106 @@ are **claims from the manifest**, not newly authenticated facts. The preview doe
 not requalify a profile, validate native YAML/models, identify the physical radio
 or prove full physical SD-card coverage. Digests provide integrity, not
 authenticity. Installed MCU/bootloader/RF firmware remains outside the backup.
-**No target folder is selected and no files are restored or written.** Offline
-reconstruction remains B04; radio restore/apply stays disabled.
+**Inspection selects no target folder and writes no files.** Separate offline
+restoration actions are described below; radio restore/apply stays disabled.
 
 Focused checks:
 
 ```sh
 npm test -- tests/unit/BackupInspection.test.ts tests/unit/RestorePreview.test.ts
+npm run test:smoke -- tests/smoke/backup-export.spec.ts
+```
+
+### Native offline restoration (B04)
+
+After inspection, **Offline restore: new local folder** offers destination-only
+write access on supporting Chromium browsers over HTTPS/localhost. Source access
+remains read-only. This reconstructs raw offline data, not qualified radio settings.
+
+1. Acknowledge choosing an ordinary local parent **outside the source/radio/SD
+   card** and keeping the destination unchanged during restoration. The app
+   cannot determine its absolute path or whether it belongs to a physical radio.
+2. Choose **Select offline parent (read/write)** and grant permission in the OS
+   picker. Selection alone creates nothing. Review the generated
+   `edgetx-offline-<UUID>` child name.
+3. Choose **Create and verify new offline folder** separately. The app preflights
+   genuine in-session verified payloads, portable paths and child-name conflicts,
+   then creates a new child, parents and files. Existing children, files or
+   case/Unicode name aliases are not deliberately reused or overwritten.
+4. Review the **Offline restore report**. Success requires exact final path/kind
+   inventory and size/SHA-256 readback of every file. Empty directories, unknown
+   binary content and an original `manifest.json` survive; scope exclusions do
+   not reappear. No container wrapper or metadata is added. Timestamps,
+   permissions and filesystem attributes are not preserved.
+
+The browser has **no atomic exclusive-create or whole-tree transaction**.
+Repeated conflict/identity checks and final readback detect changes but cannot
+guarantee protection against a simultaneous external editor/sync process. Keep the
+destination unchanged and connected. The parent scan is bounded to 20,000
+entries; use a smaller parent if it exceeds that limit.
+
+Cancellation, permission loss, disconnection, conflicts and readback failures
+produce a failed/cancelled report with folder-creation state, failure stage/path,
+per-entry pending/touched/verified/failed states and any writer-abort failure.
+Native operations/hashes may need to finish before cancellation takes effect.
+Any partial child remains on disk: **no automatic rollback, cleanup, merge or
+resume** occurs. Keep it separate for review; **Review another new folder**
+uses a different name. Verification records the last readback, not a guarantee
+against subsequent edits or a filesystem durability/power-loss guarantee.
+
+The destination handle and report are RAM-only. **Download restore report**
+requests a separate JSON download (saving remains unconfirmed). Closing inspection
+or reloading releases app state but never removes disk output. The real OS
+picker/permission/explicit-start flow passed its manual check using the synthetic
+non-radio demo. Automated native tests use test-owned memory/Chromium OPFS only,
+never a user folder; rerun the human picker check when changing this flow.
+Radio restore/apply remains disabled.
+
+Focused checks:
+
+```sh
+npm test -- tests/unit/NativeRestore.test.ts tests/unit/OfflineExtraction.test.ts tests/unit/RestorePreview.test.ts
+npm run test:smoke -- tests/smoke/backup-export.spec.ts
+```
+
+### Manual-extraction fallback (B04)
+
+After a successful inspection, **Offline restore: manual-extraction ZIP** can
+prepare the verified tree for manual extraction, including on browsers without
+native destination access.
+
+1. Choose a distinct extraction `.zip` filename and acknowledge saving away from
+   the source/radio, extracting into a **new empty local folder**, rejecting
+   overwrite prompts, and checking the resulting tree.
+2. Choose **Prepare extraction ZIP**. Only a genuine successful inspection from
+   this app session can supply the payload; copied manifests or an asserted
+   `verified` flag cannot bypass inspection.
+3. Choose **Download extraction ZIP** separately. Extract it manually using a tool
+   that preserves exact paths, binary content and empty directories. Compare
+   file sizes and SHA-256 digests with the verified inventory. The app cannot
+   confirm saving, extraction, destination conflicts or post-extraction readback.
+
+The extraction ZIP contains **only original included paths at its root**: it has
+no added `payload/` wrapper or container manifest. A genuine source file named
+`manifest.json` remains an ordinary original file. Recorded exclusions are not
+restored. Empty files/directories and unknown content are retained. The output
+is a plain ZIP, **not** a versioned Configurator backup or Companion `.etx`;
+keep the original backup.
+
+Preparation reuses bounded, incremental stored ZIP output and reads one verified
+file at a time. The raw workspace, inspected payload and output can coexist in
+RAM. Cancellation discards partial generation; filename/acknowledgement/source
+changes release generated output. Nonportable segments (reserved device names,
+reserved characters, trailing dots/spaces or overlong UTF-8 names) fail explicitly,
+without renaming or dropping entries. Manual extraction remains outside the app:
+never extract onto a radio or accept overwrite prompts. No destination/write
+permissions or folder writes are requested by this fallback. Neither restore
+path performs automatic cleanup or radio apply.
+
+Focused checks:
+
+```sh
+npm test -- tests/unit/OfflineExtraction.test.ts tests/unit/BackupArchive.test.ts
 npm run test:smoke -- tests/smoke/backup-export.spec.ts
 ```
 

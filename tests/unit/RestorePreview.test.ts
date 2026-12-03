@@ -57,7 +57,7 @@ describe("read-only restore preview", () => {
         expect(wrapper.get('[aria-label="Restore exclusions"]').text()).toContain("excluded.bin");
         expect(wrapper.text()).toContain("not authenticity");
         expect(wrapper.text()).toContain("not requalified");
-        expect(wrapper.text()).toContain("radio restore/apply is disabled");
+        expect(wrapper.text()).toContain("Radio restore/apply remains disabled");
         await wrapper.get('[aria-label="Next restore inventory page"]').trigger("click");
         expect(wrapper.get('[aria-label="Verified restore inventory"]').findAll("tbody tr")).toHaveLength(3);
         Object.defineProperty(input.element, "files", { value: [new File(["bad"], "broken.zip")] });

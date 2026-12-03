@@ -133,6 +133,13 @@ export function backupInventory(workspace: RawWorkspace, scope: BackupScope): Ba
 }
 
 export function backupFilenameIssue(workspace: RawWorkspace, name: string): string | undefined {
+    return archiveFilenameIssue(
+        name,
+        workspace.entries.map((entry) => entry.name),
+    );
+}
+
+export function archiveFilenameIssue(name: string, sourceNames: readonly string[]): string | undefined {
     if (
         !name ||
         name === "." ||
@@ -142,7 +149,7 @@ export function backupFilenameIssue(workspace: RawWorkspace, name: string): stri
     ) {
         return "Use a filename without path separators or control characters.";
     }
-    if (!/\.zip$/i.test(name)) return "Use .zip for a Configurator backup, not the native Companion .etx format.";
+    if (!/\.zip$/i.test(name)) return "Use .zip for archive output, not the native Companion .etx format.";
     if (
         /[<>:"|?*]/u.test(name) ||
         /[ .]$/u.test(name) ||
@@ -154,7 +161,7 @@ export function backupFilenameIssue(workspace: RawWorkspace, name: string): stri
         return "The archive filename cannot be preserved as UTF-8.";
     }
     if (new TextEncoder().encode(name).byteLength > 255) return "The output filename is too long for a portable file.";
-    if (workspace.entries.some((entry) => portableName(entry.name) === portableName(name))) {
+    if (sourceNames.some((source) => portableName(source) === portableName(name))) {
         return "That name matches a recorded source file or directory. Choose a distinct backup filename.";
     }
     return undefined;

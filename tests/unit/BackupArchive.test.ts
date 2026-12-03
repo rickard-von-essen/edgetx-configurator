@@ -122,6 +122,35 @@ describe("lossless versioned backup export", () => {
         ).rejects.toMatchObject({ kind: "cancelled" });
     });
 
+    it("keeps local and central ZIP generation times consistent when generation spans clock boundaries", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(new Date("2026-01-01T00:00:00.000Z"));
+        try {
+            const { workspace } = await source();
+            const archive = await generateBackup(workspace, {
+                ...options,
+                onProgress() {
+                    vi.setSystemTime(Date.now() + 5000);
+                },
+            });
+            const bytes = await readBlobBytes(archive.blob);
+            const view = new DataView(bytes);
+            let central = view.getUint32(bytes.byteLength - 6, true);
+            const count = view.getUint16(bytes.byteLength - 12, true);
+            for (let index = 0; index < count; index++) {
+                const local = view.getUint32(central + 42, true);
+                expect(view.getUint32(local + 10, true)).toBe(view.getUint32(central + 12, true));
+                central +=
+                    46 +
+                    view.getUint16(central + 28, true) +
+                    view.getUint16(central + 30, true) +
+                    view.getUint16(central + 32, true);
+            }
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     const bounds: [Partial<BackupLimits>, RegExp][] = [
         [{ maxTotalBytes: 1 }, /payload limit/],
         [{ maxEntries: 1 }, /entry or payload limit/],

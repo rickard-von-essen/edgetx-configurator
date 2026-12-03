@@ -169,11 +169,11 @@ export async function inspectStoredZip(
             header.getUint16(4, true) !== central.getUint16(cursor + 6, true) ||
             header.getUint16(6, true) !== flags ||
             header.getUint16(8, true) !== method ||
-            header.getUint32(10, true) !== central.getUint32(cursor + 12, true) ||
             header.getUint16(26, true) !== nameLength ||
             header.getUint16(28, true)
         )
             invalid("ZIP local and central headers disagree.");
+        // Earlier B02 exports can differ in generation timestamps; original times are in the manifest.
         const localName = await readArchiveRange(blob, localOffset + 30, nameLength, signal);
         if (localName.some((byte, position) => byte !== nameBytes[position]))
             invalid("ZIP local and central names disagree.");

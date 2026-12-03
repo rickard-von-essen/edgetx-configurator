@@ -133,6 +133,14 @@ describe("bounded read-only Configurator backup inspection", () => {
         await expect(inspectBackup(blob(pack(files)))).rejects.toThrow("SHA-256");
     });
 
+    it("accepts legacy B02 generation-time differences without treating ZIP timestamps as payload integrity", async () => {
+        const bytes = pack(fixture().files);
+        const central = centralOffsets(bytes)[0]!;
+        const view = new DataView(bytes.buffer);
+        view.setUint32(central + 12, view.getUint32(central + 12, true) ^ 1, true);
+        expect((await inspectBackup(blob(bytes))).integrity).toBe("verified");
+    });
+
     it("rejects ZIP checksum corruption, truncation and trailing bytes", async () => {
         const bytes = pack(fixture().files);
         const corrupt = new Uint8Array(bytes);

@@ -2,8 +2,8 @@
 
 Status: F01 compatibility fixtures, F02 local access, F03 raw workspaces,
 F04 qualified scalar-codec spike, B01 backup review, B02 ZIP export, B03 read-only
-inspection and E01 read-only model browsing are implemented; remaining items are
-planned work. The application foundation is
+inspection, B04 native offline restoration/manual-extraction fallback and E01
+read-only model browsing are implemented. Remaining items are planned work. The application foundation is
 covered by [SETUP_TASKS.md](SETUP_TASKS.md). This backlog turns the Companion/Buddy
 replacement goal into incremental feature milestones.
 
@@ -28,8 +28,9 @@ editing and simulation, and Buddy firmware/SD-content workflows.
 The repository provides Vue 3, strict TypeScript, Vite, Nuxt UI/Tailwind,
 read-only local access, immutable RAM workspaces, a qualified verification-only
 scalar codec, backup scope/inventory review, lossless ZIP generation/download
-and verified restore preview, with unit/browser tests and CI. Offline restore, editing and
-hardware transport are not implemented.
+and verified restore preview, with unit/browser tests and CI. B04 adds new-folder
+offline restoration and write-free extraction export. Editing and hardware
+transport are not implemented.
 
 Keep the existing stack and checks. Introduce routing/shared state libraries only
 when actual workspace/navigation requirements justify them. Proposed feature
@@ -306,7 +307,7 @@ hardware identity or model compatibility. Cancellation and replacement discard
 partial/stale previews; source selection/export are gated during inspection.
 Unit/browser checks cover B02 round trips and malformed archives without requesting
 directory/write permission. No destination selection, offline reconstruction or
-radio apply is enabled.
+radio apply is enabled by inspection; B04 adds separate offline restoration actions.
 
 ### B04. Restore into a new offline working folder
 
@@ -320,6 +321,31 @@ Check conflicts before writing and verify completed files by reading them back.
 Existing files are never silently overwritten. Permission loss, disconnect,
 cancellation and partial write are surfaced with a recovery report. This is
 offline reconstruction, not a hidden radio apply.
+
+**Progress:** Destination-only native access selects an
+offline local parent with explicit read/write permission; selection creates
+nothing. A separate reviewed action preflights genuine verified payloads,
+portable names and conflicts before creating a new UUID-named child. Parents,
+original files and empty directories are retained; each file gets size/SHA-256
+readback and a final exact tree/identity/digest check. Known existing entries are
+never reused. Native browser operations are not atomic/transactional: the
+destination must remain unchanged, and no adversarial concurrency guarantee is
+claimed. Cancellation, permission loss, disconnection, conflicts and mismatches
+leave partial output in place with a paginated/downloadable per-entry report;
+writer-abort failures are explicit. Retries use new child names, with no merge,
+resume, deletion or automatic cleanup. Timestamps/permissions are not preserved.
+
+The shared write-free fallback prepares a plain ZIP of
+only verified original paths/bytes/directories at its root, without adding the
+backup container's manifest/payload namespace. Genuine in-session inspection is
+required; scope exclusions are respected. Generation is bounded/cancellable,
+download is separate and unconfirmed, and the UI requires a distinct name and
+new-empty-local-folder acknowledgement. Nonportable extraction names fail without
+normalization or data loss. This fallback requests no destination access;
+manual extraction and final readback cannot be confirmed by the app.
+Native and ZIP scope/finalization were explicitly authorized. Automated native
+checks use test-owned memory/Chromium OPFS. The human OS-picker, permission and
+explicit-start check passed with the synthetic non-radio demo. Radio apply stays disabled.
 
 ## M2: model browsing and small offline edits
 
@@ -347,7 +373,7 @@ unknown fields, with explicit display truncation and structural-safety guards.
 Labels/list files remain raw capability-dependent metadata. Unit and browser
 coverage exercise identity boundaries, invalid/unsupported data, pagination and
 replacement lifecycle. No editing, conversion, source writes or model export is
-enabled. E01 is independent of the still-unresolved B04 native-write scope.
+enabled. E01 is independent of B04's offline restoration workflow.
 
 ### E02. Add reversible draft editing, validation and change review
 

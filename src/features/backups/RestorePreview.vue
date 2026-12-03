@@ -5,12 +5,17 @@ import { BACKUP_LIMITS } from "./archive";
 import { inspectBackup } from "./inspection";
 import type { VerifiedBackup } from "./inspection";
 import { BackupInspectionError } from "./inspectionError";
+import OfflineExtraction from "./OfflineExtraction.vue";
+import NativeRestore from "./NativeRestore.vue";
 
 const props = defineProps<{ busy: boolean }>();
 const emit = defineEmits<{ busy: [value: boolean] }>();
 const selected = shallowRef<File>();
 const verified = shallowRef<VerifiedBackup>();
 const inspecting = ref(false);
+const extractionBusy = ref(false);
+const nativeBusy = ref(false);
+const inspectedFilename = ref("");
 const status = ref("");
 const errorMessage = ref("");
 const page = ref(0);
@@ -27,13 +32,16 @@ const pages = computed(() => Math.max(1, Math.ceil((preview.value?.entries.lengt
 const excludedPages = computed(() => Math.max(1, Math.ceil((preview.value?.excludedEntries.length ?? 0) / 100)));
 const fileCount = computed(() => preview.value?.entries.filter((entry) => entry.kind === "file").length ?? 0);
 
-watch(inspecting, (value) => emit("busy", value));
+watch([inspecting, extractionBusy, nativeBusy], () =>
+    emit("busy", inspecting.value || extractionBusy.value || nativeBusy.value),
+);
 onBeforeUnmount(() => {
     disposed = true;
     generation++;
     controller?.abort();
     selected.value = undefined;
     verified.value = undefined;
+    inspectedFilename.value = "";
     emit("busy", false);
 });
 function selectArchive(event: Event) {
@@ -90,6 +98,7 @@ async function inspect() {
         });
         if (disposed || current !== generation) return;
         verified.value = result;
+        inspectedFilename.value = file.name;
         selected.value = undefined;
         status.value =
             "Archive integrity verified. Restore preview only; no destination selected and no files written.";
@@ -120,6 +129,7 @@ function cancel() {
 function clear() {
     selected.value = undefined;
     verified.value = undefined;
+    inspectedFilename.value = "";
     errorMessage.value = "";
     status.value = "Backup selection and verified payload released from RAM. Source files are unchanged.";
 }
@@ -206,8 +216,8 @@ function clear() {
                 firmware are not captured. Raw YAML/models are not validated by this inspection.
             </p>
             <p>
-                No destination is selected. Offline reconstruction is the subsequent B04 task; radio restore/apply is
-                disabled.
+                No destination is selected by inspection. Review native new-folder reconstruction or the
+                manual-extraction ZIP below. Radio restore/apply remains disabled.
             </p>
             <div class="overflow-x-auto">
                 <table aria-label="Verified restore inventory" class="w-full text-left text-sm">
@@ -266,6 +276,19 @@ function clear() {
                     >Next</UButton
                 >
             </div>
+            <NativeRestore
+                v-if="verified"
+                :backup="verified"
+                :busy="busy || inspecting || extractionBusy"
+                @busy="nativeBusy = $event"
+            />
+            <OfflineExtraction
+                v-if="verified"
+                :backup="verified"
+                :source-archive-name="inspectedFilename"
+                :busy="busy || inspecting || nativeBusy"
+                @busy="extractionBusy = $event"
+            />
         </section>
     </section>
 </template>

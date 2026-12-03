@@ -16,6 +16,16 @@ export interface VerifiedBackup {
     readonly integrity: "verified";
     readonly authenticity: "unverified";
 }
+const inspectedBackups = new WeakSet<VerifiedBackup>();
+
+export function requireVerifiedBackup(backup: VerifiedBackup): void {
+    if (!inspectedBackups.has(backup)) {
+        throw new BackupInspectionError(
+            "invalid",
+            "Inspect and verify the backup in this session before preparing restore output.",
+        );
+    }
+}
 interface InspectionOptions {
     readonly signal?: AbortSignal;
     readonly limits?: Partial<BackupLimits>;
@@ -79,11 +89,13 @@ export async function inspectBackup(blob: Blob, options: InspectionOptions = {})
         if (verified.length % 64 === 0) await new Promise<void>((resolve) => setTimeout(resolve, 0));
     }
     checkCaptureCancellation(signal);
-    return Object.freeze({
+    const result = Object.freeze({
         manifest,
         entries: Object.freeze(verified),
         verifiedAt: new Date().toISOString(),
         integrity: "verified",
         authenticity: "unverified",
     });
+    inspectedBackups.add(result);
+    return result;
 }
