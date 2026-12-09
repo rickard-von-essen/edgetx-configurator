@@ -10,7 +10,8 @@ The repository currently provides an application shell, read-only local file
 and directory access, RAM-only raw workspaces, backup scope/inventory review,
 ZIP export, verified read-only restore previews, new-folder offline restoration
 and manual-extraction output, read-only model browsing, reversible RAM-only
-model-name drafts, a verification-only native YAML codec, unchanged-file downloads,
+model-name drafts, name-only native model export,
+a verification-only native YAML codec, unchanged-file downloads,
 unit/component tests, browser smoke tests, code-style checks, and CI. The
 [setup checklist](SETUP_TASKS.md) records the implementation scope and decisions.
 
@@ -82,6 +83,8 @@ include required system libraries. Chromium-only checks remain available with
 | Run one browser project                           | `npm run test:smoke -- --project chromium`                         |
 | Generate test-only codec verification artifacts   | `npm run codec:fixtures`                                           |
 | Compare matching-Companion model exports          | `npm run codec:compare -- "/path/to/private-exports"`              |
+| Generate name-only export qualification files     | `npm run model:export:fixtures`                                    |
+| Compare matching-Companion name-only reexports    | `npm run model:export:compare -- "/path/to/private-exports"`       |
 
 Development serves `http://127.0.0.1:5173`; preview serves
 `http://127.0.0.1:4173`. Ports are strict: stop the process occupying the port
@@ -482,8 +485,9 @@ Only one draft is held, in RAM. A `beforeunload` handler requests a browser
 close/reload warning while dirty, but browser/platform restrictions can suppress
 it; it is not persistence or recovery. Confirmed reload/close drops drafts.
 Undo/reset do not undo downloads, offline folder writes or hardware operations.
-**No draft save/download/export, source write or radio apply is enabled.**
-E03 still owns native model-file export and name-associated notes review.
+The separate E03 path below prepares name-only native downloads; requesting a
+download never marks the draft saved or clears dirty state. Source writes,
+backup replacement and radio apply remain disabled.
 
 Focused checks:
 
@@ -492,10 +496,91 @@ npm test -- tests/unit/ModelDraft.test.ts tests/unit/ModelDraftUi.test.ts tests/
 npm run test:smoke -- tests/smoke/models.spec.ts
 ```
 
+### Native model-name export (E03)
+
+In a qualified Pocket ELRS/v2.12.4 draft, **Native model-name export** prepares a
+single native YAML file. This is not a Configurator backup or Companion `.etx`
+document. The narrow export boundary reconstructs only `header.name` from the
+captured original; it never trusts arbitrary draft bytes or exports radio settings.
+
+- The existing filename must be `model00.yml` through `model99.yml` (case is
+  retained). No filename, numeric index or slot is invented or renumbered;
+  that format is not proof of radio slot capacity, identity or compatibility.
+  Other filenames remain available as captured originals, not renamed exports.
+- The pinned name rule allows at most ten supported ASCII monochrome characters
+  (therefore at most ten UTF-8 bytes). Invalid/unapplied text blocks preparation
+  and download. No-op exports retain exact original bytes; changed exports retain
+  RF declarations, unknown fields, comments and line endings outside the existing
+  name scalar. The source remains unchanged.
+- Review **Model notes association review**, including old/new-name matches,
+  empty versus uncaptured files, directories and possible new-name ownership
+  conflicts. Only captured paths are checked. Individually selected files provide
+  basename hints, not proof of their folder or other notes being absent.
+- Acknowledge the notes review and saving to a **new empty offline folder** away
+  from source/radio/SD card, retaining the original filename and rejecting
+  overwrite prompts. Neither acknowledgement proves the browser's final location.
+- Choose **Prepare native model file**. The app rechecks captured-byte completeness,
+  filename, explicit profile, native qualification and name limits, then hashes
+  original/output bytes. Prepared bytes and SHA-256 values are RAM-only; digests
+  provide integrity, not authenticity or safe radio deployment.
+- Choose **Download native model file** separately. Saving, destination and final
+  filename remain unconfirmed. Verify the saved file and reject any browser
+  filename suffix/overwrite decision that changes the intended identity.
+  Dirty warnings remain active for edited drafts after a download request.
+
+Edits, undo/redo/reset, source/profile/revision changes or changed acknowledgements
+release prepared output and require fresh review. **Cancel native preparation**
+waits for the current parse/hash if necessary and publishes no partial result.
+Errors are explicit; source/navigation/other operation controls stay busy until
+preparation settles. A previously requested browser download cannot be revoked
+by releasing app state.
+
+The [pinned monochrome notes reader](https://github.com/EdgeTX/edgetx/blob/def35ad324896b45d6607d4778536b1bc5360d20/radio/src/gui/common/stdlcd/model_notes.cpp)
+tries `MODELS/<name-with-underscores>.txt`, then literal spaces.
+[Companion](https://github.com/EdgeTX/edgetx/blob/def35ad324896b45d6607d4778536b1bc5360d20/companion/src/firmwares/modeldata.cpp)
+lowercases the underscore form. Empty numbered names can use localized default/
+slot-based paths that this review does not guess. No notes contents are read or
+executed by the review, and no note is copied, renamed, merged, deleted or
+overwritten. E04 owns reviewed note-association management.
+
+Focused checks, including a single named test:
+
+```sh
+npm test -- tests/unit/ModelNameExport.test.ts tests/unit/ModelNameExportUi.test.ts tests/unit/ModelNotes.test.ts
+npm test -- tests/unit/ModelNameExport.test.ts -t "retains no-op bytes exactly"
+npm run test:smoke -- tests/smoke/models.spec.ts
+```
+
+Both native- and Companion-origin name-only exports passed the matching
+**Companion 2.12.4** open/reexport check without warnings. The name was exactly
+**TenChars10**, and the reexport comparison retained the existing qualified
+typed fields. This qualifies the restricted name-only workflow, not whole-model
+equivalence or radio writes.
+
+To reproduce qualification when changing the export boundary:
+
+1. Run `npm run model:export:fixtures` **after browser tests**, which clear
+   `test-results/`. The helper exercises the same restricted export core as the
+   UI. Its ignored `test-results/e03-model-name/` output includes native and
+   Companion-origin `MODELS/model07.yml`, two `*.TEST-ONLY.etx` verification
+   wrappers and `expected.json`. These are **synthetic test data; never copy them
+   onto a radio**. The wrappers are not a production `.etx` export feature.
+2. Open both test wrappers in matching **Companion 2.12.4** without warnings.
+   The model name must be exactly **TenChars10**, including its final zero.
+   Reexport each model outside this repository as
+   `e03-native-companion-export.yml` and `e03-companion-companion-export.yml`.
+3. Run `npm run model:export:compare -- "/path/to/private-exports"`.
+   It reads only those named reexports, bounded to 1 MiB each, and compares the
+   name and existing qualified typed fields against each baseline. This checks a subset, not
+   whole-model equivalence, note ownership or hardware compatibility.
+
+No automatic folder write, note mutation or radio apply is enabled by this path.
+
 ### Native YAML scalar codec (F04)
 
 `src/domain/edgetx/` contains a **verification-only** codec used by the RAM draft
-UI, not a production export or radio-write codec. The raw workspace still reports content validation as
+UI and wrapped by E03's name-only export boundary, not a general model-export or
+radio-write codec. The raw workspace still reports content validation as
 not run. The codec requires an explicitly selected Pocket ELRS/v2.12.4 target;
 it never infers a model's board from the filename or current project target.
 
@@ -529,8 +614,9 @@ The sanitized baseline and both edited candidate archives have been opened in
 Companion 2.12.4. Reexported model fields passed `codec:compare`. The displayed
 `I2:Ele` and `SB-` correspond to native `I1` and `SB1`; an unchecked weight
 "Use source" checkbox is correct for the literal value 75%.
-This is qualification of the tested scalar subset used by verification drafts,
-not native-file export, whole-model equivalence or radio-write qualification.
+This is qualification of the tested scalar subset used by verification drafts.
+E03 separately checks its name-only output path; neither qualifies general
+native export, whole-model equivalence or radio writes.
 
 To reproduce the verification when changing the codec:
 

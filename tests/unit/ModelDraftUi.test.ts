@@ -4,8 +4,11 @@ import type { VueWrapper } from "@vue/test-utils";
 import LocalFilesPanel from "../../src/features/local-files/LocalFilesPanel.vue";
 import WorkspacePanel from "../../src/features/workspaces/WorkspacePanel.vue";
 import ModelDraftPanel from "../../src/features/models/ModelDraftPanel.vue";
+import ModelNameExport from "../../src/features/models/ModelNameExport.vue";
+import * as exporting from "../../src/features/models/modelNameExport";
+import type { PreparedModelNameExport } from "../../src/features/models/modelNameExport";
 import { captureWorkspace } from "../../src/features/workspaces/workspace";
-import type { WorkspaceFile } from "../../src/features/workspaces/workspace";
+import type { RawWorkspace, WorkspaceFile } from "../../src/features/workspaces/workspace";
 import { POCKET_2_12_4 } from "../../src/domain/edgetx/profile";
 import * as browser from "../../src/services/storage/browser";
 import * as snapshot from "../../src/services/storage/snapshot";
@@ -62,7 +65,7 @@ function unloadBlocked() {
     window.dispatchEvent(event);
     return event.defaultPrevented;
 }
-async function modelFile(text = original): Promise<WorkspaceFile> {
+async function modelFile(text = original): Promise<{ workspace: RawWorkspace; file: WorkspaceFile }> {
     const workspace = await captureWorkspace({
         kind: "files",
         name: "Test",
@@ -70,7 +73,7 @@ async function modelFile(text = original): Promise<WorkspaceFile> {
     });
     const entry = workspace.entries[0];
     if (entry?.kind !== "file") throw new Error("Missing model file");
-    return entry;
+    return { workspace, file: entry };
 }
 
 describe("RAM draft UI and discard protection", () => {
@@ -208,8 +211,9 @@ describe("RAM draft UI and discard protection", () => {
     });
 
     it("surfaces the approved history bound while retaining reset to the original", async () => {
+        const source = await modelFile();
         const wrapper = mount(ModelDraftPanel, {
-            props: { file: await modelFile(), profileId: POCKET_2_12_4.id, busy: false },
+            props: { file: source.file, workspace: source.workspace, profileId: POCKET_2_12_4.id, busy: false },
             global,
         });
         await vi.waitFor(() => expect(wrapper.find("#draft-model-name").exists()).toBe(true));
@@ -219,6 +223,38 @@ describe("RAM draft UI and discard protection", () => {
         await button(wrapper, "Reset draft to original").trigger("click");
         expect(wrapper.get<HTMLInputElement>("#draft-model-name").element.value).toBe("Trainer");
         expect(wrapper.text()).not.toContain("oldest undo step(s) discarded");
+    });
+
+    it("shares native preparation busy state across source, navigation, draft and inspection controls", async () => {
+        vi.stubGlobal("crypto", webcrypto);
+        const wrapper = await openRoot();
+        await startDraft(wrapper);
+        await applyName(wrapper);
+        const workspace = wrapper.findComponent(WorkspacePanel).props("workspace");
+        const file = workspace.entries.find((entry) => entry.kind === "file" && entry.name === "model07.yml");
+        if (file?.kind !== "file") throw new Error("Missing captured model");
+        const prepared = await exporting.prepareModelNameExport(file, { profileId: POCKET_2_12_4.id, name: "Test" });
+        let release!: (value: PreparedModelNameExport) => void;
+        vi.spyOn(exporting, "prepareModelNameExport").mockImplementation(
+            () =>
+                new Promise((resolve) => {
+                    release = resolve;
+                }),
+        );
+        const native = wrapper.findComponent(ModelNameExport);
+        for (const box of native.findAll<HTMLInputElement>('input[type="checkbox"]')) await box.setValue(true);
+        await button(wrapper, "Prepare native model file").trigger("click");
+        expect(wrapper.get("#local-file-input").attributes("disabled")).toBeDefined();
+        expect(wrapper.get("#backup-inspection-file").attributes("disabled")).toBeDefined();
+        expect(wrapper.get("#draft-model-name").attributes("disabled")).toBeDefined();
+        expect(button(wrapper, "Inventory").attributes("disabled")).toBeDefined();
+        expect(button(wrapper, "Close workspace").attributes("disabled")).toBeDefined();
+        expect(button(wrapper, "Cancel native preparation").attributes("disabled")).toBeUndefined();
+        release(prepared);
+        await vi.waitFor(() => expect(wrapper.get("#local-file-input").attributes("disabled")).toBeUndefined());
+        expect(wrapper.get('[aria-label="Prepared native model file"]').text()).toContain("model07.yml");
+        expect(wrapper.get('[aria-label="Model draft state"]').text()).toContain("Unsaved");
+        expect(unloadBlocked()).toBe(true);
     });
 
     it("rejects late initialization after file replacement and aborts unfinished reads on unmount", async () => {
@@ -237,10 +273,10 @@ describe("RAM draft UI and discard protection", () => {
             })
             .mockResolvedValueOnce(new TextEncoder().encode(secondText).buffer);
         const wrapper = mount(ModelDraftPanel, {
-            props: { file: first, profileId: POCKET_2_12_4.id, busy: false },
+            props: { file: first.file, workspace: first.workspace, profileId: POCKET_2_12_4.id, busy: false },
             global,
         });
-        await wrapper.setProps({ file: second });
+        await wrapper.setProps({ file: second.file, workspace: second.workspace });
         await vi.waitFor(() => expect(wrapper.find("#draft-model-name").exists()).toBe(true));
         expect(firstSignal?.aborted).toBe(true);
         release(new TextEncoder().encode(original).buffer);
@@ -251,9 +287,10 @@ describe("RAM draft UI and discard protection", () => {
             lastSignal = signal;
             return new Promise(() => {});
         });
-        await wrapper.setProps({ file: first });
+        await wrapper.setProps({ file: first.file, workspace: first.workspace });
         wrapper.unmount();
         expect(lastSignal?.aborted).toBe(true);
         expect(wrapper.emitted("guard")?.at(-1)).toEqual([undefined]);
     });
 });
+import { webcrypto } from "node:crypto";

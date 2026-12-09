@@ -12,6 +12,7 @@ const emit = defineEmits<{
     backupBusy: [value: boolean];
     draftGuard: [value: DraftGuardState | undefined];
     requestDiscard: [label: string, action: () => void];
+    modelBusy: [value: boolean];
 }>();
 const draftGuard = shallowRef<DraftGuardState>();
 const view = ref<"inventory" | "backup" | "restore" | "models">("inventory");
@@ -169,6 +170,7 @@ function navigate(next: typeof view.value) {
             :busy="busy"
             @draft-guard="updateGuard"
             @request-discard="(label, action) => emit('requestDiscard', label, action)"
+            @busy="emit('modelBusy', $event)"
         />
         <section v-if="view === 'restore'" aria-labelledby="restore-heading" class="space-y-2">
             <h4 id="restore-heading" class="font-semibold">Restore</h4>

@@ -3,7 +3,8 @@
 Status: F01 compatibility fixtures, F02 local access, F03 raw workspaces,
 F04 qualified scalar-codec spike, B01 backup review, B02 ZIP export, B03 read-only
 inspection, B04 native offline restoration/manual-extraction fallback, E01
-read-only model browsing and E02 reversible RAM-only drafts are implemented.
+read-only model browsing, E02 reversible RAM-only drafts and E03 name-only native
+export are implemented.
 Remaining items are planned work. The application foundation is
 covered by [SETUP_TASKS.md](SETUP_TASKS.md). This backlog turns the Companion/Buddy
 replacement goal into incremental feature milestones.
@@ -31,8 +32,9 @@ read-only local access, immutable RAM workspaces, a qualified verification-only
 scalar codec, backup scope/inventory review, lossless ZIP generation/download
 and verified restore preview, with unit/browser tests and CI. B04 adds new-folder
 offline restoration and write-free extraction export. E02 provides a reversible
-RAM-only name draft for explicitly qualified models; native model export,
-broader editing and hardware transport are not implemented.
+RAM-only name draft for explicitly qualified models. E03 adds a restricted
+name-only native download path qualified with matching Companion; general model
+export, broader editing and hardware transport are not implemented.
 
 Keep the existing stack and checks. Introduce routing/shared state libraries only
 when actual workspace/navigation requirements justify them. Proposed feature
@@ -407,7 +409,8 @@ downloads and backups remain unchanged. Unit/component coverage exercises
 commands, history, byte preservation, invalid input, cancellation/stale reads,
 qualification and discard boundaries. Browser coverage checks the RAM workflow,
 unchanged original downloads, real Chromium reload prompts and delayed
-confirmation/picker activation. No draft export or source/radio writes are enabled.
+confirmation/picker activation. E03 adds separate reviewed name-only downloads;
+drafts remain RAM-only and no source/radio writes are enabled.
 
 ### E03. Deliver the first model-name edit/export slice
 
@@ -424,6 +427,30 @@ review remain this milestone's work.
 **Acceptance/tests:** The exported model opens in matching Companion and the
 pinned radio fixture path. No-op export retains original bytes; over-limit names
 fail validation instead of truncating silently. [S4, S9-S10]
+
+**Progress:** The restricted core accepts explicit Pocket
+v2.12.4 model bytes and changes only the existing name scalar. It preserves the
+captured two-digit filename/index, RF/unknown data, comments and line endings;
+no-op output is byte-identical. Captured metadata, profile, structure, names,
+bounds and original/output SHA-256 are checked without trusting arbitrary draft
+output. Raw YAML preparation and browser download are separate, with notes and
+new-offline-folder acknowledgements; saving remains unconfirmed and dirty state
+is not cleared. Edits/revision/source/profile/acknowledgement changes invalidate
+prepared output. Cancellation, stale results and errors publish no partial file,
+with shared operation busy gating.
+
+Read-only notes review follows pinned underscore/literal-space candidates,
+conservative aliases, empty/uncaptured/directory distinctions and selected-file/
+incomplete-tree uncertainty. Existing new-name notes warn about other ownership;
+no note is read, executed, moved, renamed or overwritten. Unit and browser
+coverage exercise original/no-op bytes, invalid names, scalar-only edits, bounds,
+metadata/profile failures, hashes/cancellation, review lifecycle and actual
+cross-engine downloaded bytes. A test-only helper generates unchanged-path
+raw models and Companion wrappers from reviewed fixtures, with a ten-character
+name and outside-repository typed-field reexport comparison. Both origins opened
+in Companion 2.12.4 without warnings, showed exactly `TenChars10`, and passed
+the name/existing-qualified-typed-field reexport comparison. No source/radio
+writes, production `.etx` export or hardware compatibility claim is added.
 
 ### E04. Add timers and model notes/checklists
 

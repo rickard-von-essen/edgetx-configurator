@@ -205,7 +205,7 @@ describe("read-only native model browsing", () => {
         await wrapper.get('[aria-label="Inspect model file MODELS/model07.yml"]').trigger("click");
         await vi.waitFor(() => expect(wrapper.find('[aria-label="Native scalar inventory"]').exists()).toBe(true));
         expect(wrapper.get('[aria-label="Native scalar inventory"]').text()).toContain("00100");
-        expect(wrapper.text()).toContain("not enabled for any profile");
+        expect(wrapper.text()).toContain("Radio apply is not enabled");
         await wrapper.setProps({ workspace: await captureWorkspace({ kind: "files", name: "Next", files: [] }) });
         await vi.waitFor(() => expect(wrapper.text()).toContain("No native YAML candidates"));
         expect(wrapper.find('[aria-label="Native scalar inventory"]').exists()).toBe(false);

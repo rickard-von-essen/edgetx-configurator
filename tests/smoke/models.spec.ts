@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 
 test("browses individually selected models read-only without silently assigning a profile", async ({ page }) => {
     await page.goto("/");
@@ -156,4 +157,75 @@ test("opens a read-only source picker with fresh activation after a delayed draf
     await expect(page.getByText("Selected directory: NEXT-READ-ONLY", { exact: true })).toBeVisible();
     expect(await page.evaluate(() => Reflect.get(window, "draftPickerCalls"))).toBe(1);
     expect(await page.evaluate(() => Reflect.get(window, "draftPickerActive"))).toBe(true);
+});
+
+test("downloads exact no-op and name-only native models after notes/offline review without changing the saved baseline", async ({
+    page,
+}) => {
+    const original = readFileSync(new URL("../fixtures/pocket-2.12.4/native/MODELS/model07.yml", import.meta.url));
+    const expected = Buffer.from(
+        original.toString("utf8").replace(/(^[ \t]+name: )(?:"Trainer"|Trainer)(\r?)$/m, '$1"TenChars10"$2'),
+    );
+    expect(expected).not.toEqual(original);
+    await page.goto("/");
+    await page.getByLabel("Select files or archives").setInputFiles([
+        { name: "model07.yml", mimeType: "application/yaml", buffer: original },
+        { name: "Trainer.txt", mimeType: "text/plain", buffer: Buffer.alloc(0) },
+        { name: "TenChars10.txt", mimeType: "text/plain", buffer: Buffer.from("other model notes") },
+    ]);
+    await page.getByRole("button", { name: "Models", exact: true }).click();
+    await page.getByLabel("Model format context").selectOption("pocket-elrs-2.12.4");
+    await expect(page.getByRole("table", { name: "Model catalogue" })).toContainText("Pinned subset checked");
+    await page.getByRole("button", { name: "Inspect model file model07.yml" }).click();
+    await page.getByRole("button", { name: "Start RAM-only name draft" }).click();
+    const name = page.getByLabel("Draft model name", { exact: true });
+    await expect(name).toHaveValue("Trainer");
+    const prepare = page.getByRole("button", { name: "Prepare native model file" });
+    const download = page.getByRole("button", { name: "Download native model file" });
+    const notes = page.getByRole("checkbox", { name: /I reviewed notes\/checklist associations/ });
+    const offline = page.getByRole("checkbox", { name: /I will save into a new empty offline folder/ });
+    await expect(prepare).toBeDisabled();
+    await expect(page.getByLabel("Matching model notes")).toContainText("captured empty file");
+    await expect(page.getByLabel("Model notes warnings")).toContainText("basename hints only");
+    await notes.check();
+    await expect(prepare).toBeDisabled();
+    await offline.check();
+    await prepare.click();
+    await expect(page.getByLabel("Prepared native model file")).toContainText("exact original bytes retained");
+    const [noOp] = await Promise.all([page.waitForEvent("download"), download.click()]);
+    expect(noOp.suggestedFilename()).toBe("model07.yml");
+    const noOpPath = await noOp.path();
+    if (!noOpPath) throw new Error("Missing no-op native download");
+    expect(readFileSync(noOpPath)).toEqual(original);
+    await name.fill("TooLongModel");
+    await expect(download).toHaveCount(0);
+    await expect(prepare).toBeDisabled();
+    await page.getByRole("button", { name: "Apply name to RAM draft" }).click();
+    await expect(page.getByRole("alert")).toContainText("without truncation");
+    await expect(name).toHaveValue("TooLongModel");
+    await name.fill("TenChars10");
+    await page.getByRole("button", { name: "Apply name to RAM draft" }).click();
+    await expect(notes).not.toBeChecked();
+    await expect(offline).not.toBeChecked();
+    await expect(page.getByLabel("Model notes warnings")).toContainText("may belong to another model");
+    await notes.check();
+    await offline.check();
+    await prepare.click();
+    await expect(page.getByLabel("Native model export status")).toContainText("prepared in RAM, not saved");
+    const [changed] = await Promise.all([page.waitForEvent("download"), download.click()]);
+    expect(changed.suggestedFilename()).toBe("model07.yml");
+    const changedPath = await changed.path();
+    if (!changedPath) throw new Error("Missing changed native download");
+    const bytes = readFileSync(changedPath);
+    expect(bytes).toEqual(expected);
+    await expect(page.getByLabel("Prepared native model file")).toContainText(
+        createHash("sha256").update(bytes).digest("hex"),
+    );
+    await expect(page.getByLabel("Native model export status")).toContainText("final filename are unconfirmed");
+    await expect(page.getByLabel("Model draft state")).toContainText("Unsaved");
+    await expect(page.getByRole("table", { name: "Native scalar inventory" })).toContainText("Trainer");
+    await page.getByRole("button", { name: "Undo draft command" }).click();
+    await expect(download).toHaveCount(0);
+    await expect(prepare).toBeDisabled();
+    await page.getByRole("button", { name: "Reset draft to original" }).click();
 });

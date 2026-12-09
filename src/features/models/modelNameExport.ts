@@ -1,0 +1,122 @@
+import { inspectNativeYaml, NATIVE_YAML_LIMITS } from "../../domain/edgetx/nativeYaml";
+import { NativeCodecError } from "../../domain/edgetx/fields";
+import type { WorkspaceFile } from "../workspaces/workspace";
+import { checkCaptureCancellation, readBlobBytes } from "../../services/storage/snapshot";
+
+export interface NativeModelNameBytes {
+    readonly filename: string;
+    readonly filenameIndex: number;
+    readonly originalName: string;
+    readonly name: string;
+    readonly noOp: boolean;
+    readonly bytes: Uint8Array<ArrayBuffer>;
+}
+
+export interface PreparedModelNameExport {
+    readonly filename: string;
+    readonly filenameIndex: number;
+    readonly originalPath: string;
+    readonly originalName: string;
+    readonly name: string;
+    readonly noOp: boolean;
+    readonly originalSha256: string;
+    readonly outputSha256: string;
+    readonly blob: Blob;
+}
+
+export function nativeModelFilenameIndex(filename: string): number | undefined {
+    // Pinned sdcard_yaml.cpp numbers Pocket storage as model[00-99].yml.
+    // This is a filename declaration, not proof of slot capacity or hardware identity.
+    const match = /^model(\d{2})\.yml$/iu.exec(filename);
+    return match ? Number(match[1]) : undefined;
+}
+
+export function createModelNameExportBytes(
+    bytes: Uint8Array,
+    options: { readonly filename: string; readonly profileId: string; readonly name: string },
+): NativeModelNameBytes {
+    const index = nativeModelFilenameIndex(options.filename);
+    if (index === undefined) {
+        throw new NativeCodecError(
+            "unsupported-model-filename",
+            "Name export preserves an existing numbered model00.yml through model99.yml filename; it never invents or changes a slot.",
+        );
+    }
+    if (bytes.byteLength > NATIVE_YAML_LIMITS.bytes) {
+        throw new NativeCodecError("model-export-byte-limit", "Native model export is limited to 1 MiB.");
+    }
+    const original = inspectNativeYaml(bytes, { profileId: options.profileId });
+    if (original.kind !== "model" || original.mode !== "verification-only") {
+        throw new NativeCodecError(
+            "model-export-unqualified",
+            `Only explicitly qualified pinned model documents can prepare name exports. ${original.diagnostics.map((issue) => issue.message).join(" ")}`.trim(),
+        );
+    }
+    const field = original.field(["header", "name"]);
+    if (field.kind !== "text") {
+        throw new NativeCodecError("model-export-name", "The model name is not a qualified text scalar.");
+    }
+    const candidate = original.companionVerificationCandidate([{ path: ["header", "name"], value: options.name }]);
+    return Object.freeze({
+        filename: options.filename,
+        filenameIndex: index,
+        originalName: field.value,
+        name: options.name,
+        noOp: field.value === options.name,
+        bytes: candidate,
+    });
+}
+
+async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export async function prepareModelNameExport(
+    file: WorkspaceFile,
+    options: { readonly profileId: string; readonly name: string; readonly signal?: AbortSignal },
+): Promise<PreparedModelNameExport> {
+    checkCaptureCancellation(options.signal);
+    if (
+        !file.data ||
+        file.diagnostics.length ||
+        file.data.size !== file.size ||
+        file.data.size > NATIVE_YAML_LIMITS.bytes
+    ) {
+        throw new NativeCodecError(
+            "model-export-capture",
+            "Complete, unambiguous captured model bytes within the codec limit are required.",
+        );
+    }
+    if (file.path.slice(file.path.lastIndexOf("/") + 1) !== file.name) {
+        throw new NativeCodecError("model-export-path", "The captured model path and filename do not agree.");
+    }
+    if (typeof globalThis.crypto?.subtle?.digest !== "function") {
+        throw new NativeCodecError(
+            "model-export-unsupported",
+            "SHA-256 is unavailable. Use HTTPS or localhost in a supported browser.",
+        );
+    }
+    const bytes = new Uint8Array(await readBlobBytes(file.data, options.signal));
+    checkCaptureCancellation(options.signal);
+    const prepared = createModelNameExportBytes(bytes, {
+        filename: file.name,
+        profileId: options.profileId,
+        name: options.name,
+    });
+    const originalSha256 = await sha256(bytes);
+    checkCaptureCancellation(options.signal);
+    const outputSha256 = await sha256(prepared.bytes);
+    checkCaptureCancellation(options.signal);
+    return Object.freeze({
+        filename: prepared.filename,
+        filenameIndex: prepared.filenameIndex,
+        originalPath: file.path,
+        originalName: prepared.originalName,
+        name: prepared.name,
+        noOp: prepared.noOp,
+        originalSha256,
+        outputSha256,
+        blob: new Blob([prepared.bytes], { type: "application/yaml" }),
+    });
+}

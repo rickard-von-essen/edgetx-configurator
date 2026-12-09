@@ -14,6 +14,7 @@ const workspace = shallowRef<RawWorkspace>();
 const busy = ref(false);
 const backupBusy = ref(false);
 const inspectionBusy = ref(false);
+const modelBusy = ref(false);
 const draftGuard = shallowRef<DraftGuardState>();
 const pendingDiscard = shallowRef<{
     readonly label: string;
@@ -22,7 +23,7 @@ const pendingDiscard = shallowRef<{
 }>();
 const discardReview = ref<HTMLElement>();
 const operationBusy = computed(
-    () => busy.value || backupBusy.value || inspectionBusy.value || Boolean(pendingDiscard.value),
+    () => busy.value || backupBusy.value || inspectionBusy.value || modelBusy.value || Boolean(pendingDiscard.value),
 );
 const capturing = ref(false);
 const cancelling = ref(false);
@@ -248,8 +249,9 @@ function closeWorkspace() {
         >
             <h3 id="discard-draft-heading" class="font-semibold">Discard unsaved model draft?</h3>
             <p>
-                To {{ pendingDiscard.label }}, discard the RAM draft and any unapplied text. Nothing has been exported
-                or written to the source/radio. This cannot be recovered after discarding.
+                To {{ pendingDiscard.label }}, discard the RAM draft and any unapplied text. Download requests do not
+                confirm a saved copy; nothing has been applied to the source/radio. This cannot be recovered after
+                discarding.
             </p>
             <div class="flex flex-wrap gap-2">
                 <UButton @click="keepDraft">Keep model draft</UButton>
@@ -266,6 +268,7 @@ function closeWorkspace() {
             @backup-busy="backupBusy = $event"
             @draft-guard="draftGuard = $event"
             @request-discard="requestDiscard"
+            @model-busy="modelBusy = $event"
         />
         <UButton v-if="workspace" variant="outline" color="neutral" :disabled="operationBusy" @click="closeWorkspace">
             Close workspace

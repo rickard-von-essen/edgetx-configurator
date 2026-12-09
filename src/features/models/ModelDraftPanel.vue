@@ -3,20 +3,23 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import { createModelDraft } from "./modelDraft";
 import type { DraftGuardState, DraftState, ModelDraft } from "./modelDraft";
-import type { WorkspaceFile } from "../workspaces/workspace";
+import type { RawWorkspace, WorkspaceFile } from "../workspaces/workspace";
 import { readBlobBytes } from "../../services/storage/snapshot";
 import { NATIVE_YAML_LIMITS } from "../../domain/edgetx/nativeYaml";
 import { POCKET_2_12_4 } from "../../domain/edgetx/profile";
+import ModelNameExport from "./ModelNameExport.vue";
 
-const props = defineProps<{ file: WorkspaceFile; profileId: string; busy: boolean }>();
+const props = defineProps<{ workspace: RawWorkspace; file: WorkspaceFile; profileId: string; busy: boolean }>();
 const emit = defineEmits<{
     guard: [value: DraftGuardState | undefined];
     close: [];
     requestDiscard: [label: string, action: () => void];
+    busy: [value: boolean];
 }>();
 const draft = shallowRef<ModelDraft>();
 const state = shallowRef<DraftState>();
 const input = ref("");
+const originalName = ref("");
 const loading = ref(false);
 const errorMessage = ref("");
 const status = ref("");
@@ -67,6 +70,7 @@ watch(
             draft.value = prepared;
             state.value = prepared.state();
             input.value = currentName.value;
+            originalName.value = currentName.value;
             status.value = "Clean RAM draft. Original workspace bytes and backups remain unchanged.";
         } catch (error) {
             if (current === generation && !abort.signal.aborted) {
@@ -85,6 +89,7 @@ onBeforeUnmount(() => {
     generation++;
     controller?.abort();
     emit("guard", undefined);
+    emit("busy", false);
 });
 function sync(message: string) {
     if (!draft.value) return;
@@ -127,8 +132,8 @@ function reset() {
         <h6 id="model-draft-heading" class="font-semibold">RAM-only model-name draft</h6>
         <p>
             One draft, explicit Pocket context, {{ POCKET_2_12_4.modelNameLength }} supported monochrome characters
-            maximum. Invalid input is rejected, never truncated. Only the existing name scalar can change here. No draft
-            export, source write, backup replacement or radio apply is enabled.
+            maximum. Invalid input is rejected, never truncated. Only the existing name scalar can change here. Reviewed
+            native export is separate. Source writes, backup replacement and radio apply remain disabled.
         </p>
         <p v-if="loading" role="status">Preparing a verification-only draft from captured bytes.</p>
         <template v-if="draft && state">
@@ -203,6 +208,17 @@ function reset() {
                 </template>
                 <p v-else>Draft bytes are identical to the captured original.</p>
             </section>
+            <ModelNameExport
+                :workspace="workspace"
+                :file="file"
+                :profile-id="profileId"
+                :original-name="originalName"
+                :applied-name="currentName"
+                :revision="state.revision"
+                :pending-input="pendingInput"
+                :busy="busy"
+                @busy="emit('busy', $event)"
+            />
         </template>
         <UButton :disabled="busy" @click="emit('requestDiscard', 'close this model draft', () => emit('close'))"
             >Close model draft</UButton
