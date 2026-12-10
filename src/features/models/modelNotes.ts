@@ -1,5 +1,6 @@
 import type { RawWorkspace } from "../workspaces/workspace";
 import { portableName } from "../backups/inventory";
+import type { NotesSelection } from "./notesDraft";
 
 export interface ModelNotesMatch {
     readonly path: string;
@@ -18,9 +19,54 @@ export interface ModelNotesReview {
 }
 
 function notesNames(name: string): readonly string[] {
-    // Pinned 2.12.4 model_notes.cpp tries underscore spaces first, then literal spaces.
-    // Companion's getChecklistFilename lowercases the underscore form.
+    // Manual lookup prefers underscores; startup lookup reverses this order.
     return [...new Set([`${name.replaceAll(" ", "_")}.txt`, `${name}.txt`])];
+}
+
+export function notesBundlePath(
+    workspace: RawWorkspace,
+    originalName: string,
+    name: string,
+    selection: NotesSelection,
+): string {
+    if (!name || !/^[ A-Za-z0-9_,.-]+$/u.test(name)) {
+        throw new Error("A nonempty supported model name is required; localized default notes names are not inferred.");
+    }
+    const review = reviewModelNotes(workspace, originalName, name);
+    const source =
+        selection.sourceId === undefined
+            ? undefined
+            : workspace.entries.find((entry) => entry.id === selection.sourceId);
+    if (
+        selection.sourceId !== undefined &&
+        (!source ||
+            source.kind !== "file" ||
+            source.diagnostics.length ||
+            source.path.slice(source.path.lastIndexOf("/") + 1) !== source.name ||
+            !review.matches.some((match) => match.path === source.path && match.association !== "new-name"))
+    ) {
+        throw new Error("Select an explicit original-name notes source from this captured workspace.");
+    }
+    const filename = source && originalName === name ? source.name : `${name.replaceAll(" ", "_")}.txt`;
+    if (
+        /[/\\<>:"|?*]/u.test(filename) ||
+        /[ .]$/u.test(filename) ||
+        /^(con|prn|aux|nul|conin\$|conout\$|com[1-9]|lpt[1-9])(?:\.|$)/iu.test(filename) ||
+        new TextEncoder().encode(filename).length > 255
+    ) {
+        throw new Error("The associated notes filename is not portable. It is not renamed automatically.");
+    }
+    if (source && originalName === name) return `MODELS/${filename}`;
+    const targetKeys = new Set(review.newPaths.map(portableName));
+    for (const entry of workspace.entries) {
+        const path = workspace.source.kind === "files" ? `MODELS/${entry.name}` : entry.path;
+        if (targetKeys.has(portableName(path)) && entry !== source) {
+            throw new Error(
+                "A target notes name or case/Unicode alias is already captured. Association copy is blocked; no overwrite, merge or ownership is inferred.",
+            );
+        }
+    }
+    return `MODELS/${filename}`;
 }
 
 export function reviewModelNotes(workspace: RawWorkspace, originalName: string, newName: string): ModelNotesReview {
@@ -47,7 +93,7 @@ export function reviewModelNotes(workspace: RawWorkspace, originalName: string, 
         );
     }
     const warnings = [
-        "Model export includes no notes/checklists. No associated file is copied, renamed, merged, deleted or overwritten.",
+        "Model-only export includes no notes/checklists. No associated file is copied, renamed, merged, deleted or overwritten by that action.",
         "Only this captured selection is checked; the app cannot prove physical SD-card coverage or note ownership.",
     ];
     if (selectedFiles) {

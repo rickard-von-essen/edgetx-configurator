@@ -24,7 +24,9 @@
     "codec:fixtures": "node scripts/codec-verification.mjs",
     "codec:compare": "node scripts/codec-verification.mjs --compare",
     "model:export:fixtures": "node scripts/model-export-verification.mjs",
-    "model:export:compare": "node scripts/model-export-verification.mjs --compare"
+    "model:export:compare": "node scripts/model-export-verification.mjs --compare",
+    "timers:notes:fixtures": "node scripts/model-export-verification.mjs --timers-notes",
+    "timers:notes:compare": "node scripts/model-export-verification.mjs --timers-notes --compare"
   },
   "dependencies": {
     "@nuxt/ui": "4.11.1",

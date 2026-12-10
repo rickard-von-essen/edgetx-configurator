@@ -10,7 +10,8 @@ The repository currently provides an application shell, read-only local file
 and directory access, RAM-only raw workspaces, backup scope/inventory review,
 ZIP export, verified read-only restore previews, new-folder offline restoration
 and manual-extraction output, read-only model browsing, reversible RAM-only
-model-name drafts, name-only native model export,
+model/timer drafts, bounded plain-text notes editing, reviewed native model
+and model/notes bundle export,
 a verification-only native YAML codec, unchanged-file downloads,
 unit/component tests, browser smoke tests, code-style checks, and CI. The
 [setup checklist](SETUP_TASKS.md) records the implementation scope and decisions.
@@ -444,7 +445,7 @@ npm run test:smoke -- tests/smoke/models.spec.ts
 ### Reversible RAM-only model drafts (E02)
 
 In **Models**, explicitly select **Pocket ELRS / v2.12.4**, inspect a qualified
-model and choose **Start RAM-only name draft**. Unknown profiles, unsupported/
+model and choose **Start RAM-only model draft**. Unknown profiles, unsupported/
 invalid models, ambiguous captures and organization metadata cannot start drafts.
 This is verification-only experimentation, not a native-file export or a radio write.
 
@@ -456,8 +457,8 @@ This is verification-only experimentation, not a native-file export or a radio w
    filename, byte sizes, enclosing changed byte offsets and original/draft scalar
    tokens in **Draft file review**. Offsets are zero-based and end-exclusive.
    A general enclosing span can contain unchanged bytes between separate edits;
-   this UI exposes only the existing name scalar.
-3. Use **Undo draft command** / **Redo draft command**. One applied name is one
+   E04 extends this UI to supported existing timer scalars and separate notes.
+3. Use **Undo draft command** / **Redo draft command**. One applied name/timer batch is one
    command. At most **100 undo steps** are retained, with a visible discarded-step
    count when full; the immutable original is never dropped. A valid new command
    after undo discards the redo branch; rejected and semantic no-op commands do not.
@@ -485,7 +486,7 @@ Only one draft is held, in RAM. A `beforeunload` handler requests a browser
 close/reload warning while dirty, but browser/platform restrictions can suppress
 it; it is not persistence or recovery. Confirmed reload/close drops drafts.
 Undo/reset do not undo downloads, offline folder writes or hardware operations.
-The separate E03 path below prepares name-only native downloads; requesting a
+The separate E03/E04 path below prepares reviewed native downloads; requesting a
 download never marks the draft saved or clears dirty state. Source writes,
 backup replacement and radio apply remain disabled.
 
@@ -496,12 +497,13 @@ npm test -- tests/unit/ModelDraft.test.ts tests/unit/ModelDraftUi.test.ts tests/
 npm run test:smoke -- tests/smoke/models.spec.ts
 ```
 
-### Native model-name export (E03)
+### Native model export (E03/E04)
 
-In a qualified Pocket ELRS/v2.12.4 draft, **Native model-name export** prepares a
+In a qualified Pocket ELRS/v2.12.4 draft, **Native model and notes export** prepares a
 single native YAML file. This is not a Configurator backup or Companion `.etx`
-document. The narrow export boundary reconstructs only `header.name` from the
-captured original; it never trusts arbitrary draft bytes or exports radio settings.
+document. The narrow export boundary reconstructs only `header.name` and supported
+existing timer scalars from the captured original; it never trusts arbitrary draft
+bytes or exports saved timer runtime, mixes or radio settings.
 
 - The existing filename must be `model00.yml` through `model99.yml` (case is
   retained). No filename, numeric index or slot is invented or renumbered;
@@ -511,7 +513,7 @@ captured original; it never trusts arbitrary draft bytes or exports radio settin
   (therefore at most ten UTF-8 bytes). Invalid/unapplied text blocks preparation
   and download. No-op exports retain exact original bytes; changed exports retain
   RF declarations, unknown fields, comments and line endings outside the existing
-  name scalar. The source remains unchanged.
+  name/timer scalar tokens. The source remains unchanged.
 - Review **Model notes association review**, including old/new-name matches,
   empty versus uncaptured files, directories and possible new-name ownership
   conflicts. Only captured paths are checked. Individually selected files provide
@@ -520,7 +522,7 @@ captured original; it never trusts arbitrary draft bytes or exports radio settin
   from source/radio/SD card, retaining the original filename and rejecting
   overwrite prompts. Neither acknowledgement proves the browser's final location.
 - Choose **Prepare native model file**. The app rechecks captured-byte completeness,
-  filename, explicit profile, native qualification and name limits, then hashes
+  filename, explicit profile, native qualification and name/timer limits, then hashes
   original/output bytes. Prepared bytes and SHA-256 values are RAM-only; digests
   provide integrity, not authenticity or safe radio deployment.
 - Choose **Download native model file** separately. Saving, destination and final
@@ -535,13 +537,15 @@ Errors are explicit; source/navigation/other operation controls stay busy until
 preparation settles. A previously requested browser download cannot be revoked
 by releasing app state.
 
-The [pinned monochrome notes reader](https://github.com/EdgeTX/edgetx/blob/def35ad324896b45d6607d4778536b1bc5360d20/radio/src/gui/common/stdlcd/model_notes.cpp)
+The [pinned manual monochrome notes reader](https://github.com/EdgeTX/edgetx/blob/def35ad324896b45d6607d4778536b1bc5360d20/radio/src/gui/common/stdlcd/model_notes.cpp)
 tries `MODELS/<name-with-underscores>.txt`, then literal spaces.
+Startup notes lookup reverses this priority; E04 requires an explicit source
+choice rather than silently resolving two candidates.
 [Companion](https://github.com/EdgeTX/edgetx/blob/def35ad324896b45d6607d4778536b1bc5360d20/companion/src/firmwares/modeldata.cpp)
 lowercases the underscore form. Empty numbered names can use localized default/
 slot-based paths that this review does not guess. No notes contents are read or
 executed by the review, and no note is copied, renamed, merged, deleted or
-overwritten. E04 owns reviewed note-association management.
+overwritten by model-only export. E04 adds the separate notes workflow below.
 
 Focused checks, including a single named test:
 
@@ -576,10 +580,105 @@ To reproduce qualification when changing the export boundary:
 
 No automatic folder write, note mutation or radio apply is enabled by this path.
 
+### Existing timers and reviewed notes bundles (E04)
+
+The existing-only timer/notes implementation passed **Companion 2.12.4**
+qualification for all four native/Companion-origin baseline/edited cases:
+opening without warnings, timer/notes display, and actual model reexport
+comparison including saved timer runtime. This qualifies the tested subset,
+not whole-model or hardware equivalence. No production Companion document
+export or radio write is enabled.
+
+**Timers:** Only existing scalars in the three native timer slots are editable.
+Absent records/fields stay explicit and read-only; no defaults are inserted.
+Names allow three supported monochrome characters. Modes are `OFF`, `ON`,
+`START`, `THR`, `THR_REL` and `THR_START`; triggers use validated native switch
+tokens, never a fallback to `NONE`. `START` latches on its switch; the other
+running modes remain switch-gated. Persistence codes `0/1/2` mean off/flight/
+manual reset. Countdown base codes `0/1/2/3` mean silent/beeps/voice/haptic;
+extra haptic `1` is supported only with explicit beeps or voice. Countdown start
+codes `-2/-1/0/1` mean 5/10/20/30 seconds. Minute announcement and elapsed
+announcement flags are `0/1`.
+
+New start edits use the pinned Pocket on-radio editor's **0..32399 seconds**
+range. The existing codec's 0..86399 range is unchanged, so previously supported
+larger values survive unchanged. Blank numeric input is not zero. Either model
+Apply button validates **all pending name/timer fields atomically**. It does not
+discard pending notes text. Changing a mode or announcement never resets a
+trigger, countdown start or saved runtime `value`; runtime is always read-only.
+These mappings follow the pinned [timer serializer](https://github.com/EdgeTX/edgetx/blob/def35ad324896b45d6607d4778536b1bc5360d20/companion/src/firmwares/edgetx/yaml_modeldata.cpp)
+and [native timer logic](https://github.com/EdgeTX/edgetx/blob/def35ad324896b45d6607d4778536b1bc5360d20/radio/src/timers.cpp).
+
+**Notes:** Choose an original-name captured source explicitly, or **Create new
+notes**. Missing notes and an existing empty file are distinct; even a new empty
+file requires **Apply notes to RAM draft**. The pinned Pocket reader consumes
+at most **2048 bytes**. Editing requires strict UTF-8 within that byte limit,
+without BOM, unsupported control characters or mixed/lone-CR line endings.
+Unsupported sources remain read-only with **Download original notes bytes**;
+nothing is truncated or silently converted. Uniform LF/CRLF and exact no-op
+bytes are preserved; new notes use LF. Textarea newline normalization alone
+does not make unchanged CRLF notes dirty. Notes have separate 100-step
+undo/redo/reset. **Reset draft to original** also clears notes selection/drafts.
+Unapplied/invalid notes, applied notes and association changes participate in
+the same dirty/navigation/reload protection as model edits.
+
+Notes/HTML/legacy escapes are never executed. Native fonts, escapes, tabs and
+line clipping can display differently; UTF-8 acceptance is not a glyph promise.
+Empty localized/slot-based filenames are not guessed.
+
+**Bundle:** Select **Reviewed model + notes ZIP** under **Native output**,
+review the exact two paths, notes association and uncertain capture coverage,
+and acknowledge saving/extracting into a **new empty offline folder** away from
+source/radio/SD card, without overwrites. **Prepare model and notes bundle** and
+**Download model and notes bundle** are separate. The bounded ZIP contains only
+`MODELS/modelNN.yml` and the explicitly selected/applied notes file, with
+model/notes/bundle SHA-256 values. It is not a full SD backup, Configurator
+backup or Companion `.etx` document. Browser saving/extraction is unconfirmed;
+downloads never clear dirty state.
+
+Renaming creates a reviewed **copy-out association**, retaining source originals.
+Known captured target filenames, case/NFC aliases or another candidate block a
+new association; no overwrite, merge, move, deletion or ownership inference.
+When the name is unchanged, an explicitly chosen original retains its exact
+filename. Selected-file/incomplete captures cannot rule out uncaptured notes
+or prove physical ownership. Pending input, edits/undo/reset, notes choices,
+profile/source changes and changed acknowledgements invalidate prepared output.
+
+Focused checks and qualification commands:
+
+```sh
+npm test -- tests/unit/ModelTimers.test.ts tests/unit/NotesDraft.test.ts tests/unit/ModelBundle.test.ts tests/unit/TimerNotesUi.test.ts
+npm test -- tests/unit/NotesDraft.test.ts -t "distinguishes missing from existing empty files"
+npm run test:smoke -- tests/smoke/models.spec.ts
+npm run timers:notes:fixtures
+npm run timers:notes:compare -- "/path/to/private-exports"
+```
+
+Generate fixtures **after browser tests**, which clear `test-results/`.
+The helper exercises the actual captured-source bundle/export core on reviewed
+native/Companion fixtures with three explicitly **synthetic existing timers**.
+Ignored `test-results/e04-timers-notes/` contains baseline/edited native models,
+actual two-file bundles, four test-only Companion wrappers and `expected.json`.
+Wrappers use Companion's lowercase checklist names; native bundles retain
+their reviewed native paths. Calibration and timer seeds are **test-only:
+never deploy these files to a radio**.
+
+Open all four `*.TEST-ONLY.etx` files in **Companion 2.12.4** without warnings.
+Check baseline/edited timer rows and notes against `expected.json` (baseline:
+`Trainer` / `Before flight`; edited: `TimerNotes` / `After flight`).
+Reexport models outside the repository as
+`e04-native-baseline-companion-export.yml`,
+`e04-native-edited-companion-export.yml`,
+`e04-companion-baseline-companion-export.yml` and
+`e04-companion-edited-companion-export.yml`. The comparator reads only those
+four bounded named reexports and checks all existing qualified fields and saved
+timer runtime. Actual Companion opening/notes display remains a human gate;
+automated equality is not whole-model or hardware qualification.
+
 ### Native YAML scalar codec (F04)
 
 `src/domain/edgetx/` contains a **verification-only** codec used by the RAM draft
-UI and wrapped by E03's name-only export boundary, not a general model-export or
+UI and wrapped by E03/E04's restricted name/timer export boundary, not a general model-export or
 radio-write codec. The raw workspace still reports content validation as
 not run. The codec requires an explicitly selected Pocket ELRS/v2.12.4 target;
 it never infers a model's board from the filename or current project target.
@@ -592,7 +691,7 @@ it never infers a model's board from the filename or current project target.
   64 container levels including the root mapping**. Invalid UTF-8, duplicate
   keys, tags, anchors, aliases, merges, unsupported structures/targets and failed
   integrity checks stay read-only with original bytes available.
-- The initial owned subset covers model/timer names, timer mode/start/switch,
+- The owned subset covers model/timer names, timer mode/start/switch/persistence/announcements,
   selected input/mix fields, and radio speaker volume. Everything else is opaque.
   Input percentages use +/-100; mixes use +/-500. Timer starts use seconds.
   Flight-mode bit strings retain their order/leading zeroes; set bits disable

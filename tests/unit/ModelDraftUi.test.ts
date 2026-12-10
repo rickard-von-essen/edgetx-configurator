@@ -36,12 +36,13 @@ async function selectFiles(wrapper: VueWrapper, files: File[]) {
     Object.defineProperty(input.element, "files", { configurable: true, value: files });
     await input.trigger("change");
 }
-async function openRoot() {
+async function openRoot(notes: File[] = []) {
     const wrapper = mount(LocalFilesPanel, { global });
     await selectFiles(wrapper, [
         new File([original], "model07.yml"),
         new File([original], "model09.yml"),
         new File([original.replace("2.12.4", "99.0.0")], "future.yml"),
+        ...notes,
     ]);
     await vi.waitFor(() => expect(wrapper.find('[aria-label="Workspace inventory"]').exists()).toBe(true));
     await button(wrapper, "Models").trigger("click");
@@ -53,7 +54,7 @@ async function startDraft(wrapper: VueWrapper) {
     await vi.waitFor(() => expect(wrapper.get('[aria-label="Model catalogue"]').text()).toContain("Pinned subset"));
     await wrapper.get('[aria-label="Inspect model file model07.yml"]').trigger("click");
     await vi.waitFor(() => expect(wrapper.find('[aria-label="Native scalar inventory"]').exists()).toBe(true));
-    await button(wrapper, "Start RAM-only name draft").trigger("click");
+    await button(wrapper, "Start RAM-only model draft").trigger("click");
     await vi.waitFor(() => expect(wrapper.find("#draft-model-name").exists()).toBe(true));
 }
 async function applyName(wrapper: VueWrapper, name = "Test") {
@@ -77,10 +78,31 @@ async function modelFile(text = original): Promise<{ workspace: RawWorkspace; fi
 }
 
 describe("RAM draft UI and discard protection", () => {
+    it("protects unapplied notes and explicit empty notes creation through root navigation and beforeunload", async () => {
+        const wrapper = await openRoot();
+        await startDraft(wrapper);
+        await wrapper.get("#notes-source").setValue("new");
+        await vi.waitFor(() => expect(wrapper.find("#draft-model-notes").exists()).toBe(true));
+        await wrapper.get("#draft-model-notes").setValue("Unapplied notes");
+        expect(unloadBlocked()).toBe(true);
+        await button(wrapper, "Inventory").trigger("click");
+        expect(wrapper.text()).toContain("Discard unsaved model draft?");
+        await button(wrapper, "Keep model draft").trigger("click");
+        expect(wrapper.get<HTMLTextAreaElement>("#draft-model-notes").element.value).toBe("Unapplied notes");
+        await button(wrapper, "Discard unapplied notes text").trigger("click");
+        expect(unloadBlocked()).toBe(false);
+        await button(wrapper, "Apply notes to RAM draft").trigger("click");
+        expect(unloadBlocked()).toBe(true);
+        await button(wrapper, "Inventory").trigger("click");
+        await button(wrapper, "Discard draft and continue").trigger("click");
+        expect(wrapper.find("#draft-model-notes").exists()).toBe(false);
+        expect(unloadBlocked()).toBe(false);
+    });
+
     it("validates names without truncation, reviews exact tokens, undoes/resets, and never changes captured originals", async () => {
         const download = vi.spyOn(browser, "downloadOriginal").mockResolvedValue();
         const wrapper = await openRoot();
-        expect(wrapper.findAll("button").some((item) => item.text() === "Start RAM-only name draft")).toBe(false);
+        expect(wrapper.findAll("button").some((item) => item.text() === "Start RAM-only model draft")).toBe(false);
         await startDraft(wrapper);
         expect(unloadBlocked()).toBe(false);
         await applyName(wrapper);
@@ -190,7 +212,7 @@ describe("RAM draft UI and discard protection", () => {
         await wrapper.get('[aria-label="Inspect model file future.yml"]').trigger("click");
         await vi.waitFor(() => expect(wrapper.find('[aria-label="Native scalar inventory"]').exists()).toBe(true));
         expect(wrapper.text()).toContain("unsupported-version");
-        expect(wrapper.findAll("button").some((item) => item.text() === "Start RAM-only name draft")).toBe(false);
+        expect(wrapper.findAll("button").some((item) => item.text() === "Start RAM-only model draft")).toBe(false);
     });
 
     it("keeps the original workspace when a picker is cancelled after explicit draft discard", async () => {

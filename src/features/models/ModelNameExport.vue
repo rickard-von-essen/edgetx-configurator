@@ -3,7 +3,11 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import { nativeModelFilenameIndex, prepareModelNameExport } from "./modelNameExport";
 import type { PreparedModelNameExport } from "./modelNameExport";
-import { reviewModelNotes } from "./modelNotes";
+import { notesBundlePath, reviewModelNotes } from "./modelNotes";
+import { prepareModelBundle } from "./modelBundle";
+import type { PreparedModelBundle } from "./modelBundle";
+import type { NotesSelection } from "./notesDraft";
+import type { NativeEdit } from "../../domain/edgetx/nativeYaml";
 import type { RawWorkspace, WorkspaceFile } from "../workspaces/workspace";
 import { POCKET_2_12_4 } from "../../domain/edgetx/profile";
 import { downloadOriginal } from "../../services/storage/browser";
@@ -17,12 +21,17 @@ const props = defineProps<{
     revision: number;
     pendingInput: boolean;
     busy: boolean;
+    edits?: readonly NativeEdit[];
+    notesSelection?: NotesSelection;
+    reviewToken?: string;
 }>();
 const emit = defineEmits<{ busy: [value: boolean] }>();
 const notesAccepted = ref(false);
 const offlineAccepted = ref(false);
 const working = ref(false);
 const output = shallowRef<PreparedModelNameExport>();
+const bundleOutput = shallowRef<PreparedModelBundle>();
+const exportKind = ref("model");
 const controller = shallowRef<AbortController>();
 const status = ref("");
 const errorMessage = ref("");
@@ -30,6 +39,14 @@ const page = ref(0);
 let generation = 0;
 let disposed = false;
 const notes = computed(() => reviewModelNotes(props.workspace, props.originalName, props.appliedName));
+const bundlePath = computed(() => {
+    if (!props.notesSelection) return { error: "Select and apply a supported notes draft before preparing a bundle." };
+    try {
+        return { path: notesBundlePath(props.workspace, props.originalName, props.appliedName, props.notesSelection) };
+    } catch (error) {
+        return { error: error instanceof Error ? error.message : "The notes association could not be reviewed." };
+    }
+});
 const pages = computed(() => Math.max(1, Math.ceil(notes.value.matches.length / 100)));
 const matches = computed(() => notes.value.matches.slice(page.value * 100, (page.value + 1) * 100));
 const unavailable = computed(() => {
@@ -46,6 +63,7 @@ const ready = computed(
         !working.value &&
         !props.pendingInput &&
         !unavailable.value &&
+        (exportKind.value !== "bundle" || !bundlePath.value.error) &&
         notesAccepted.value &&
         offlineAccepted.value,
 );
@@ -58,6 +76,7 @@ function invalidate() {
             "Export review changed. Prepared bytes released; any already requested browser download remains outside the app's control.";
     }
     output.value = undefined;
+    bundleOutput.value = undefined;
     errorMessage.value = "";
 }
 watch(
@@ -69,6 +88,10 @@ watch(
         () => props.appliedName,
         () => props.revision,
         () => props.pendingInput,
+        () => props.edits,
+        () => props.notesSelection,
+        () => props.reviewToken,
+        exportKind,
     ],
     () => {
         invalidate();
@@ -84,6 +107,7 @@ onBeforeUnmount(() => {
     generation++;
     controller.value?.abort();
     output.value = undefined;
+    bundleOutput.value = undefined;
     emit("busy", false);
 });
 async function prepare() {
@@ -99,19 +123,31 @@ async function prepare() {
     working.value = true;
     output.value = undefined;
     errorMessage.value = "";
-    status.value = "Preparing and hashing the name-only native file in RAM. Nothing has been saved.";
+    bundleOutput.value = undefined;
+    status.value = "Preparing and hashing the reviewed native model output in RAM. Nothing has been saved.";
     try {
-        const prepared = await prepareModelNameExport(props.file, {
+        const options = {
             profileId: props.profileId,
             name: props.appliedName,
+            edits: props.edits ?? [],
             signal: abort.signal,
-        });
+        };
+        let bundle: PreparedModelBundle | undefined;
+        let prepared: PreparedModelNameExport;
+        if (exportKind.value === "bundle") {
+            if (!props.notesSelection) throw new Error("A selected and applied notes draft is required.");
+            bundle = await prepareModelBundle(props.workspace, props.file, { ...options, notes: props.notesSelection });
+            prepared = bundle.model;
+        } else {
+            prepared = await prepareModelNameExport(props.file, options);
+        }
         if (disposed || current !== generation) return;
         if (abort.signal.aborted) throw new DOMException("Native preparation cancelled.", "AbortError");
         if (prepared.originalName !== originalName) {
             throw new Error("The source name differs from the reviewed original. Reopen the draft before exporting.");
         }
         output.value = prepared;
+        bundleOutput.value = bundle;
         status.value =
             "Native model file prepared in RAM, not saved. Download it separately; this does not change originals or mark the draft saved.";
     } catch (error) {
@@ -132,6 +168,7 @@ function cancel() {
 }
 async function download() {
     const prepared = output.value;
+    const bundle = bundleOutput.value;
     if (!ready.value || !prepared) {
         errorMessage.value = "Prepare the current reviewed native model before requesting a download.";
         return;
@@ -141,18 +178,19 @@ async function download() {
     errorMessage.value = "";
     try {
         await downloadOriginal({
-            name: prepared.filename,
-            size: prepared.blob.size,
-            type: prepared.blob.type,
+            name: bundle?.filename ?? prepared.filename,
+            size: (bundle?.blob ?? prepared.blob).size,
+            type: (bundle?.blob ?? prepared.blob).type,
             async getBlob() {
                 if (disposed || current !== generation)
                     throw new Error("Export review changed before the download request.");
-                return prepared.blob;
+                return bundle?.blob ?? prepared.blob;
             },
         });
         if (disposed || current !== generation) return;
-        status.value =
-            "Native model download requested. Saving, destination and final filename are unconfirmed. Keep the filename unchanged in a new offline folder; the draft remains unsaved.";
+        status.value = bundle
+            ? "Model/notes ZIP download requested. Extract only into a new empty offline folder, away from the source/radio/SD card, without overwrites. Saving and extraction are unconfirmed; the draft remains unsaved."
+            : "Native model download requested. Saving, destination and final filename are unconfirmed. Keep the filename unchanged in a new offline folder; the draft remains unsaved.";
     } catch (error) {
         if (disposed || current !== generation) return;
         errorMessage.value = error instanceof Error ? error.message : "Native model download request failed.";
@@ -166,17 +204,37 @@ async function download() {
 
 <template>
     <section aria-labelledby="model-name-export-heading" class="space-y-3 rounded-md border border-default p-3">
-        <h6 id="model-name-export-heading" class="font-semibold">Native model-name export</h6>
+        <h6 id="model-name-export-heading" class="font-semibold">Native model and notes export</h6>
         <p>
-            Export only the applied name into the original <strong>{{ file.name }}</strong> filename.
-            Filename/numbering, RF settings, unknown fields and unrelated bytes are preserved. This is one native YAML
-            model, not a Configurator backup or Companion .etx document. It is not radio apply, hardware identification
-            or whole-model compatibility validation.
+            Export only the applied name and supported timer scalars into the original
+            <strong>{{ file.name }}</strong> filename. Filename/numbering, RF settings, unknown fields and unrelated
+            bytes are preserved. This is one native YAML model, optionally accompanied by selected notes in a two-file
+            ZIP; not a full SD backup, Configurator backup or Companion .etx document. It is not radio apply, hardware
+            identification or whole-model compatibility validation.
         </p>
         <p v-if="unavailable" class="text-error">{{ unavailable }}</p>
         <p v-if="pendingInput">
-            Unapplied text blocks native preparation/download. Apply a valid name or discard the text first.
+            Unapplied model/notes text blocks native preparation/download. Apply valid input or discard it first.
         </p>
+        <label for="model-export-kind" class="block">Native output</label>
+        <select
+            id="model-export-kind"
+            v-model="exportKind"
+            :disabled="busy || working"
+            class="rounded-md border border-default p-2"
+        >
+            <option value="model">Model YAML only (no notes)</option>
+            <option value="bundle">Reviewed model + notes ZIP</option>
+        </select>
+        <template v-if="exportKind === 'bundle'">
+            <p v-if="bundlePath.error" role="alert" class="text-error">{{ bundlePath.error }}</p>
+            <p v-else class="break-all">Bundle: MODELS/{{ file.name }} and {{ bundlePath.path }} only.</p>
+            <p>
+                This copies notes out to the reviewed association in a new offline folder. Originals are retained. No
+                notes ownership is inferred; no source is moved, renamed, merged, deleted or overwritten. Other SD
+                assets, radio settings and missing notes are not included.
+            </p>
+        </template>
         <section aria-label="Model notes association review" class="space-y-2">
             <p>Original name: {{ originalName || "(empty)" }}; applied name: {{ appliedName || "(empty)" }}.</p>
             <p>Notes coverage: {{ notes.coverage }}; {{ notes.matches.length }} matching path(s).</p>
@@ -210,7 +268,11 @@ async function download() {
         </section>
         <label class="flex items-start gap-2">
             <input v-model="notesAccepted" type="checkbox" :disabled="busy || working" />
-            <span
+            <span v-if="exportKind === 'bundle'"
+                >I reviewed the selected notes, copy-out association, collisions and uncertain coverage. Source
+                originals are retained; this does not prove notes ownership.</span
+            >
+            <span v-else
                 >I reviewed notes/checklist associations and uncertain coverage. No notes will be moved, copied or
                 renamed.</span
             >
@@ -223,9 +285,13 @@ async function download() {
             >
         </label>
         <div class="flex flex-wrap gap-2">
-            <UButton :disabled="!ready" @click="prepare">Prepare native model file</UButton>
+            <UButton :disabled="!ready" @click="prepare">{{
+                exportKind === "bundle" ? "Prepare model and notes bundle" : "Prepare native model file"
+            }}</UButton>
             <UButton v-if="controller" @click="cancel">Cancel native preparation</UButton>
-            <UButton v-if="output" :disabled="!ready" @click="download">Download native model file</UButton>
+            <UButton v-if="output" :disabled="!ready" @click="download">{{
+                bundleOutput ? "Download model and notes bundle" : "Download native model file"
+            }}</UButton>
             <UButton v-if="output" :disabled="busy || working" @click="invalidate"
                 >Discard prepared native file</UButton
             >
@@ -236,18 +302,32 @@ async function download() {
                 {{ output.blob.size }} bytes.
             </p>
             <p>
-                {{ output.noOp ? "No-op: exact original bytes retained." : "Only the existing name scalar changed." }}
+                {{
+                    output.noOp
+                        ? "No-op: exact original bytes retained."
+                        : "Only supported existing name/timer scalar tokens changed."
+                }}
             </p>
             <p>Original SHA-256: {{ output.originalSha256 }}</p>
             <p>Prepared SHA-256: {{ output.outputSha256 }}</p>
             <p>Digests describe these bytes, not authenticity or safe deployment to a radio.</p>
+            <template v-if="bundleOutput">
+                <p>{{ bundleOutput.filename }}: {{ bundleOutput.blob.size }} ZIP bytes.</p>
+                <p>
+                    Notes: {{ bundleOutput.notesPath }}; {{ bundleOutput.notesBytes }} bytes. Captured original:
+                    {{ bundleOutput.sourcePath ?? "(new notes draft)" }}.
+                </p>
+                <p>Notes SHA-256: {{ bundleOutput.notesSha256 }}</p>
+                <p>Bundle SHA-256: {{ bundleOutput.sha256 }}</p>
+            </template>
         </section>
         <p v-if="status" role="status" aria-label="Native model export status" aria-live="polite">{{ status }}</p>
         <p v-if="errorMessage" role="alert" class="text-error">{{ errorMessage }}</p>
         <p class="text-sm text-muted">
             Preparation, output and acknowledgements are RAM-only. Edits, undo/redo/reset, source/profile changes or
             changed review choices release prepared output. A browser download is never a confirmed save and does not
-            clear dirty state or permit overwriting a source/radio file. Notes are not included or executed.
+            clear dirty state or permit overwriting a source/radio file. Notes are included only in an explicitly
+            reviewed bundle and are never executed.
         </p>
     </section>
 </template>

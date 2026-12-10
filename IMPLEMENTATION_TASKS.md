@@ -3,8 +3,9 @@
 Status: F01 compatibility fixtures, F02 local access, F03 raw workspaces,
 F04 qualified scalar-codec spike, B01 backup review, B02 ZIP export, B03 read-only
 inspection, B04 native offline restoration/manual-extraction fallback, E01
-read-only model browsing, E02 reversible RAM-only drafts and E03 name-only native
-export are implemented.
+read-only model browsing, E02 reversible RAM-only drafts, E03 name-only native
+export and E04 existing-timer/plain-text notes editing with reviewed bundles
+are implemented.
 Remaining items are planned work. The application foundation is
 covered by [SETUP_TASKS.md](SETUP_TASKS.md). This backlog turns the Companion/Buddy
 replacement goal into incremental feature milestones.
@@ -35,6 +36,11 @@ offline restoration and write-free extraction export. E02 provides a reversible
 RAM-only name draft for explicitly qualified models. E03 adds a restricted
 name-only native download path qualified with matching Companion; general model
 export, broader editing and hardware transport are not implemented.
+
+E04 extends the restricted export boundary to existing timer scalars and
+explicitly selected/applied notes in a reviewed two-file ZIP. Its four
+baseline/edited native/Companion-origin cases passed matching Companion 2.12.4
+qualification; broader model export/editing and radio apply remain excluded.
 
 Keep the existing stack and checks. Introduce routing/shared state libraries only
 when actual workspace/navigation requirements justify them. Proposed feature
@@ -463,6 +469,35 @@ and reviewed rename associations; distinguish missing from empty notes.
 **Acceptance/tests:** Timer edge cases and references round-trip correctly.
 Renaming cannot overwrite another model's notes. Imported notes are not executed,
 and unedited timer/RF sections remain intact. [S2, S4, S9]
+
+**Progress:** Existing Pocket timer scalars have explicit native units/mappings,
+atomic pending name/timer validation, three-character names, switch guards and
+separate saved-runtime preservation. No absent field/timer is inserted.
+New start edits use 0..32399 seconds; existing codec support through 86399 remains
+unchanged. Modes/announcements never silently reset sibling fields.
+
+Plain-text notes distinguish missing/empty, require explicit captured-source
+selection, preserve supported UTF-8/no-op/LF/CRLF bytes, and reject oversized
+(2048-byte reader cap), BOM/control/mixed-EOL or invalid encodings without
+truncation/conversion. Unsupported originals remain downloadable. Separate
+bounded undo/reset and all unapplied notes feed shared dirty/busy/navigation
+guards. Imported text/HTML/escapes are never executed.
+
+The retained model-only path and separate reviewed two-file ZIP reconstruct
+only source-based name/timer edits plus explicitly selected/applied notes.
+New-name copy-out associations preserve originals and block known target/case/
+Unicode collisions; no move/delete/merge/overwrite or ownership inference.
+Output/acknowledgements invalidate with model/notes/context changes; downloads
+never confirm saving or clear dirty state. This is not a full SD backup,
+Configurator backup, production Companion document or radio apply.
+
+Unit/UI/browser coverage and `timers:notes:fixtures` / `timers:notes:compare`
+exercise reversible commands, preservation, source/collision guards, bounded
+text, stale/error/cancellation and real downloaded ZIP members. Matching
+Companion 2.12.4 opened all four native/Companion-origin baseline/edited cases
+without warnings and displayed the expected timers and notes. All four actual
+model reexports passed typed-field and saved-runtime comparison. This qualifies
+the tested subset only, not whole-model equivalence or radio writes.
 
 ### E05. Add native Companion `.etx` interchange
 

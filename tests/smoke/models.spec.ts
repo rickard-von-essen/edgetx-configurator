@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { unzipSync } from "fflate";
 
 test("browses individually selected models read-only without silently assigning a profile", async ({ page }) => {
     await page.goto("/");
@@ -49,7 +50,7 @@ async function openDraft(page: Page) {
     await page.getByLabel("Model format context").selectOption("pocket-elrs-2.12.4");
     await expect(page.getByRole("table", { name: "Model catalogue" })).toContainText("Pinned subset checked");
     await page.getByRole("button", { name: "Inspect model file model07.yml" }).click();
-    await page.getByRole("button", { name: "Start RAM-only name draft" }).click();
+    await page.getByRole("button", { name: "Start RAM-only model draft" }).click();
     await expect(page.getByLabel("Draft model name", { exact: true })).toHaveValue("Trainer");
 }
 
@@ -83,7 +84,7 @@ test("validates RAM-only drafts and guards model/profile/view changes without al
     await page.getByRole("button", { name: "Discard draft and continue" }).click();
     await expect(page.getByRole("heading", { name: "Native model details: model09.yml", exact: true })).toBeVisible();
     await expect(name).toHaveCount(0);
-    await page.getByRole("button", { name: "Start RAM-only name draft" }).click();
+    await page.getByRole("button", { name: "Start RAM-only model draft" }).click();
     await name.fill("NotSaved");
     await page.getByLabel("Model format context").selectOption("");
     await page.getByRole("button", { name: "Keep model draft" }).click();
@@ -177,7 +178,7 @@ test("downloads exact no-op and name-only native models after notes/offline revi
     await page.getByLabel("Model format context").selectOption("pocket-elrs-2.12.4");
     await expect(page.getByRole("table", { name: "Model catalogue" })).toContainText("Pinned subset checked");
     await page.getByRole("button", { name: "Inspect model file model07.yml" }).click();
-    await page.getByRole("button", { name: "Start RAM-only name draft" }).click();
+    await page.getByRole("button", { name: "Start RAM-only model draft" }).click();
     const name = page.getByLabel("Draft model name", { exact: true });
     await expect(name).toHaveValue("Trainer");
     const prepare = page.getByRole("button", { name: "Prepare native model file" });
@@ -228,4 +229,70 @@ test("downloads exact no-op and name-only native models after notes/offline revi
     await expect(download).toHaveCount(0);
     await expect(prepare).toBeDisabled();
     await page.getByRole("button", { name: "Reset draft to original" }).click();
+});
+
+test("edits timers and literal notes atomically, guards pending notes and downloads a reviewed two-file bundle", async ({
+    page,
+}) => {
+    const original =
+        "semver: 2.12.4\r\nheader:\r\n  name: Old Plane\r\ntimers:\r\n  0:\r\n    start: 0030\r\n    mode: ON\r\n    swtch: SA0\r\n    value: -7\r\nfuture: 00100\r\n";
+    await page.goto("/");
+    await page.getByLabel("Select files or archives").setInputFiles([
+        { name: "model07.yml", mimeType: "application/yaml", buffer: Buffer.from(original) },
+        { name: "Old_Plane.txt", mimeType: "text/plain", buffer: Buffer.from("Original\r\nnotes\r\n") },
+        { name: "Old Plane.txt", mimeType: "text/plain", buffer: Buffer.from("Alternate notes") },
+    ]);
+    await page.getByRole("button", { name: "Models", exact: true }).click();
+    await page.getByLabel("Model format context").selectOption("pocket-elrs-2.12.4");
+    await expect(page.getByRole("table", { name: "Model catalogue" })).toContainText("Pinned subset checked");
+    await page.getByRole("button", { name: "Inspect model file model07.yml" }).click();
+    await page.getByRole("button", { name: "Start RAM-only model draft" }).click();
+    await expect(page.getByLabel("Notes source", { exact: true })).toHaveValue("");
+    await expect(page.locator("#draft-model-notes")).toHaveCount(0);
+    await page.getByLabel("Notes source", { exact: true }).selectOption("1");
+    const notesText = page.getByLabel("Notes text (2048 UTF-8 bytes maximum)", { exact: true });
+    await expect(notesText).toHaveValue("Original\nnotes\n");
+    await notesText.fill("<b>literal notes</b>\n");
+    await page.getByLabel("Draft model name", { exact: true }).fill("New Plane");
+    await page.locator("#draft-timer-0-start").fill("");
+    await page.getByRole("button", { name: "Apply timers to RAM draft" }).click();
+    await expect(page.getByRole("alert")).toContainText("enter an integer, not blank text");
+    await expect(page.getByRole("table", { name: "Draft semantic changes" })).not.toContainText("New Plane");
+    await page.locator("#draft-timer-0-start").fill("90");
+    await page.getByRole("button", { name: "Apply name to RAM draft" }).click();
+    await expect(notesText).toHaveValue("<b>literal notes</b>\n");
+    await expect(page.getByRole("table", { name: "Draft semantic changes" })).toContainText("90");
+    await expect(page.getByRole("button", { name: "Undo draft command" })).toBeDisabled();
+    await page.getByRole("button", { name: "Inventory", exact: true }).click();
+    await page.getByRole("button", { name: "Keep model draft" }).click();
+    await expect(notesText).toHaveValue("<b>literal notes</b>\n");
+    await page.getByRole("button", { name: "Apply notes to RAM draft" }).click();
+    await expect(page.locator('[aria-label="Model notes editor"] b')).toHaveCount(0);
+    await page.getByLabel("Native output", { exact: true }).selectOption("bundle");
+    await page.getByRole("checkbox", { name: /I reviewed the selected notes/ }).check();
+    await page.getByRole("checkbox", { name: /I will save into a new empty offline folder/ }).check();
+    await page.getByRole("button", { name: "Prepare model and notes bundle" }).click();
+    await expect(page.getByLabel("Prepared native model file")).toContainText("MODELS/New_Plane.txt");
+    const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("button", { name: "Download model and notes bundle" }).click(),
+    ]);
+    expect(download.suggestedFilename()).toBe("model07.yml.model-notes.zip");
+    const path = await download.path();
+    if (!path) throw new Error("Missing model/notes bundle download");
+    const zip = readFileSync(path);
+    const members = unzipSync(zip);
+    expect(Object.keys(members)).toEqual(["MODELS/model07.yml", "MODELS/New_Plane.txt"]);
+    expect(new TextDecoder().decode(members["MODELS/model07.yml"])).toBe(
+        original.replace("name: Old Plane", 'name: "New Plane"').replace("start: 0030", "start: 90"),
+    );
+    expect(new TextDecoder().decode(members["MODELS/New_Plane.txt"])).toBe("<b>literal notes</b>\r\n");
+    await expect(page.getByLabel("Prepared native model file")).toContainText(
+        createHash("sha256").update(zip).digest("hex"),
+    );
+    await expect(page.getByLabel("Native model export status")).toContainText("Saving and extraction are unconfirmed");
+    await expect(page.getByLabel("Model draft state")).toContainText("Unsaved");
+    await notesText.fill("Pending after download");
+    await expect(page.getByRole("button", { name: "Download model and notes bundle" })).toHaveCount(0);
+    await expect(page.getByRole("checkbox", { name: /I reviewed the selected notes/ })).not.toBeChecked();
 });

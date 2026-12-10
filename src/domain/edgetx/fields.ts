@@ -60,6 +60,12 @@ export function fieldRule(kind: NativeKind, path: NativePath): Rule | undefined 
         if (field === "start") return { kind: "integer", min: 0, max: profile.timerStartMaxSeconds, unit: "seconds" };
         if (field === "mode") return { kind: "enum", values: ["OFF", "ON", "START", "THR", "THR_REL", "THR_START"] };
         if (field === "swtch") return { kind: "switch" };
+        if (field === "persistent") return { kind: "integer", min: 0, max: 2, unit: "persistence-mode" };
+        if (field === "countdownBeep") return { kind: "integer", min: 0, max: 3, unit: "countdown-mode" };
+        if (field === "countdownStart") return { kind: "integer", min: -2, max: 1, unit: "countdown-start-code" };
+        if (field === "minuteBeep" || field === "showElapsed" || field === "extraHaptic") {
+            return { kind: "integer", min: 0, max: 1, unit: "boolean" };
+        }
     }
     if (
         (container === "mixData" && index(row, profile.mixCount)) ||

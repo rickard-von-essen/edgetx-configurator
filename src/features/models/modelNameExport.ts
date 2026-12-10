@@ -1,5 +1,7 @@
 import { inspectNativeYaml, NATIVE_YAML_LIMITS } from "../../domain/edgetx/nativeYaml";
+import type { NativeEdit } from "../../domain/edgetx/nativeYaml";
 import { NativeCodecError } from "../../domain/edgetx/fields";
+import { validateModelEditorEdits } from "./modelTimers";
 import type { WorkspaceFile } from "../workspaces/workspace";
 import { checkCaptureCancellation, readBlobBytes } from "../../services/storage/snapshot";
 
@@ -33,7 +35,12 @@ export function nativeModelFilenameIndex(filename: string): number | undefined {
 
 export function createModelNameExportBytes(
     bytes: Uint8Array,
-    options: { readonly filename: string; readonly profileId: string; readonly name: string },
+    options: {
+        readonly filename: string;
+        readonly profileId: string;
+        readonly name: string;
+        readonly edits?: readonly NativeEdit[];
+    },
 ): NativeModelNameBytes {
     const index = nativeModelFilenameIndex(options.filename);
     if (index === undefined) {
@@ -56,25 +63,44 @@ export function createModelNameExportBytes(
     if (field.kind !== "text") {
         throw new NativeCodecError("model-export-name", "The model name is not a qualified text scalar.");
     }
-    const candidate = original.companionVerificationCandidate([{ path: ["header", "name"], value: options.name }]);
+    validateModelEditorEdits(original, options.edits ?? []);
+    const nameEdit = options.edits?.find(
+        (edit) => edit.path.length === 2 && edit.path[0] === "header" && edit.path[1] === "name",
+    );
+    if (nameEdit && nameEdit.value !== options.name) {
+        throw new NativeCodecError("model-export-name", "The model-name command differs from the reviewed name.");
+    }
+    const edits = [
+        { path: ["header", "name"], value: options.name },
+        ...(options.edits ?? []).filter(
+            (edit) => !(edit.path.length === 2 && edit.path[0] === "header" && edit.path[1] === "name"),
+        ),
+    ];
+    validateModelEditorEdits(original, edits);
+    const candidate = original.companionVerificationCandidate(edits);
     return Object.freeze({
         filename: options.filename,
         filenameIndex: index,
         originalName: field.value,
         name: options.name,
-        noOp: field.value === options.name,
+        noOp: candidate.length === bytes.length && candidate.every((byte, position) => byte === bytes[position]),
         bytes: candidate,
     });
 }
 
-async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+export async function modelExportSha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
     const digest = await crypto.subtle.digest("SHA-256", bytes);
     return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 export async function prepareModelNameExport(
     file: WorkspaceFile,
-    options: { readonly profileId: string; readonly name: string; readonly signal?: AbortSignal },
+    options: {
+        readonly profileId: string;
+        readonly name: string;
+        readonly edits?: readonly NativeEdit[];
+        readonly signal?: AbortSignal;
+    },
 ): Promise<PreparedModelNameExport> {
     checkCaptureCancellation(options.signal);
     if (
@@ -103,10 +129,11 @@ export async function prepareModelNameExport(
         filename: file.name,
         profileId: options.profileId,
         name: options.name,
+        edits: options.edits,
     });
-    const originalSha256 = await sha256(bytes);
+    const originalSha256 = await modelExportSha256(bytes);
     checkCaptureCancellation(options.signal);
-    const outputSha256 = await sha256(prepared.bytes);
+    const outputSha256 = await modelExportSha256(prepared.bytes);
     checkCaptureCancellation(options.signal);
     return Object.freeze({
         filename: prepared.filename,

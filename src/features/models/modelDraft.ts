@@ -34,6 +34,8 @@ export interface DraftState {
 export interface ModelDraft {
     state(): DraftState;
     field(path: NativePath): NativeField;
+    scalarText(path: NativePath): string | undefined;
+    edits(): readonly NativeEdit[];
     originalBytes(): Uint8Array<ArrayBuffer>;
     draftBytes(): Uint8Array<ArrayBuffer>;
     apply(edits: readonly NativeEdit[]): boolean;
@@ -133,6 +135,12 @@ export function createModelDraft(
         },
         field(path: NativePath) {
             return current.field(path);
+        },
+        scalarText(path: NativePath) {
+            return current.scalarText(path);
+        },
+        edits() {
+            return Object.freeze(history[cursor]!.map((edit) => Object.freeze({ ...edit })));
         },
         originalBytes() {
             return new Uint8Array(original);

@@ -251,7 +251,7 @@ function selectModel(id: number) {
                 explicit review.
             </p>
             <UButton v-if="detail.draftEligible && !draftOpen" :disabled="busy" @click="draftOpen = true">
-                Start RAM-only name draft
+                Start RAM-only model draft
             </UButton>
             <ModelDraftPanel
                 v-if="draftOpen"
