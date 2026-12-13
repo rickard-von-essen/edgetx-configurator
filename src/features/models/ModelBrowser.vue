@@ -7,6 +7,7 @@ import { browseModels, inspectModelFile } from "./catalogue";
 import type { ModelCatalogue, ModelRow } from "./catalogue";
 import ModelDraftPanel from "./ModelDraftPanel.vue";
 import type { DraftGuardState } from "./modelDraft";
+import { qualifyEtx } from "../companion/document";
 
 const props = defineProps<{ workspace: RawWorkspace; busy: boolean }>();
 const emit = defineEmits<{
@@ -24,6 +25,7 @@ const page = ref(0);
 const loading = ref(false);
 const status = ref("");
 const detailError = ref("");
+const companionIssues = shallowRef<readonly string[]>([]);
 let controller: AbortController | undefined;
 let detailController: AbortController | undefined;
 let generation = 0;
@@ -48,12 +50,19 @@ watch(
         detailError.value = "";
         closeDraft();
         catalogue.value = undefined;
+        companionIssues.value = [];
         page.value = 0;
         loading.value = true;
         const abort = new AbortController();
         controller = abort;
         status.value = "Reading captured YAML one file at a time; original bytes remain unchanged.";
         try {
+            const issues =
+                props.workspace.source.kind === "companion"
+                    ? await qualifyEtx(props.workspace, profileId.value, abort.signal)
+                    : [];
+            if (current !== generation) return;
+            companionIssues.value = issues;
             const result = await browseModels(
                 props.workspace,
                 profileId.value || undefined,
@@ -143,9 +152,9 @@ function selectModel(id: number) {
     <section aria-labelledby="model-browser-heading" class="space-y-3">
         <h4 id="model-browser-heading" class="font-semibold">Read-only model browser</h4>
         <p>
-            Native YAML candidates in MODELS/ (or individually selected YAML files) are listed without unpacking
-            ZIP/.etx files. Originals are never edited or written. Qualified models can open a separate RAM-only name
-            draft. Unknown fields and original files remain available in Inventory.
+            Native YAML candidates in MODELS/ (or individually selected YAML files) are listed read-only. The dedicated
+            Companion selector inspects native ETX members; ordinary file selection keeps archives opaque. Qualified
+            models can open separate RAM-only name/timer/notes drafts. Originals remain available in Inventory.
         </p>
         <label for="model-profile" class="block font-medium">Model format context</label>
         <select
@@ -164,6 +173,12 @@ function selectModel(id: number) {
             qualified saved radio settings; no connected radio or empty slot is inferred.
         </p>
         <p role="status" aria-live="polite">{{ status }}</p>
+        <section v-if="companionIssues.length" role="alert" aria-label="Companion edit and export blockers">
+            <p>Companion editing/export blocked for the entire document. Captured original bytes remain available.</p>
+            <ul>
+                <li v-for="issue in companionIssues" :key="issue">{{ issue }}</li>
+            </ul>
+        </section>
         <UButton v-if="loading" @click="controller?.abort()">Cancel model browsing</UButton>
         <template v-if="catalogue">
             <ul aria-label="Model browser warnings" class="space-y-1 text-muted">
@@ -250,7 +265,11 @@ function selectModel(id: number) {
                 {{ detail.status }}. Radio apply is not enabled. Name-only native export requires a qualified draft and
                 explicit review.
             </p>
-            <UButton v-if="detail.draftEligible && !draftOpen" :disabled="busy" @click="draftOpen = true">
+            <UButton
+                v-if="detail.draftEligible && !draftOpen && !loading && !companionIssues.length"
+                :disabled="busy"
+                @click="draftOpen = true"
+            >
                 Start RAM-only model draft
             </UButton>
             <ModelDraftPanel

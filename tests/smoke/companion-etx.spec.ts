@@ -1,0 +1,128 @@
+import { expect, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { zipSync, unzipSync } from "fflate";
+
+const original = readFileSync(new URL("../fixtures/pocket-2.12.4/companion/pocket.etx", import.meta.url));
+const baseline = unzipSync(original);
+function captured() {
+    const text = baseline["MODELS/model07.yml"]!;
+    return {
+        ...baseline,
+        "MODELS/model07.yml": new TextEncoder().encode(
+            new TextDecoder().decode(text) +
+                "\ntimers:\n  0:\n    name: T01\n    mode: OFF\n    start: 120\n    value: -7\n",
+        ),
+        "MODELS/trainer.txt": new TextEncoder().encode("Before flight\r\nCheck controls\r\n"),
+        "ASSETS/opaque.bin": new Uint8Array([0, 255, 128, 1]),
+        "EMPTY/": new Uint8Array(),
+    };
+}
+
+test("opens stored/deflated native ETX and downloads exact no-op then reviewed model/timer/notes edits", async ({
+    page,
+}) => {
+    const members = captured();
+    const compressed = zipSync(members, { level: 6 });
+    await page.goto("/");
+    await page
+        .getByLabel("Open Companion .etx document")
+        .setInputFiles({ name: "test.etx", mimeType: "application/zip", buffer: Buffer.from(compressed) });
+    const inventory = page.getByRole("table", { name: "Workspace inventory" });
+    await expect(inventory).toContainText("ASSETS/opaque.bin");
+    await expect(inventory).not.toContainText("manifest.json");
+    await page.getByRole("button", { name: "Models", exact: true }).click();
+    await expect(page.getByLabel("Companion edit and export blockers")).toContainText("Explicit Pocket");
+    await page.getByLabel("Model format context").selectOption("pocket-elrs-2.12.4");
+    await expect(page.getByLabel("Companion edit and export blockers")).toHaveCount(0);
+    await page.getByRole("button", { name: "Inspect model file MODELS/model07.yml" }).click();
+    await page.getByRole("button", { name: "Start RAM-only model draft" }).click();
+    const name = page.getByLabel("Draft model name", { exact: true });
+    await expect(name).toHaveValue("Trainer");
+    const notesReview = page.getByRole("checkbox", { name: /I reviewed notes\/checklist associations/ });
+    const offline = page.getByRole("checkbox", { name: /I will save into a new empty offline folder/ });
+    await notesReview.check();
+    await offline.check();
+    await page.getByRole("button", { name: "Prepare native Companion archive" }).click();
+    await expect(page.getByLabel("Prepared native model file")).toContainText(
+        "Archive no-op: exact original archive bytes",
+    );
+    const [noOp] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("button", { name: "Download native Companion archive", exact: true }).click(),
+    ]);
+    const noOpPath = await noOp.path();
+    if (!noOpPath) throw new Error("Missing native no-op download");
+    expect(noOp.suggestedFilename()).toBe("test.etx");
+    expect(readFileSync(noOpPath)).toEqual(Buffer.from(compressed));
+
+    await name.fill("New Plane");
+    await page.getByLabel("Name (3 characters)", { exact: true }).fill("A01");
+    await page.getByLabel("Start (seconds; Pocket editor 0..32399)", { exact: true }).fill("240");
+    await page.getByRole("button", { name: "Apply timers to RAM draft", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Download native Companion archive", exact: true })).toHaveCount(0);
+    await page.getByLabel("Notes source").selectOption({ label: "MODELS/trainer.txt" });
+    await page
+        .getByLabel("Notes text (2048 UTF-8 bytes maximum)", { exact: true })
+        .fill("After flight\nCheck controls\n");
+    await page.getByRole("button", { name: "Apply notes to RAM draft", exact: true }).click();
+    await page.getByLabel("Native output").selectOption("bundle");
+    await page.getByRole("checkbox", { name: /I reviewed the selected notes/ }).check();
+    await offline.check();
+    await page.getByRole("button", { name: "Prepare native Companion archive" }).click();
+    await expect(page.getByLabel("Prepared native model file")).toContainText("Edited native archive");
+    const [edited] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("button", { name: "Download native Companion archive", exact: true }).click(),
+    ]);
+    const editedPath = await edited.path();
+    if (!editedPath) throw new Error("Missing edited native download");
+    const output = unzipSync(readFileSync(editedPath));
+    expect(Object.keys(output)).toEqual([...Object.keys(members), "MODELS/new_plane.txt"]);
+    for (const [path, data] of Object.entries(members)) {
+        if (path !== "MODELS/model07.yml") expect(Buffer.from(output[path]!)).toEqual(Buffer.from(data));
+    }
+    expect(new TextDecoder().decode(output["MODELS/model07.yml"])).toContain('name: "New Plane"');
+    expect(new TextDecoder().decode(output["MODELS/model07.yml"])).toContain('name: "A01"');
+    expect(new TextDecoder().decode(output["MODELS/model07.yml"])).toContain("start: 240");
+    expect(new TextDecoder().decode(output["MODELS/model07.yml"])).toContain("value: -7");
+    expect(new TextDecoder().decode(output["MODELS/new_plane.txt"])).toBe("After flight\r\nCheck controls\r\n");
+    await expect(page.getByLabel("Model draft state")).toContainText("Unsaved");
+    await page.getByRole("button", { name: "Inventory", exact: true }).click();
+    await expect(page.getByRole("alert", { name: "Discard unsaved model draft?" })).toBeVisible();
+    await page.getByRole("button", { name: "Keep model draft" }).click();
+    await expect(name).toHaveValue("New Plane");
+});
+
+test("keeps malformed and mixed-version native archives read-only with captured originals available", async ({
+    page,
+}) => {
+    await page.goto("/");
+    await page
+        .getByLabel("Open Companion .etx document")
+        .setInputFiles({ name: "bad.etx", mimeType: "application/zip", buffer: Buffer.from("not ZIP") });
+    await expect(page.getByRole("alert")).toContainText("not a complete ZIP32");
+    const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("button", { name: "Download original Companion archive", exact: true }).click(),
+    ]);
+    const path = await download.path();
+    if (!path) throw new Error("Missing malformed original download");
+    expect(readFileSync(path, "utf8")).toBe("not ZIP");
+    const mixed = {
+        ...captured(),
+        "MODELS/model08.yml": new TextEncoder().encode("semver: 2.13.0\nheader:\n  name: Other\n"),
+    };
+    await page.getByLabel("Open Companion .etx document").setInputFiles({
+        name: "mixed.etx",
+        mimeType: "application/zip",
+        buffer: Buffer.from(zipSync(mixed, { level: 0 })),
+    });
+    await page.getByRole("button", { name: "Models", exact: true }).click();
+    await page.getByLabel("Model format context").selectOption("pocket-elrs-2.12.4");
+    await expect(page.getByLabel("Companion edit and export blockers")).toContainText("Unqualified MODELS/model08.yml");
+    await page.getByRole("button", { name: "Inspect model file MODELS/model07.yml" }).click();
+    await expect(
+        page.getByRole("heading", { name: "Native model details: MODELS/model07.yml", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Start RAM-only model draft" })).toHaveCount(0);
+});

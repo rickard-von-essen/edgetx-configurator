@@ -229,7 +229,7 @@ export async function browseModels(
                 ) {
                     const index = Number(indexText);
                     const matching = rows.filter((row) => row.role === "model" && row.filenameIndex === index);
-                    if (matching.length === 1 && workspace.source.kind === "directory") {
+                    if (matching.length === 1 && workspace.source.kind !== "files") {
                         activeEntryId = matching[0]?.file.id;
                         activeReference +=
                             " Pinned Pocket numbered-slot reference resolves to the marked file, not a connected radio.";

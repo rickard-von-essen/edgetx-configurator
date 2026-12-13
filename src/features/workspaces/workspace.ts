@@ -49,7 +49,7 @@ export type WorkspaceEntry = WorkspaceFile | WorkspaceDirectory;
 
 export interface RawWorkspace {
     readonly source: {
-        readonly kind: "files" | "directory";
+        readonly kind: "files" | "directory" | "companion";
         readonly name: string;
         readonly readOnly: true;
         readonly radioIdentity: "unverified";

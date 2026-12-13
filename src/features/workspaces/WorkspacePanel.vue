@@ -47,7 +47,9 @@ function navigate(next: typeof view.value) {
 
 <template>
     <section aria-labelledby="workspace-heading" class="space-y-4 rounded-md border border-default p-4">
-        <h3 id="workspace-heading" class="text-xl font-semibold">Raw workspace</h3>
+        <h3 id="workspace-heading" class="text-xl font-semibold">
+            {{ workspace.source.kind === "companion" ? "Companion document workspace" : "Raw workspace" }}
+        </h3>
         <dl class="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
             <dt class="font-medium">Source</dt>
             <dd v-if="workspace.source.kind === 'directory'">Selected directory: {{ workspace.source.name }}</dd>
@@ -64,12 +66,20 @@ function navigate(next: typeof view.value) {
             <dt class="font-medium">Radio identity</dt>
             <dd>Unverified. No board or firmware version has been inferred.</dd>
             <dt class="font-medium">Content validation</dt>
-            <dd>Not run. Unknown files and malformed content are retained unchanged.</dd>
+            <dd v-if="workspace.source.kind === 'companion'">
+                ZIP structure and member CRCs checked, not authenticity. Native compatibility requires explicit context
+                in Models. Unknown members remain opaque.
+            </dd>
+            <dd v-else>Not run. Unknown files and malformed content are retained unchanged.</dd>
         </dl>
 
         <p v-if="workspace.status === 'incomplete'" role="alert" class="text-error">
             Snapshot incomplete: {{ workspace.issueCount }} issue(s). Some bytes or directory regions were not captured.
             Review the diagnostics; this is not a complete backup.
+        </p>
+        <p v-else-if="workspace.source.kind === 'companion'" class="text-muted">
+            Actual archive membership only, not a physical SD tree, radio identity or a Configurator backup. Models
+            provides qualified name/timer/notes drafts and separately reviewed native ETX export.
         </p>
         <p v-else class="text-muted">
             Snapshot complete for the enumerated source. Capture is file-by-file, not an atomic filesystem transaction

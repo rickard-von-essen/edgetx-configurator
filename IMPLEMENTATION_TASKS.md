@@ -6,6 +6,8 @@ inspection, B04 native offline restoration/manual-extraction fallback, E01
 read-only model browsing, E02 reversible RAM-only drafts, E03 name-only native
 export and E04 existing-timer/plain-text notes editing with reviewed bundles
 are implemented.
+E05's bounded existing-document import/export is implemented and qualified
+with matching Companion 2.12.4.
 Remaining items are planned work. The application foundation is
 covered by [SETUP_TASKS.md](SETUP_TASKS.md). This backlog turns the Companion/Buddy
 replacement goal into incremental feature milestones.
@@ -41,6 +43,14 @@ E04 extends the restricted export boundary to existing timer scalars and
 explicitly selected/applied notes in a reviewed two-file ZIP. Its four
 baseline/edited native/Companion-origin cases passed matching Companion 2.12.4
 qualification; broader model export/editing and radio apply remain excluded.
+
+E05 adds a separate native Companion existing-document path with bounded ZIP32
+stored/deflate inspection, actual member inventory, current model/timer/notes
+editors and reviewed native archive export. Exact whole-archive no-op and
+unedited member bytes are preserved. All four stored/deflated no-op/edited
+cases passed matching-Companion human opening/display and actual full-document
+reexport comparison. Lifecycle operations, legacy conversion and source/radio
+writes are not enabled.
 
 Keep the existing stack and checks. Introduce routing/shared state libraries only
 when actual workspace/navigation requirements justify them. Proposed feature
@@ -511,6 +521,41 @@ archives; inventory actual contents rather than assume all assets are included.
 members are retained where compatible, and malformed or mixed-version archives
 cannot be written. No Configurator manifest is injected into native documents.
 Legacy `.otx`/EEPROM conversion belongs to X02. [S5-S6]
+
+**Implemented and qualified:** The dedicated native selector
+retains captured originals and leaves ordinary archives opaque. A private
+in-session provenance token gates export; an asserted archive flag or copied
+workspace does not. Explicit Pocket ELRS/v2.12.4 context, one checked radio file
+and qualified existing numbered models are required for the whole document.
+Mixed/malformed/ambiguous/unsupported native data blocks editing/export.
+
+The separate ZIP adapter supports unencrypted stored/deflate ZIP32, with full
+central/local/layout/path/attribute/descriptor/CRC checks and bounded native
+streaming expansion. Limits are 64 MiB input/output, 128 MiB expanded total,
+64 MiB/member, 20,000 members and 8 MiB central metadata; known YAML/notes retain
+their 1 MiB/2048-byte caps. ZIP64, extra fields, unsafe paths, aliases, links,
+overlaps and hidden data remain unsupported. B03's stricter stored-only
+manifest/payload reader is unchanged.
+
+Native export reconstructs only existing E04 name/timer commands and reviewed
+notes from verified original members. A no-op retains the complete original
+archive; edited stored output may change ZIP metadata/compression but preserves
+all unedited member bytes. Notes copy-out uses Companion's lowercase lookup,
+retains old originals and blocks aliases/overwrites. No Configurator manifest,
+model lifecycle operation, SD-coverage claim or source/radio write is added.
+Prepared/downloaded output stays RAM-only/unconfirmed and never clears dirty state.
+
+Focused domain/UI tests and all three browser engines cover native no-op/edited
+downloads, model/timer/notes output, unknown/radio bytes, mixed/malformed context,
+limits, provenance, cancellation/stale results and dirty guards.
+`companion:fixtures` generates four test-only stored/deflated no-op/edited
+documents using the actual E05 core. Generate after smoke tests. All four
+cases passed human Companion 2.12.4 opening without warnings, matching
+name/timer/notes display and actual outside-repository full-document reexport
+comparison via `companion:compare`. This qualifies the tested subset only,
+not whole-model or hardware equivalence. Repeat that qualification when
+changing the boundary; never substitute generated expected data for actual
+reexports or deploy synthetic fixtures to a radio.
 
 ### E06. Add model lifecycle and label/slot management
 

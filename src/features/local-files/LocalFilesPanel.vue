@@ -8,9 +8,13 @@ import { captureWorkspace, snapshotFile, WORKSPACE_LIMITS } from "../workspaces/
 import type { RawWorkspace, WorkspaceFile, WorkspaceSource } from "../workspaces/workspace";
 import RestorePreview from "../backups/RestorePreview.vue";
 import type { DraftGuardState } from "../models/modelDraft";
+import { openEtxDocument } from "../companion/document";
+import { ETX_LIMITS } from "../companion/zip";
+import { snapshotBlob } from "../../services/storage/snapshot";
 
 const capability = directoryCapability();
 const workspace = shallowRef<RawWorkspace>();
+const etxOriginal = shallowRef<{ name: string; blob: Blob }>();
 const busy = ref(false);
 const backupBusy = ref(false);
 const inspectionBusy = ref(false);
@@ -46,6 +50,7 @@ onBeforeUnmount(() => {
     pendingDiscard.value = undefined;
     captureController?.abort();
     workspace.value = undefined;
+    etxOriginal.value = undefined;
 });
 watch(pendingDiscard, async (pending) => {
     if (pending) {
@@ -123,6 +128,7 @@ async function openWorkspace(source: WorkspaceSource) {
         });
         if (disposed) return;
         workspace.value = result;
+        etxOriginal.value = undefined;
         status.value =
             result.status === "complete"
                 ? "Read-only workspace captured in RAM. Source files are unchanged."
@@ -133,6 +139,77 @@ async function openWorkspace(source: WorkspaceSource) {
         captureController = undefined;
         capturing.value = false;
         cancelling.value = false;
+        busy.value = false;
+    }
+}
+
+function selectEtx(event: Event) {
+    const input = event.currentTarget;
+    if (!(input instanceof HTMLInputElement) || !input.files?.length) return cancelFiles();
+    const file = input.files[0]!;
+    input.value = "";
+    requestDiscard("open another Companion document", async () => {
+        const abort = new AbortController();
+        captureController = abort;
+        busy.value = true;
+        capturing.value = true;
+        cancelling.value = false;
+        errorMessage.value = "";
+        status.value = "Capturing and inspecting Companion ZIP members in RAM. No source writes.";
+        let captured: Blob | undefined;
+        try {
+            if (file.size > ETX_LIMITS.archiveBytes) throw new Error("Companion input exceeds the 64 MiB limit.");
+            const blob = await snapshotBlob(file, abort.signal);
+            captured = blob;
+            if (disposed) return;
+            const result = await openEtxDocument(blob, file.name, {
+                signal: abort.signal,
+                onProgress(path) {
+                    if (!disposed) status.value = `Verifying Companion member: ${path}`;
+                },
+            });
+            if (disposed) return;
+            workspace.value = result;
+            etxOriginal.value = { name: file.name, blob };
+            status.value =
+                "Companion archive captured. Inventory preserves actual members; select explicit context in Models before editing/export.";
+        } catch (error) {
+            if (!disposed) {
+                if (!abort.signal.aborted && captured) etxOriginal.value = { name: file.name, blob: captured };
+                if (abort.signal.aborted) report(error);
+                else {
+                    errorMessage.value = error instanceof Error ? error.message : "Native Companion inspection failed.";
+                    status.value =
+                        "Companion inspection failed. The previous workspace is unchanged; no partial archive was opened.";
+                }
+            }
+        } finally {
+            captureController = undefined;
+            busy.value = false;
+            capturing.value = false;
+            cancelling.value = false;
+        }
+    });
+}
+
+async function downloadEtxOriginal() {
+    const original = etxOriginal.value;
+    if (!original || operationBusy.value) return;
+    busy.value = true;
+    errorMessage.value = "";
+    try {
+        await downloadOriginal({
+            name: original.name,
+            size: original.blob.size,
+            type: original.blob.type,
+            async getBlob() {
+                return original.blob;
+            },
+        });
+        status.value = "Original Companion download requested; destination and saving are unconfirmed.";
+    } catch (error) {
+        report(error);
+    } finally {
         busy.value = false;
     }
 }
@@ -192,6 +269,7 @@ function cancelCapture() {
 function closeWorkspace() {
     requestDiscard("close the workspace", () => {
         workspace.value = undefined;
+        etxOriginal.value = undefined;
         errorMessage.value = "";
         status.value = "Workspace closed. Source files are unchanged.";
     });
@@ -226,6 +304,31 @@ function closeWorkspace() {
                 @change="selectFiles"
                 @cancel="cancelFiles"
             />
+        </div>
+
+        <div class="space-y-2">
+            <label for="companion-file-input" class="block font-medium">Open Companion .etx document</label>
+            <input
+                id="companion-file-input"
+                type="file"
+                accept=".etx"
+                :disabled="operationBusy"
+                class="block w-full rounded-md border border-default p-3"
+                @change="selectEtx"
+                @cancel="cancelFiles"
+            />
+            <p class="text-sm text-muted">
+                Separate native ZIP32 stored/deflate inspection: 64 MiB input, 128 MiB expanded total, 64 MiB/member,
+                20,000 members. No ZIP64, encryption or extra fields. Known YAML is limited to 1 MiB. Malformed archives
+                are not unpacked; captured originals remain downloadable. This is not an SD backup.
+            </p>
+            <UButton v-if="etxOriginal" :disabled="operationBusy" @click="downloadEtxOriginal">
+                Download original Companion archive
+            </UButton>
+            <p v-if="etxOriginal" class="break-all">
+                Captured Companion original: {{ etxOriginal.name }}. A failed or cancelled inspection does not replace
+                the workspace.
+            </p>
         </div>
 
         <div class="space-y-2">

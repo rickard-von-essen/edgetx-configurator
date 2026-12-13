@@ -13,7 +13,7 @@ export interface ModelNotesMatch {
 export interface ModelNotesReview {
     readonly originalPaths: readonly string[];
     readonly newPaths: readonly string[];
-    readonly coverage: "captured-directory" | "incomplete-directory" | "selected-files";
+    readonly coverage: "captured-directory" | "incomplete-directory" | "selected-files" | "captured-archive";
     readonly matches: readonly ModelNotesMatch[];
     readonly warnings: readonly string[];
 }
@@ -100,6 +100,10 @@ export function reviewModelNotes(workspace: RawWorkspace, originalName: string, 
         warnings.push(
             "Selected-file matches are basename hints only; their MODELS/ location and other associated files are unknown.",
         );
+    } else if (workspace.source.kind === "companion") {
+        warnings.push(
+            "Only captured Companion archive membership is checked, not SD-card coverage or notes ownership.",
+        );
     } else if (workspace.status === "incomplete") {
         warnings.push(
             "The captured directory is incomplete. Missing, unreadable or unscanned notes cannot be ruled out.",
@@ -134,9 +138,11 @@ export function reviewModelNotes(workspace: RawWorkspace, originalName: string, 
         newPaths: Object.freeze(newNames.map((name) => `MODELS/${name}`)),
         coverage: selectedFiles
             ? "selected-files"
-            : workspace.status === "complete"
-              ? "captured-directory"
-              : "incomplete-directory",
+            : workspace.source.kind === "companion"
+              ? "captured-archive"
+              : workspace.status === "complete"
+                ? "captured-directory"
+                : "incomplete-directory",
         matches: Object.freeze(matches),
         warnings: Object.freeze(warnings),
     });

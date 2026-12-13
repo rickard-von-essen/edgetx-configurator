@@ -26,7 +26,9 @@
     "model:export:fixtures": "node scripts/model-export-verification.mjs",
     "model:export:compare": "node scripts/model-export-verification.mjs --compare",
     "timers:notes:fixtures": "node scripts/model-export-verification.mjs --timers-notes",
-    "timers:notes:compare": "node scripts/model-export-verification.mjs --timers-notes --compare"
+    "timers:notes:compare": "node scripts/model-export-verification.mjs --timers-notes --compare",
+    "companion:fixtures": "node scripts/companion-etx-verification.mjs",
+    "companion:compare": "node scripts/companion-etx-verification.mjs --compare"
   },
   "dependencies": {
     "@nuxt/ui": "4.11.1",

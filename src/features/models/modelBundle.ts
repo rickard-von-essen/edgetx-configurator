@@ -7,20 +7,16 @@ import { notesBundlePath } from "./modelNotes";
 import { storedZip } from "../backups/storedZip";
 import { checkCaptureCancellation, readBlobBytes } from "../../services/storage/snapshot";
 
-export async function prepareModelBundle(
+export async function prepareModelNotes(
     workspace: RawWorkspace,
-    file: WorkspaceFile,
+    originalName: string,
+    name: string,
     options: {
-        readonly profileId: string;
-        readonly name: string;
-        readonly edits: readonly NativeEdit[];
         readonly notes: NotesSelection;
         readonly signal?: AbortSignal;
     },
 ) {
-    if (!workspace.entries.includes(file)) throw new Error("The model is not in this captured workspace.");
-    const model = await prepareModelNameExport(file, options);
-    const path = notesBundlePath(workspace, model.originalName, model.name, options.notes);
+    const path = notesBundlePath(workspace, originalName, name, options.notes);
     const source =
         options.notes.sourceId === undefined
             ? undefined
@@ -40,6 +36,23 @@ export async function prepareModelBundle(
     const notes = createNotesDraft(original);
     notes.apply(options.notes.text);
     const notesBytes = notes.bytes();
+    return { path, notesBytes, source };
+}
+
+export async function prepareModelBundle(
+    workspace: RawWorkspace,
+    file: WorkspaceFile,
+    options: {
+        readonly profileId: string;
+        readonly name: string;
+        readonly edits: readonly NativeEdit[];
+        readonly notes: NotesSelection;
+        readonly signal?: AbortSignal;
+    },
+) {
+    if (!workspace.entries.includes(file)) throw new Error("The model is not in this captured workspace.");
+    const model = await prepareModelNameExport(file, options);
+    const { path, notesBytes, source } = await prepareModelNotes(workspace, model.originalName, model.name, options);
     const modelBytes = new Uint8Array(await readBlobBytes(model.blob, options.signal));
     checkCaptureCancellation(options.signal);
     const notesSha256 = await modelExportSha256(notesBytes);

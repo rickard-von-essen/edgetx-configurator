@@ -11,7 +11,8 @@ and directory access, RAM-only raw workspaces, backup scope/inventory review,
 ZIP export, verified read-only restore previews, new-folder offline restoration
 and manual-extraction output, read-only model browsing, reversible RAM-only
 model/timer drafts, bounded plain-text notes editing, reviewed native model
-and model/notes bundle export,
+and model/notes bundle export, bounded existing Companion `.etx` inspection
+and reviewed native archive export qualified with matching Companion,
 a verification-only native YAML codec, unchanged-file downloads,
 unit/component tests, browser smoke tests, code-style checks, and CI. The
 [setup checklist](SETUP_TASKS.md) records the implementation scope and decisions.
@@ -86,6 +87,8 @@ include required system libraries. Chromium-only checks remain available with
 | Compare matching-Companion model exports          | `npm run codec:compare -- "/path/to/private-exports"`              |
 | Generate name-only export qualification files     | `npm run model:export:fixtures`                                    |
 | Compare matching-Companion name-only reexports    | `npm run model:export:compare -- "/path/to/private-exports"`       |
+| Generate native ETX qualification cases           | `npm run companion:fixtures`                                       |
+| Compare actual Companion ETX reexports            | `npm run companion:compare -- "/absolute/path/to/private-exports"` |
 
 Development serves `http://127.0.0.1:5173`; preview serves
 `http://127.0.0.1:4173`. Ports are strict: stop the process occupying the port
@@ -587,7 +590,8 @@ qualification for all four native/Companion-origin baseline/edited cases:
 opening without warnings, timer/notes display, and actual model reexport
 comparison including saved timer runtime. This qualifies the tested subset,
 not whole-model or hardware equivalence. No production Companion document
-export or radio write is enabled.
+export or radio write is enabled by this loose-file E04 workflow; existing
+Companion documents use the separate E05 path below.
 
 **Timers:** Only existing scalars in the three native timer slots are editable.
 Absent records/fields stay explicit and read-only; no defaults are inserted.
@@ -674,6 +678,94 @@ Reexport models outside the repository as
 four bounded named reexports and checks all existing qualified fields and saved
 timer runtime. Actual Companion opening/notes display remains a human gate;
 automated equality is not whole-model or hardware qualification.
+
+### Existing Companion documents (E05)
+
+The native existing-document implementation passed **Companion 2.12.4**
+qualification for all four stored/deflated no-op/edited cases: opening without
+warnings, name/timer/notes display, and actual full-document reexport comparison.
+This qualifies the tested subset, not whole-model or hardware equivalence.
+It is separate from raw file selection, Configurator backups and loose-file
+model/notes bundles.
+
+1. Use **Open Companion .etx document**, not **Select files or archives**.
+   The dedicated path snapshots the original and validates native ZIP32
+   structure, paths and every member CRC before opening its actual inventory.
+   Ordinary file selection still leaves archives opaque. Inspection failure
+   does not replace the workspace; successfully captured originals remain
+   available through **Download original Companion archive**, with the
+   captured filename shown. Cancellation keeps the previous workspace/original.
+2. Open **Models**, explicitly select **Pocket ELRS / v2.12.4**, and inspect
+   an existing numbered model. The entire document needs one qualified
+   `RADIO/radio.yml` and at least one `MODELS/modelNN.yml`. All recognized native
+   YAML must qualify; malformed, mixed-version, oversized, ambiguous or unsupported
+   organization blocks editing/export, not access to captured original bytes.
+   Radio checksum/profile declarations are checked, not physical identity.
+3. **Start RAM-only model draft** reuses the existing name/timer/notes editors.
+   Only supported existing name/timer scalars and explicitly reviewed notes
+   can change. There is no creation, deletion, reordering, slot renumbering,
+   label/color/legacy conversion, radio-settings edit or source/radio write.
+4. Under **Native Companion archive export**, choose either retaining existing
+   notes unchanged or including reviewed notes. A rename never silently makes
+   old notes follow the new model name. Notes copies use Companion's lowercase
+   underscore filename, retaining old-name originals and blocking captured
+   aliases/collisions. Missing versus existing empty notes stays explicit.
+   Review notes and saving to a **new empty offline folder**, without overwrites.
+5. **Prepare native Companion archive**, then **Download native Companion
+   archive**, are separate actions. A no-op retains the **whole original archive
+   exactly**. Edited output retains every unedited member's bytes, including radio
+   settings, unknown compatible assets, old notes and empty directories. ZIP
+   compression, timestamps and other container metadata may change: edited output
+   uses stored ZIP32. No Configurator manifest/payload namespace is added.
+   Preparation/download never confirms saving or clears dirty state.
+
+Native limits are **64 MiB input/output, 128 MiB expanded total, 64 MiB/member,
+20,000 members**, an **8 MiB central directory**, **4096 UTF-8 bytes/path**,
+**255 bytes/segment** and **64 path levels**. Known YAML keeps the **1 MiB**
+codec cap; notes keep **2048 bytes**. Only stored/raw-deflate, unencrypted
+ZIP32 without extra fields is supported. ZIP64, multi-disk, unsafe/nonportable
+paths, case/Unicode/type aliases, links/special files, overlapping/hidden data,
+conflicting headers/descriptors and failed CRCs are rejected without repair.
+Raw DEFLATE uses bounded native `DecompressionStream`; actual expansion cannot
+exceed the declared/preflighted size. A browser without raw-deflate streaming
+reports an explicit unsupported error, never an unbounded extraction fallback.
+
+Expanded data and temporary buffers coexist in RAM; these are payload limits,
+not a heap guarantee. Highly compressed documents may inspect successfully but
+exceed the 64 MiB **stored output** cap when edited; export then fails explicitly,
+while no-op/original downloads remain available. Archive membership is not
+physical SD coverage, a backup, authenticity or whole-model/hardware equivalence.
+Imported notes, scripts and assets are never executed.
+
+Focused checks and qualification:
+
+```sh
+npm test -- tests/unit/CompanionEtx.test.ts tests/unit/CompanionEtxUi.test.ts
+npm test -- tests/unit/CompanionEtx.test.ts -t "retains the entire original archive exactly"
+npm run test:smoke -- tests/smoke/companion-etx.spec.ts --workers=1
+npm run companion:fixtures
+npm run companion:compare -- "/absolute/path/to/private-exports"
+```
+
+Generate qualification artifacts **after browser tests**, which clear
+`test-results/`. The helper exercises the actual E05 import/export core using
+the fingerprinted Companion fixture and explicitly test-only deflated/edited
+derivatives. Ignored `test-results/e05-companion-etx/` contains four
+`e05-{stored,deflated}-{noop,edited}.TEST-ONLY.etx` documents and `expected.json`.
+All have synthetic calibration; edited cases add synthetic timers and notes.
+**Never deploy these files to a radio.**
+
+In **Companion 2.12.4** with Pocket ELRS context, open all four without warnings.
+No-op cases show `Trainer`; edited cases show `ETX Edit`, timer 1
+`A01 / START / 240 seconds` and `After flight` / `Check controls` notes.
+Use **Save As** on each full document into an outside-repository directory as
+`e05-{stored,deflated}-{noop,edited}-companion-export.etx`, then run
+`companion:compare` with its absolute path. It reads only those named regular
+files, bounded to 64 MiB each with changed-file detection, validates actual
+native archives and compares existing qualified model fields, edited timer
+runtime and notes text. Actual opening/display confirmation is still a human
+gate. Companion may drop unknown assets in its own reexport; this is distinct
+from the app's verified unedited-member byte-preservation contract.
 
 ### Native YAML scalar codec (F04)
 
