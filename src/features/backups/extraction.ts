@@ -4,26 +4,29 @@ import type { VerifiedBackup } from "./inspection";
 import { storedZip } from "./storedZip";
 import { checkCaptureCancellation, readBlobBytes } from "../../services/storage/snapshot";
 
+export function validateRestorePath(path: string): void {
+    if (
+        path
+            .split("/")
+            .some(
+                (segment) =>
+                    /[<>:"|?*]/u.test(segment) ||
+                    /[ .]$/u.test(segment) ||
+                    /^(con|prn|aux|nul|conin\$|conout\$|com[1-9\u00b9\u00b2\u00b3]|lpt[1-9\u00b9\u00b2\u00b3])(?:\.|$)/iu.test(
+                        segment,
+                    ) ||
+                    new TextEncoder().encode(segment).length > 255,
+            )
+    )
+        throw new Error(
+            `The extraction path "${path}" is not portable. Keep the original backup; no entries were renamed or dropped.`,
+        );
+}
+
 export function validateRestorePayload(backup: VerifiedBackup): void {
     requireVerifiedBackup(backup);
     for (const { entry, data } of backup.entries) {
-        if (
-            entry.path
-                .split("/")
-                .some(
-                    (segment) =>
-                        /[<>:"|?*]/u.test(segment) ||
-                        /[ .]$/u.test(segment) ||
-                        /^(con|prn|aux|nul|conin\$|conout\$|com[1-9\u00b9\u00b2\u00b3]|lpt[1-9\u00b9\u00b2\u00b3])(?:\.|$)/iu.test(
-                            segment,
-                        ) ||
-                        new TextEncoder().encode(segment).length > 255,
-                )
-        ) {
-            throw new Error(
-                `The extraction path "${entry.path}" is not portable. Keep the original backup; no entries were renamed or dropped.`,
-            );
-        }
+        validateRestorePath(entry.path);
         if (entry.kind === "file" && (!data || data.size !== entry.size)) {
             throw new Error(`Missing verified bytes for "${entry.path}".`);
         }

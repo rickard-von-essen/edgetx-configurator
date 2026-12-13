@@ -4,6 +4,9 @@ import { NativeCodecError } from "../../domain/edgetx/fields";
 import { validateModelEditorEdits } from "./modelTimers";
 import type { WorkspaceFile } from "../workspaces/workspace";
 import { checkCaptureCancellation, readBlobBytes } from "../../services/storage/snapshot";
+import { sha256Bytes as modelExportSha256 } from "../../services/storage/digest";
+
+export { modelExportSha256 };
 
 export interface NativeModelNameBytes {
     readonly filename: string;
@@ -86,11 +89,6 @@ export function createModelNameExportBytes(
         noOp: candidate.length === bytes.length && candidate.every((byte, position) => byte === bytes[position]),
         bytes: candidate,
     });
-}
-
-export async function modelExportSha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
-    const digest = await crypto.subtle.digest("SHA-256", bytes);
-    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 export async function prepareModelNameExport(

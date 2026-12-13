@@ -14,6 +14,7 @@ model/timer drafts, bounded plain-text notes editing, reviewed native model
 and model/notes bundle export, bounded existing Companion `.etx` inspection
 and reviewed native archive export qualified with matching Companion,
 a reversible Pocket 60-slot lifecycle qualified with matching Companion,
+a separately tested, unreleased file-operation/recovery engine,
 a verification-only native YAML codec, unchanged-file downloads,
 unit/component tests, browser smoke tests, code-style checks, and CI. The
 [setup checklist](SETUP_TASKS.md) records the implementation scope and decisions.
@@ -70,28 +71,30 @@ include required system libraries. Chromium-only checks remain available with
 
 ### Commands
 
-| Purpose                                           | Command                                                            |
-| ------------------------------------------------- | ------------------------------------------------------------------ |
-| Start development server with HMR                 | `npm run dev`                                                      |
-| Build static output in `dist/`                    | `npm run build`                                                    |
-| Preview built output                              | `npm run preview`                                                  |
-| Check application, test, and configuration types  | `npm run typecheck`                                                |
-| Lint / fix lint issues                            | `npm run lint` / `npm run lint:fix`                                |
-| Check / apply formatting                          | `npm run format:check` / `npm run format`                          |
-| Run unit/component tests once / watch             | `npm test` / `npm run test:watch`                                  |
-| Run one unit-test file                            | `npm test -- tests/unit/AppShell.test.ts`                          |
-| Run one named unit test                           | `npm test -- tests/unit/AppShell.test.ts -t "updates the heading"` |
-| Build and run Chromium/Firefox/WebKit smoke tests | `npm run test:smoke`                                               |
-| Run one smoke-test file                           | `npm run test:smoke -- tests/smoke/app.spec.ts`                    |
-| Run one browser project                           | `npm run test:smoke -- --project chromium`                         |
-| Generate test-only codec verification artifacts   | `npm run codec:fixtures`                                           |
-| Compare matching-Companion model exports          | `npm run codec:compare -- "/path/to/private-exports"`              |
-| Generate name-only export qualification files     | `npm run model:export:fixtures`                                    |
-| Compare matching-Companion name-only reexports    | `npm run model:export:compare -- "/path/to/private-exports"`       |
-| Generate native ETX qualification cases           | `npm run companion:fixtures`                                       |
-| Compare actual Companion ETX reexports            | `npm run companion:compare -- "/absolute/path/to/private-exports"` |
-| Generate model lifecycle qualification cases      | `npm run lifecycle:fixtures`                                       |
-| Compare actual Companion lifecycle reexports      | `npm run lifecycle:compare -- "/absolute/path/to/private-exports"` |
+| Purpose                                           | Command                                                                               |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Start development server with HMR                 | `npm run dev`                                                                         |
+| Build static output in `dist/`                    | `npm run build`                                                                       |
+| Preview built output                              | `npm run preview`                                                                     |
+| Check application, test, and configuration types  | `npm run typecheck`                                                                   |
+| Lint / fix lint issues                            | `npm run lint` / `npm run lint:fix`                                                   |
+| Check / apply formatting                          | `npm run format:check` / `npm run format`                                             |
+| Run unit/component tests once / watch             | `npm test` / `npm run test:watch`                                                     |
+| Run one unit-test file                            | `npm test -- tests/unit/AppShell.test.ts`                                             |
+| Run one named unit test                           | `npm test -- tests/unit/AppShell.test.ts -t "updates the heading"`                    |
+| Build and run Chromium/Firefox/WebKit smoke tests | `npm run test:smoke`                                                                  |
+| Run one smoke-test file                           | `npm run test:smoke -- tests/smoke/app.spec.ts`                                       |
+| Run one browser project                           | `npm run test:smoke -- --project chromium`                                            |
+| Generate test-only codec verification artifacts   | `npm run codec:fixtures`                                                              |
+| Compare matching-Companion model exports          | `npm run codec:compare -- "/path/to/private-exports"`                                 |
+| Generate name-only export qualification files     | `npm run model:export:fixtures`                                                       |
+| Compare matching-Companion name-only reexports    | `npm run model:export:compare -- "/path/to/private-exports"`                          |
+| Generate native ETX qualification cases           | `npm run companion:fixtures`                                                          |
+| Compare actual Companion ETX reexports            | `npm run companion:compare -- "/absolute/path/to/private-exports"`                    |
+| Generate model lifecycle qualification cases      | `npm run lifecycle:fixtures`                                                          |
+| Compare actual Companion lifecycle reexports      | `npm run lifecycle:compare -- "/absolute/path/to/private-exports"`                    |
+| Reviewed file-operation and recovery unit tests   | `npm test -- tests/unit/Operations.test.ts`                                           |
+| Synthetic native recovery browser checks          | `npm run test:smoke -- tests/smoke/operations.spec.ts --project chromium --workers=1` |
 
 Development serves `http://127.0.0.1:5173`; preview serves
 `http://127.0.0.1:4173`. Ports are strict: stop the process occupying the port
@@ -860,6 +863,101 @@ required; generated expectations cannot substitute for actual reexports.
 All five passed those human opening/display and actual reexport checks;
 repeat them when changing this boundary. Companion's own asset
 removal/normalization is separate from the engine's raw-byte preservation proof.
+
+### Unreleased file-operation and recovery engine (R01)
+
+R01 supplies an **internal engine and native adapters, not public apply
+controls**. Source access remains read-only. Actual radio/SD writes, model
+compatibility/same-unit checks, protected radio settings and hardware release
+remain gated by **R02–R04**. Only synthetic memory and isolated Chromium OPFS
+targets are exercised here; this is not an OS-picker or radio-write qualification.
+
+`src/features/operations/operations.ts` builds an immutable, in-session
+`planFileOperations` result from a genuine B03-inspected backup, explicit
+selected source files/deletions and a fresh complete target snapshot. Copied
+verified flags and arbitrary replacement bytes cannot execute a plan.
+The generic engine operates on **files with existing parent directories**:
+no directory creation/deletion, inferred deletions, path normalization,
+case/Unicode/type aliases or `RADIO/` mutations. Unselected content and
+empty directories remain in the exact expected inventory. This is a file-I/O
+boundary, not general model/hardware validation; future callers must supply
+the additional model/active/RF safeguards before any release.
+
+After explicit review, `executeFilePlan` rechecks the complete baseline,
+then retains recovery material in a **separately selected ordinary offline
+parent**, not equal to, inside, or an ancestor of the target. A fresh
+`edgetx-recovery-{UUID}` child must be new and empty. It contains:
+
+- `original.zip`: full captured original target, reopened through B03;
+  `plan.json`: versioned operation paths, pre/post size/SHA-256 and expected
+  inventories.
+- `payload-NNNNN.bin`: immutable verified replacement bytes.
+- `journal-NNNNNN.json`: append-only prepared/intent/verified/failure/
+  cancellation/resumption/completion events, with sequence and previous hash.
+
+Backup, payloads and plan are written, closed and read back before the
+prepared event is committed. Each target mutation needs a retained intent
+first; fresh file pre-images and retained backup/plan/payload hashes are
+rechecked. File write/close or explicit nonrecursive file deletion is followed
+by fresh post-image verification and a retained completion event. Final
+target inventory and all recovery materials are verified before overall
+completion. No-op plans create no recovery folder and call no target writer.
+There is no automatic rollback, cleanup, overwrite of recovery artifacts or
+promise that every interruption can be resumed.
+
+`src/services/storage/nativeRecovery.ts` keeps native target/recovery handle
+bindings plus plan and journal-tail hashes in origin-local IndexedDB
+`edgetx-r01-recovery`. Transactions and readback precede acknowledgement.
+Web Locks and in-process admission exclude overlapping operations/captures
+within this browser origin, **not other apps, origins or browser profiles**.
+Cached completion flags alone cannot authorize a new mutation; the retained
+completion event is checked. File/directory identities and parent containment
+use native APIs, not names or hashes as physical-radio identity.
+
+After reload, recovery requires **explicit reselection of the same target
+and recovery parent**, intact handle bindings and `inspectFileRecovery`.
+It verifies schema/version/duplicate keys, original backup, replacement
+hashes, journal chain/grammar, exact artifact membership and current target
+images. Earlier verified files must match post-images, untouched files must
+match original bytes, and an interrupted intent must match its known pre-
+or post-image. Only a fresh private inspection plus explicit review can call
+`resumeFileRecovery`; known post-images are acknowledged without repeating
+their writes. Unknown partial bytes, changed/unselected content, missing
+bindings and unanchored/truncated records block automatic resumption.
+Clearing browser storage can remove bindings: the ordinary offline backup
+remains outside the browser, but the engine will not guess the target or resume.
+
+Reports retain per-file pending/intent/attempted/verified state, last confirmed
+journal sequence, original-backup verification, stage/path, unexpected changes
+and independent journal/abort errors. Failure/cancellation may leave partially
+changed targets and partially created recovery material; retain both for
+inspection. A readback alone is not a durably recorded completion. Browser
+file creation/write/close/deletion and cross-store updates are **not an
+all-files transaction** or a guarantee against external concurrent changes.
+The target and recovery parent must remain unchanged; native APIs do not
+provide conditional create/delete/compare-and-swap across those steps.
+
+B02 limits still apply: **512 MiB captured payload, 64 MiB/file, 20,000
+entries**, portable paths/segments and finite backup output. R01 permits at
+most **40,000 file operations**, **16 MiB plan metadata**, **16 KiB/event**,
+**16 MiB journal** and **160,008 events**. Known journal requirements are
+preflighted, but storage quota/permission/write/readback can still fail.
+Captured bytes, backups and temporary buffers coexist in RAM; these are
+payload bounds, not heap or free-space guarantees.
+
+```sh
+npm test -- tests/unit/Operations.test.ts
+npm test -- tests/unit/Operations.test.ts -t "retains backup/intents"
+npm run test:smoke -- tests/smoke/operations.spec.ts --project chromium --workers=1
+```
+
+Memory tests exercise fresh/changed baselines, retention and journal failures,
+permission/quota/close/readback errors, cancellation, known/unknown images,
+forged/stale flags and recovery. Native checks use real Chromium OPFS,
+IndexedDB handle cloning, genuine page reloads and cross-page Web Locks.
+The test harness is built **in memory** with Vite and injected only into
+isolated Playwright pages; it is not shipped as an app/debug write surface.
+Its data is synthetic and must never be deployed to a radio.
 
 ### Native YAML scalar codec (F04)
 

@@ -626,6 +626,37 @@ quota failures and disconnects stop safely and report affected files. Recovery
 does not resume against an unverified target. Do not claim all-files atomicity
 or guaranteed free-space checks that browser APIs cannot provide.
 
+**Implemented as an unreleased, synthetic-target-tested file-I/O foundation.**
+The provenance-bound core builds explicit add/change/delete file plans from
+genuine B03 source data and fresh full target captures, retains exact original
+backups and replacement payloads, and verifies per-file/final inventories.
+Only files with existing parents are supported; no inferred deletion,
+directory mutation, path normalization or `RADIO/` changes. Model/active/RF/
+same-unit qualification is still a future caller boundary, not inferred here.
+
+Recovery uses a new empty UUID child of a separate ordinary offline parent:
+`original.zip`, `plan.json`, verified payloads and append-only hash-chained
+events. Native handles, plan hash and journal-tail anchors are retained and
+read back in IndexedDB. In-process/Web Lock admission protects this browser
+origin, not external actors. Backup/plan/payload and durable intent precede
+each target mutation; write/close/readback precede recorded file completion.
+Reports expose partial changes, stages/paths, unexpected content and independent
+journal/abort failures. No rollback, recovery-file overwrite or automatic cleanup.
+
+Explicit same-bound-target reselection, intact stored material and a fresh
+private inspection are required to resume. Known post-images are acknowledged
+without rewriting; unknown partial bytes, altered/unanchored records, cleared
+bindings or changed target content block automatic continuation. Cached
+completion flags are checked against the retained event. The external backup
+remains available if browser metadata is lost; no target is guessed.
+
+Unit and real Chromium OPFS/IndexedDB/reload/Web Lock checks exercise these
+boundaries using synthetic data only. R01 exposes no public apply controls,
+does not change source read-only ports and provides no OS-picker, model/
+hardware or radio-write qualification. R02–R04 gates remain in force.
+See README for finite bounds, storage-loss/partial-failure policies and focused
+`Operations.test.ts` / `operations.spec.ts` commands.
+
 ### R02. Apply/restore selected models to the same radio
 
 **Priority:** P1. **Depends on:** R01, E06.

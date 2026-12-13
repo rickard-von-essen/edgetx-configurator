@@ -37,14 +37,20 @@ export function directoryCapability(host: DirectoryPickerHost = window) {
     };
 }
 
-function directoryFromHandle(handle: ReadOnlyDirectoryHandle): LocalDirectory {
+export function directoryFromHandle(
+    handle: ReadOnlyDirectoryHandle,
+    onEntry?: (entry: ReadOnlyFileHandle | ReadOnlyDirectoryHandle, path: string) => void,
+    prefix = "",
+): LocalDirectory {
     return {
         name: handle.name,
         async *entries(): AsyncIterable<LocalEntry> {
             try {
                 for await (const entry of handle.values()) {
+                    const path = prefix ? `${prefix}/${entry.name}` : entry.name;
+                    onEntry?.(entry, path);
                     if (entry.kind === "directory") {
-                        yield { kind: "directory", directory: directoryFromHandle(entry) };
+                        yield { kind: "directory", directory: directoryFromHandle(entry, onEntry, path) };
                     } else {
                         try {
                             yield { kind: "file", file: fileSource(await entry.getFile()) };
