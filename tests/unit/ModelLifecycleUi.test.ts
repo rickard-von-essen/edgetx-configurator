@@ -1,0 +1,238 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { webcrypto } from "node:crypto";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { enableAutoUnmount, mount } from "@vue/test-utils";
+import type { VueWrapper } from "@vue/test-utils";
+import { zipSync, unzipSync } from "fflate";
+import LocalFilesPanel from "../../src/features/local-files/LocalFilesPanel.vue";
+import * as browser from "../../src/services/storage/browser";
+import { readBlobBytes } from "../../src/services/storage/snapshot";
+import { pocketDefaultBytes } from "../../src/domain/edgetx/pocketDefault";
+import * as lifecycle from "../../src/features/models/modelLifecycle";
+
+enableAutoUnmount(afterEach);
+beforeEach(() => vi.stubGlobal("crypto", webcrypto));
+afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+});
+const global = { stubs: { UButton: { template: "<button><slot /></button>" } } };
+const baseline = unzipSync(
+    new Uint8Array(
+        readFileSync(
+            resolve(dirname(fileURLToPath(import.meta.url)), "../fixtures/pocket-2.12.4/companion/pocket.etx"),
+        ),
+    ),
+);
+function button(wrapper: VueWrapper, name: string) {
+    const found = wrapper.findAll("button").find((item) => item.text() === name);
+    if (!found) throw new Error(`Missing ${name}`);
+    return found;
+}
+async function widget() {
+    const wrapper = mount(LocalFilesPanel, { global });
+    const input = wrapper.get<HTMLInputElement>("#companion-file-input");
+    Object.defineProperty(input.element, "files", {
+        configurable: true,
+        value: [
+            new File(
+                [zipSync({ ...baseline, "MODELS/trainer.txt": new TextEncoder().encode("Checklist\r\n") })],
+                "pocket.etx",
+            ),
+        ],
+    });
+    await input.trigger("change");
+    await vi.waitFor(() => expect(wrapper.find('[aria-label="Workspace inventory"]').exists()).toBe(true));
+    await button(wrapper, "Model lifecycle").trigger("click");
+    await wrapper.get("#lifecycle-profile").setValue("pocket-elrs-2.12.4");
+    await vi.waitFor(() => expect(wrapper.find('[aria-label="Collection models"]').exists()).toBe(true));
+    return wrapper;
+}
+async function command(wrapper: VueWrapper, kind: string, slot = "", name = "") {
+    await wrapper.get("#lifecycle-operation").setValue(kind);
+    if (slot) await wrapper.get("#lifecycle-slot").setValue(slot);
+    if (name) await wrapper.get("#lifecycle-name").setValue(name);
+    await wrapper.get("#lifecycle-reviewed").setValue(true);
+    await button(wrapper, "Apply reviewed lifecycle command").trigger("click");
+    await vi.waitFor(() => expect(wrapper.get("#lifecycle-operation").element).toHaveProperty("value", ""));
+}
+async function acknowledge(wrapper: VueWrapper) {
+    await wrapper.get("#lifecycle-export-reviewed").setValue(true);
+    await wrapper.get("#lifecycle-offline").setValue(true);
+}
+
+describe("collection lifecycle root guards and export", () => {
+    it("cancels native preparation, retains the collection, and allows an explicit retry and failed-download retry", async () => {
+        const create = lifecycle.createModelLifecycle;
+        vi.spyOn(lifecycle, "createModelLifecycle").mockImplementation(async (...args) => {
+            const engine = await create(...args);
+            const prepareExport = vi.fn(engine.prepareExport).mockImplementationOnce(
+                (options) =>
+                    new Promise((_resolve, reject) => {
+                        options.signal?.addEventListener("abort", () => reject(new Error("Cancelled preparation")));
+                    }),
+            );
+            return Object.freeze({ ...engine, prepareExport });
+        });
+        const wrapper = await widget();
+        await command(wrapper, "create", "0", "Default");
+        await acknowledge(wrapper);
+        await button(wrapper, "Prepare native collection archive").trigger("click");
+        expect(button(wrapper, "Inventory").attributes("disabled")).toBeDefined();
+        await button(wrapper, "Cancel collection operation").trigger("click");
+        await vi.waitFor(() => expect(wrapper.text()).toContain("Collection export cancelled"));
+        expect(wrapper.get('[aria-label="Collection models"]').text()).toContain("Default");
+        expect(button(wrapper, "Download native collection archive").attributes("disabled")).toBeDefined();
+        await button(wrapper, "Prepare native collection archive").trigger("click");
+        await vi.waitFor(() => expect(wrapper.text()).toContain("Changed native collection archive"));
+        vi.spyOn(browser, "downloadOriginal")
+            .mockRejectedValueOnce(new Error("Download failed"))
+            .mockResolvedValue(undefined);
+        await button(wrapper, "Download native collection archive").trigger("click");
+        await vi.waitFor(() => expect(wrapper.text()).toContain("Download failed"));
+        await button(wrapper, "Download native collection archive").trigger("click");
+        await vi.waitFor(() => expect(wrapper.text()).toContain("Saving, destination and filename are unconfirmed"));
+        expect(wrapper.text()).not.toContain("Download failed");
+        expect(wrapper.get('[aria-label="Collection draft state"]').text()).toContain("Unsaved");
+    });
+    it("explicitly copies selected notes for duplication while retaining old notes and blocks pending notes text", async () => {
+        const wrapper = await widget();
+        await wrapper.get("#lifecycle-operation").setValue("duplicate");
+        await wrapper.get("#lifecycle-slot").setValue("0");
+        await wrapper.get("#lifecycle-name").setValue("Copy");
+        await wrapper.get("#lifecycle-include-notes").setValue(true);
+        await wrapper.get("#notes-source").setValue(String(2));
+        await vi.waitFor(() => expect(wrapper.find("#draft-model-notes").exists()).toBe(true));
+        await wrapper.get("#draft-model-notes").setValue("Copied\n");
+        await wrapper.get("#lifecycle-reviewed").setValue(true);
+        expect(button(wrapper, "Apply reviewed lifecycle command").attributes("disabled")).toBeDefined();
+        await button(wrapper, "Apply notes to RAM draft").trigger("click");
+        expect(wrapper.text()).toContain("MODELS/copy.txt");
+        await wrapper.get("#lifecycle-reviewed").setValue(true);
+        await button(wrapper, "Apply reviewed lifecycle command").trigger("click");
+        await vi.waitFor(() => expect(wrapper.get('[aria-label="Collection models"]').text()).toContain("Copy"));
+        await acknowledge(wrapper);
+        const download = vi.spyOn(browser, "downloadOriginal").mockImplementation(async (file) => {
+            const members = unzipSync(new Uint8Array(await readBlobBytes(await file.getBlob())));
+            expect(new TextDecoder().decode(members["MODELS/copy.txt"])).toBe("Copied\r\n");
+            expect(new TextDecoder().decode(members["MODELS/trainer.txt"])).toBe("Checklist\r\n");
+        });
+        await button(wrapper, "Prepare native collection archive").trigger("click");
+        await vi.waitFor(() => expect(wrapper.text()).toContain("Changed native collection archive"));
+        await button(wrapper, "Download native collection archive").trigger("click");
+        await vi.waitFor(() => expect(download).toHaveBeenCalledOnce());
+    });
+    it("qualifies incoming captured bytes and shows RF declarations before enabling reviewed import", async () => {
+        const wrapper = await widget();
+        await wrapper.get("#lifecycle-operation").setValue("import");
+        await wrapper.get("#lifecycle-slot").setValue("0");
+        await wrapper.get("#lifecycle-name").setValue("Imported");
+        await wrapper.get("#lifecycle-reviewed").setValue(true);
+        expect(button(wrapper, "Apply reviewed lifecycle command").attributes("disabled")).toBeDefined();
+        const input = wrapper.get<HTMLInputElement>("#lifecycle-import");
+        Object.defineProperty(input.element, "files", {
+            configurable: true,
+            value: [new File([pocketDefaultBytes()], "model00.yml")],
+        });
+        await input.trigger("change");
+        await vi.waitFor(() => expect(wrapper.find('[aria-label="Incoming model review"]').exists()).toBe(true));
+        expect(wrapper.get('[aria-label="Incoming model review"]').text()).toContain("omitted");
+        expect(wrapper.get<HTMLInputElement>("#lifecycle-reviewed").element.checked).toBe(false);
+        await wrapper.get("#lifecycle-reviewed").setValue(true);
+        await button(wrapper, "Apply reviewed lifecycle command").trigger("click");
+        await vi.waitFor(() => expect(wrapper.get('[aria-label="Collection models"]').text()).toContain("Imported"));
+    });
+    it("cancels an incoming capture without changing collection membership or history", async () => {
+        const wrapper = await widget();
+        await wrapper.get("#lifecycle-operation").setValue("import");
+        vi.spyOn(lifecycle, "inspectLifecycleImport").mockImplementation(
+            (_blob, _profile, signal) =>
+                new Promise((_resolve, reject) => {
+                    signal?.addEventListener("abort", () => reject(new Error("Cancelled capture")));
+                }),
+        );
+        const input = wrapper.get<HTMLInputElement>("#lifecycle-import");
+        Object.defineProperty(input.element, "files", {
+            configurable: true,
+            value: [new File([pocketDefaultBytes()], "model00.yml")],
+        });
+        await input.trigger("change");
+        expect(button(wrapper, "Inventory").attributes("disabled")).toBeDefined();
+        await button(wrapper, "Cancel collection operation").trigger("click");
+        await vi.waitFor(() => expect(wrapper.text()).toContain("Import preview cancelled"));
+        expect(wrapper.find('[aria-label="Incoming model review"]').exists()).toBe(false);
+        expect(wrapper.get('[aria-label="Collection models"]').text()).not.toContain("model00.yml");
+        expect(wrapper.text()).toContain("0 undo / 0 redo");
+    });
+    it("guards pending operations, profile/view/source replacement and retains the draft when declined", async () => {
+        const wrapper = await widget();
+        await wrapper.get("#lifecycle-operation").setValue("create");
+        await wrapper.get("#lifecycle-slot").setValue("0");
+        expect(wrapper.get('[aria-label="Collection draft state"]').text()).toContain("Unsaved");
+        await button(wrapper, "Inventory").trigger("click");
+        expect(wrapper.text()).toContain("Discard unsaved model draft?");
+        await button(wrapper, "Keep model draft").trigger("click");
+        expect(wrapper.get<HTMLInputElement>("#lifecycle-slot").element.value).toBe("0");
+        await wrapper.get("#lifecycle-profile").setValue("");
+        expect(wrapper.text()).toContain("change lifecycle profile");
+        await button(wrapper, "Keep model draft").trigger("click");
+        expect(wrapper.get<HTMLSelectElement>("#lifecycle-profile").element.value).toBe("pocket-elrs-2.12.4");
+        await button(wrapper, "Inventory").trigger("click");
+        await button(wrapper, "Discard draft and continue").trigger("click");
+        expect(wrapper.find('[aria-label="Workspace inventory"]').exists()).toBe(true);
+    });
+    it("commits through the existing model editor and discards only leaf text without resetting applied collection commands", async () => {
+        const wrapper = await widget();
+        await command(wrapper, "create", "0", "Default");
+        await wrapper.get('button[aria-label="Select collection slot 0"]').trigger("click");
+        await button(wrapper, "Edit selected collection model").trigger("click");
+        await vi.waitFor(() => expect(wrapper.find("#draft-model-name").exists()).toBe(true));
+        expect(wrapper.text()).not.toContain("Prepare native Companion archive");
+        await wrapper.get("#draft-model-name").setValue("Pending");
+        await wrapper.get('button[aria-label="Select collection slot 7"]').trigger("click");
+        await button(wrapper, "Keep model draft").trigger("click");
+        expect(wrapper.get<HTMLInputElement>("#draft-model-name").element.value).toBe("Pending");
+        await wrapper.get('button[aria-label="Select collection slot 7"]').trigger("click");
+        await button(wrapper, "Discard draft and continue").trigger("click");
+        expect(wrapper.get('[aria-label="Collection models"]').text()).toContain("Default");
+        expect(wrapper.get('[aria-label="Collection draft state"]').text()).toContain("Unsaved");
+        await button(wrapper, "Edit selected collection model").trigger("click");
+        await vi.waitFor(() => expect(wrapper.find("#draft-model-name").exists()).toBe(true));
+        await wrapper.get("#draft-model-name").setValue("Edited");
+        expect(button(wrapper, "Apply reviewed model edits to collection").attributes("disabled")).toBeDefined();
+        await button(wrapper, "Apply name to RAM draft").trigger("click");
+        await wrapper.get('[aria-label="Collection model commit"] input[type="checkbox"]').setValue(true);
+        await button(wrapper, "Apply reviewed model edits to collection").trigger("click");
+        await vi.waitFor(() => expect(wrapper.find("#draft-model-name").exists()).toBe(false));
+        expect(wrapper.get('[aria-label="Collection models"]').text()).toContain("Edited");
+        await button(wrapper, "Undo collection command").trigger("click");
+        expect(wrapper.get('[aria-label="Collection models"]').text()).toContain("Trainer");
+        expect(wrapper.get('[aria-label="Collection models"]').text()).toContain("Default");
+    });
+    it("separates native prepare/download and invalidates acknowledgement/output after a reversible command", async () => {
+        const wrapper = await widget();
+        await command(wrapper, "move", "59");
+        expect(button(wrapper, "Prepare native collection archive").attributes("disabled")).toBeDefined();
+        await acknowledge(wrapper);
+        await button(wrapper, "Prepare native collection archive").trigger("click");
+        await vi.waitFor(() => expect(wrapper.text()).toContain("Changed native collection archive"));
+        const download = vi.spyOn(browser, "downloadOriginal").mockImplementation(async (file) => {
+            expect(file.name).toBe("pocket.etx");
+            const members = unzipSync(new Uint8Array(await readBlobBytes(await file.getBlob())));
+            expect(members["MODELS/model07.yml"]).toBeUndefined();
+            expect(members["MODELS/model59.yml"]).toBeDefined();
+        });
+        expect(download).not.toHaveBeenCalled();
+        await button(wrapper, "Download native collection archive").trigger("click");
+        await vi.waitFor(() => expect(wrapper.text()).toContain("Saving, destination and filename are unconfirmed"));
+        expect(wrapper.get('[aria-label="Collection draft state"]').text()).toContain("Unsaved");
+        await button(wrapper, "Undo collection command").trigger("click");
+        expect(wrapper.text()).not.toContain("Changed native collection archive");
+        expect(wrapper.get<HTMLInputElement>("#lifecycle-offline").element.checked).toBe(false);
+        await acknowledge(wrapper);
+        await button(wrapper, "Prepare native collection archive").trigger("click");
+        await vi.waitFor(() => expect(wrapper.text()).toContain("Archive no-op: exact original"));
+    });
+});

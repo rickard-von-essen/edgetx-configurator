@@ -24,6 +24,7 @@ const pendingDiscard = shallowRef<{
     readonly label: string;
     readonly action: () => void | Promise<void>;
     readonly previousFocus: HTMLElement | null;
+    readonly discard?: () => void;
 }>();
 const discardReview = ref<HTMLElement>();
 const operationBusy = computed(
@@ -65,7 +66,7 @@ async function runAction(action: () => void | Promise<void>) {
         if (!disposed) report(error);
     }
 }
-function requestDiscard(label: string, action: () => void | Promise<void>) {
+function requestDiscard(label: string, action: () => void | Promise<void>, discard?: () => void) {
     if (operationBusy.value) {
         status.value = "Finish the current operation or discard review before continuing.";
         return;
@@ -77,6 +78,7 @@ function requestDiscard(label: string, action: () => void | Promise<void>) {
     pendingDiscard.value = {
         label,
         action,
+        discard,
         previousFocus: document.activeElement instanceof HTMLElement ? document.activeElement : null,
     };
 }
@@ -90,8 +92,11 @@ function discardAndContinue() {
     const pending = pendingDiscard.value;
     if (!pending) return;
     pendingDiscard.value = undefined;
-    draftGuard.value?.discard();
-    draftGuard.value = undefined;
+    if (pending.discard) pending.discard();
+    else {
+        draftGuard.value?.discard();
+        draftGuard.value = undefined;
+    }
     // Run immediately from this click so a directory picker retains fresh user activation.
     void runAction(pending.action);
 }

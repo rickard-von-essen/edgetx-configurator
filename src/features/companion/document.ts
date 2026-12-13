@@ -119,6 +119,31 @@ export async function qualifyEtx(workspace: RawWorkspace, profileId: string, sig
     return Object.freeze(issues);
 }
 
+export function checkedCompanionNotesPath(workspace: RawWorkspace, path: string): string {
+    const notesPath = `MODELS/${path.slice(7).toLowerCase()}`;
+    etxPath(notesPath);
+    const key = portableName(notesPath);
+    if (
+        workspace.entries.some((entry) => {
+            const existing = portableName(entry.path);
+            return (
+                existing.startsWith(`${key}/`) ||
+                (entry.kind === "directory" && existing === key) ||
+                (entry.kind === "file" && key.startsWith(`${existing}/`))
+            );
+        })
+    )
+        throw new Error(
+            "The notes target conflicts with an archive directory or member parent. No replacement is allowed.",
+        );
+    const alias = workspace.entries.find((entry) => portableName(entry.path) === key);
+    if (alias && alias.path !== notesPath)
+        throw new Error(
+            "Companion lower-case notes lookup conflicts with a captured case/Unicode alias. No rename or overwrite is inferred.",
+        );
+    return notesPath;
+}
+
 export async function prepareEtxExport(
     workspace: RawWorkspace,
     file: WorkspaceFile,
@@ -143,27 +168,7 @@ export async function prepareEtxExport(
             notes: options.notes,
             signal: options.signal,
         });
-        const notesPath = `MODELS/${notes.path.slice(7).toLowerCase()}`;
-        etxPath(notesPath);
-        const key = portableName(notesPath);
-        if (
-            workspace.entries.some((entry) => {
-                const existing = portableName(entry.path);
-                return (
-                    existing.startsWith(`${key}/`) ||
-                    (entry.kind === "directory" && existing === key) ||
-                    (entry.kind === "file" && key.startsWith(`${existing}/`))
-                );
-            })
-        )
-            throw new Error(
-                "The notes target conflicts with an archive directory or member parent. No replacement is allowed.",
-            );
-        const alias = workspace.entries.find((entry) => portableName(entry.path) === portableName(notesPath));
-        if (alias && alias.path !== notesPath)
-            throw new Error(
-                "Companion lower-case notes lookup conflicts with a captured case/Unicode alias. No rename or overwrite is inferred.",
-            );
+        const notesPath = checkedCompanionNotesPath(workspace, notes.path);
         const data = new Blob([notes.notesBytes]);
         const old = workspace.entries.find((entry) => entry.path === notesPath);
         if (

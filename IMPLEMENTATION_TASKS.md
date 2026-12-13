@@ -570,6 +570,46 @@ filename collisions and label ordering are validated. Duplication surfaces
 receiver/model-match ID conflicts; it never auto-binds or silently changes RF
 identity. [S2, S6, S9]
 
+**Implemented and qualified with matching Companion for the tested offline subset.**
+The separate Model lifecycle view accepts genuine in-session native ETX only,
+explicit Pocket ELRS/v2.12.4 context and valid existing active membership.
+Its immutable engine supports the numbered Pocket **60 slots 0..59**, verified
+default creation, duplicate, qualified selected-model import/copy, move to an
+empty slot, reversible model-membership deletion and explicit active selection.
+No Pocket labels/color organization, swaps, overwrites, automatic ID changes,
+legacy conversion, loose-folder ETX creation or source/radio writes.
+
+The new default is the exact de-identified 3402-byte actual Companion 2.12.4
+Add model/cancelled-wizard capture (SHA-256
+`0565be6bfb85f4fb7f7374defdc7eead69c82052a330b0ec9943152937a99ee5`).
+It has four AETR inputs/mixes, omits serialized RF/modules/receiver IDs and
+requires qualified `templateSetup: 21` for creation. No Trainer fallback or
+RF defaults are invented. Copied IDs remain unchanged and require
+potential-conflict/unknown-protocol review. Native imports are captured,
+bounded to 1 MiB and previewed before review.
+
+Moving the active model follows identity; active deletion requires an explicit
+existing replacement and last-model deletion is blocked. Only numeric
+`currModel` and its CRC are patched in radio bytes; all other radio data stays
+exact. Notes/opaque assets are retained, optional reviewed notes copies are
+collision-safe, and deletion infers no notes ownership. Existing E04 editors
+commit name/timers/notes as one collection command without independent export.
+100-step history, rejected/no-op branch retention, baseline reset, pending-text
+root guards and scoped leaf discard keep collection changes reversible.
+Separate reviewed native generation/download retains exact final inventory
+no-ops, unedited member bytes and empty directories under E05 bounds; it never
+clears dirty state or confirms saving.
+
+Focused domain/UI/browser checks cover slots/default provenance, RF warnings,
+active references, notes collisions/retention, immutable history, narrow radio
+patching, root guards, cancellation and native downloads. `lifecycle:fixtures`
+generates five actual engine cases after smoke tests. All five passed human
+Companion 2.12.4 opening without warnings, matching slot/active/name/default/
+timer/notes display and outside-repository full-document reexport comparison via
+`lifecycle:compare`. Repeat this qualification when changing the boundary;
+never substitute generated expectations for actual reexports or deploy synthetic
+calibration. This is not radio-write or general model/hardware qualification.
+
 ## M3: qualified same-radio restore and apply
 
 ### R01. Build the reviewed operation and recovery engine

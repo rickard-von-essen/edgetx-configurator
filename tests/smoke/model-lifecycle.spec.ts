@@ -1,0 +1,164 @@
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { zipSync, unzipSync } from "fflate";
+import { inspectNativeYaml } from "../../src/domain/edgetx/nativeYaml";
+import { inspectRadioChecksum } from "../../src/domain/edgetx/checksum";
+
+const original = readFileSync(new URL("../fixtures/pocket-2.12.4/companion/pocket.etx", import.meta.url));
+const baseline = unzipSync(original);
+const profileId = "pocket-elrs-2.12.4";
+const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
+const captured = () => ({
+    ...baseline,
+    "MODELS/trainer.txt": new TextEncoder().encode("Checklist\r\n"),
+    "OPAQUE/test.bin": new Uint8Array([0, 255, 128]),
+    "EMPTY/": new Uint8Array(),
+});
+async function open(page: Page, input = original) {
+    await page.goto("/");
+    await page
+        .getByLabel("Open Companion .etx document")
+        .setInputFiles({ name: "lifecycle.etx", mimeType: "application/zip", buffer: Buffer.from(input) });
+    await expect(page.getByRole("table", { name: "Workspace inventory" })).toContainText("MODELS/model07.yml");
+    await page.getByRole("button", { name: "Model lifecycle", exact: true }).click();
+    await page.getByLabel("Explicit lifecycle context").selectOption(profileId);
+    await expect(page.getByRole("table", { name: "Collection models" })).toContainText("Trainer");
+}
+async function command(page: Page, op: string, slot = "", name = "") {
+    await page.getByLabel("Lifecycle command", { exact: true }).selectOption(op);
+    if (slot) await page.getByLabel("Explicit empty target slot (0..59)").fill(slot);
+    if (name) await page.getByLabel("Reviewed model name (10 supported ASCII characters maximum)").fill(name);
+    await page.locator("#lifecycle-reviewed").check();
+    await page.getByRole("button", { name: "Apply reviewed lifecycle command", exact: true }).click();
+    await expect(page.getByLabel("Lifecycle command", { exact: true })).toHaveValue("");
+}
+async function download(page: Page) {
+    await page.locator("#lifecycle-export-reviewed").check();
+    await page.locator("#lifecycle-offline").check();
+    await page.getByRole("button", { name: "Prepare native collection archive", exact: true }).click();
+    await expect(page.getByLabel("Collection status")).toContainText("prepared and hashed");
+    const [output] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("button", { name: "Download native collection archive", exact: true }).click(),
+    ]);
+    const path = await output.path();
+    if (!path) throw new Error("Missing collection download");
+    expect(output.suggestedFilename()).toBe("lifecycle.etx");
+    return readFileSync(path);
+}
+
+test("downloads exact native no-op and a qualified reversible lifecycle with opaque assets preserved", async ({
+    page,
+}) => {
+    const inputMembers = captured();
+    const input = Buffer.from(zipSync(inputMembers, { level: 6 }));
+    await open(page, input);
+    expect(await download(page)).toEqual(input);
+    await command(page, "create", "0", "Default");
+    await page.getByRole("button", { name: "Select collection slot 0", exact: true }).click();
+    await command(page, "duplicate", "59", "Copy");
+    await command(page, "move", "1");
+    await command(page, "active");
+    await expect(page.getByText("Active native slot: 1.", { exact: false })).toBeVisible();
+    await page.getByRole("button", { name: "Select collection slot 59", exact: true }).click();
+    await command(page, "delete");
+    await page.getByRole("button", { name: "Undo collection command", exact: true }).click();
+    await expect(page.getByRole("table", { name: "Collection models" })).toContainText("Copy");
+    await page.getByRole("button", { name: "Redo collection command", exact: true }).click();
+    await expect(page.getByRole("table", { name: "Collection models" })).not.toContainText("Copy");
+    const result = unzipSync(await download(page));
+    expect(Object.keys(result)).toEqual([...Object.keys(inputMembers), "MODELS/model01.yml"]);
+    for (const [path, bytes] of Object.entries(inputMembers))
+        if (path !== "RADIO/radio.yml") expect(Buffer.from(result[path]!)).toEqual(Buffer.from(bytes));
+    const model = inspectNativeYaml(result["MODELS/model01.yml"]!, { profileId });
+    expect(model.mode).toBe("verification-only");
+    expect(model.scalarText(["header", "name"])).toBe("Default");
+    expect(model.childKeys(["mixData"])).toHaveLength(4);
+    expect(model.childKeys(["moduleData"])).toBeUndefined();
+    const radio = result["RADIO/radio.yml"]!;
+    expect(decode(radio).split("\n").slice(1).join("\n")).toBe(
+        decode(baseline["RADIO/radio.yml"]!).split("\n").slice(1).join("\n").replace("currModel: 7", "currModel: 1"),
+    );
+    const crc = inspectRadioChecksum(radio)!;
+    expect(crc.declared).toBe(crc.computed);
+    await expect(page.getByLabel("Collection draft state")).toContainText("Unsaved");
+    await page.getByRole("button", { name: "Inventory", exact: true }).click();
+    await page.getByRole("button", { name: "Keep model draft", exact: true }).click();
+    await expect(page.getByRole("table", { name: "Collection models" })).toContainText("Default");
+});
+
+test("guards pending model text, commits model/notes once and preserves earlier collection changes", async ({
+    page,
+}) => {
+    await open(page, Buffer.from(zipSync(captured(), { level: 0 })));
+    await command(page, "create", "0", "Default");
+    await page.getByLabel("Lifecycle command", { exact: true }).selectOption("duplicate");
+    await page.getByLabel("Explicit empty target slot (0..59)").fill("59");
+    await page.getByLabel("Reviewed model name (10 supported ASCII characters maximum)").fill("Copied");
+    await page.locator("#lifecycle-include-notes").check();
+    await page.getByLabel("Notes source").selectOption({ label: "MODELS/trainer.txt" });
+    await page.getByLabel("Notes text (2048 UTF-8 bytes maximum)", { exact: true }).fill("Copied checklist\n");
+    await page.getByRole("button", { name: "Apply notes to RAM draft", exact: true }).click();
+    await expect(page.getByLabel("Lifecycle notes association")).toContainText("MODELS/copied.txt");
+    await page.locator("#lifecycle-reviewed").check();
+    await page.getByRole("button", { name: "Apply reviewed lifecycle command", exact: true }).click();
+    await expect(page.getByRole("table", { name: "Collection models" })).toContainText("Copied");
+    await page.getByRole("button", { name: "Edit selected collection model", exact: true }).click();
+    await page.getByLabel("Draft model name", { exact: true }).fill("Pending");
+    await page.getByRole("button", { name: "Select collection slot 0", exact: true }).click();
+    await page.getByRole("button", { name: "Discard draft and continue", exact: true }).click();
+    await expect(page.getByRole("table", { name: "Collection models" })).toContainText("Default");
+    await page.getByRole("button", { name: "Select collection slot 7", exact: true }).click();
+    await page.getByRole("button", { name: "Edit selected collection model", exact: true }).click();
+    await page.getByLabel("Draft model name", { exact: true }).fill("Edited");
+    await page.getByRole("button", { name: "Apply name to RAM draft", exact: true }).click();
+    await page.getByLabel("Notes source").selectOption({ label: "MODELS/trainer.txt" });
+    await page.getByLabel("Notes text (2048 UTF-8 bytes maximum)", { exact: true }).fill("Reviewed\n");
+    await page.getByRole("button", { name: "Apply notes to RAM draft", exact: true }).click();
+    await page.getByRole("checkbox", { name: /I reviewed model changes and notes association/ }).check();
+    await page.getByRole("button", { name: "Apply reviewed model edits to collection", exact: true }).click();
+    await expect(page.getByLabel("Draft model name", { exact: true })).toHaveCount(0);
+    const members = unzipSync(await download(page));
+    expect(decode(members["MODELS/model07.yml"]!)).toContain('name: "Edited"');
+    expect(decode(members["MODELS/edited.txt"]!)).toBe("Reviewed\r\n");
+    expect(decode(members["MODELS/trainer.txt"]!)).toBe("Checklist\r\n");
+    expect(decode(members["MODELS/copied.txt"]!)).toBe("Copied checklist\r\n");
+    await page.getByRole("button", { name: "Undo collection command", exact: true }).click();
+    await expect(page.getByRole("table", { name: "Collection models" })).toContainText("Trainer");
+    await expect(page.getByRole("table", { name: "Collection models" })).toContainText("Default");
+    await expect(page.locator("#lifecycle-offline")).not.toBeChecked();
+});
+
+test("previews native import and rejects occupied slots without overwrites or consumed history", async ({ page }) => {
+    await open(page);
+    await page.getByLabel("Lifecycle command", { exact: true }).selectOption("import");
+    await page.getByLabel("Explicit empty target slot (0..59)").fill("7");
+    await page.getByLabel("Reviewed model name (10 supported ASCII characters maximum)").fill("Imported");
+    await page.locator("#lifecycle-import").setInputFiles({
+        name: "model07.yml",
+        mimeType: "application/yaml",
+        buffer: Buffer.from(baseline["MODELS/model07.yml"]!),
+    });
+    await expect(page.getByLabel("Incoming model review")).toContainText("Trainer");
+    await expect(page.getByLabel("Incoming model review")).toContainText("RF");
+    await page.locator("#lifecycle-reviewed").check();
+    await page.getByRole("button", { name: "Apply reviewed lifecycle command", exact: true }).click();
+    await expect(page.getByRole("alert")).toContainText("occupied");
+    await expect(page.getByRole("table", { name: "Collection models" })).not.toContainText("Imported");
+    await page.getByLabel("Explicit empty target slot (0..59)").fill("59");
+    await expect(page.locator("#lifecycle-reviewed")).not.toBeChecked();
+    await page.locator("#lifecycle-reviewed").check();
+    await page.getByRole("button", { name: "Apply reviewed lifecycle command", exact: true }).click();
+    await expect(page.getByRole("table", { name: "Collection models" })).toContainText("Imported");
+    await page.getByLabel("Lifecycle command", { exact: true }).selectOption("delete");
+    await page.locator("#lifecycle-reviewed").check();
+    await page.getByRole("button", { name: "Apply reviewed lifecycle command", exact: true }).click();
+    await expect(page.getByRole("alert")).toContainText("replacement");
+    await page
+        .getByLabel("Explicit replacement when deleting active model")
+        .selectOption({ label: "Slot 59: Imported" });
+    await page.locator("#lifecycle-reviewed").check();
+    await page.getByRole("button", { name: "Apply reviewed lifecycle command", exact: true }).click();
+    await expect(page.getByRole("table", { name: "Collection models" })).not.toContainText("Trainer");
+});

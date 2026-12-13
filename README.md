@@ -13,6 +13,7 @@ and manual-extraction output, read-only model browsing, reversible RAM-only
 model/timer drafts, bounded plain-text notes editing, reviewed native model
 and model/notes bundle export, bounded existing Companion `.etx` inspection
 and reviewed native archive export qualified with matching Companion,
+a reversible Pocket 60-slot lifecycle qualified with matching Companion,
 a verification-only native YAML codec, unchanged-file downloads,
 unit/component tests, browser smoke tests, code-style checks, and CI. The
 [setup checklist](SETUP_TASKS.md) records the implementation scope and decisions.
@@ -89,6 +90,8 @@ include required system libraries. Chromium-only checks remain available with
 | Compare matching-Companion name-only reexports    | `npm run model:export:compare -- "/path/to/private-exports"`       |
 | Generate native ETX qualification cases           | `npm run companion:fixtures`                                       |
 | Compare actual Companion ETX reexports            | `npm run companion:compare -- "/absolute/path/to/private-exports"` |
+| Generate model lifecycle qualification cases      | `npm run lifecycle:fixtures`                                       |
+| Compare actual Companion lifecycle reexports      | `npm run lifecycle:compare -- "/absolute/path/to/private-exports"` |
 
 Development serves `http://127.0.0.1:5173`; preview serves
 `http://127.0.0.1:4173`. Ports are strict: stop the process occupying the port
@@ -703,8 +706,9 @@ model/notes bundles.
    Radio checksum/profile declarations are checked, not physical identity.
 3. **Start RAM-only model draft** reuses the existing name/timer/notes editors.
    Only supported existing name/timer scalars and explicitly reviewed notes
-   can change. There is no creation, deletion, reordering, slot renumbering,
-   label/color/legacy conversion, radio-settings edit or source/radio write.
+   can change. This single-model view does not create/delete/reorder models or change
+   active slots; use the separate **Model lifecycle** view below. No label,
+   color/legacy conversion, general radio-settings edit or source/radio write.
 4. Under **Native Companion archive export**, choose either retaining existing
    notes unchanged or including reviewed notes. A rename never silently makes
    old notes follow the new model name. Notes copies use Companion's lowercase
@@ -766,6 +770,96 @@ native archives and compares existing qualified model fields, edited timer
 runtime and notes text. Actual opening/display confirmation is still a human
 gate. Companion may drop unknown assets in its own reexport; this is distinct
 from the app's verified unedited-member byte-preservation contract.
+
+### Pocket model lifecycle (E06)
+
+All five lifecycle cases passed **Companion 2.12.4 / Pocket ELRS** opening
+without warnings, matching slot/active/name/default/timer/notes display and
+actual full-document reexport comparison. This qualifies the tested offline
+subset, not a radio or general model/hardware compatibility.
+
+Open an existing native ETX through **Open Companion .etx document**, choose
+**Model lifecycle**, and explicitly select **Pocket ELRS / EdgeTX v2.12.4**.
+The entire captured archive must qualify and numeric `currModel` must reference
+an existing slot. Loose files/directories, labels/color organization and
+malformed/mixed-version archives cannot start this collection.
+
+- Pocket has **60 native slots, 0..59**, written as `MODELS/model00.yml`
+  through `model59.yml`. Create a verified default, duplicate the selected
+  model, copy/import one explicitly reviewed native model, move to an
+  **empty explicit slot**, delete model membership, or set a selected model
+  active. No swaps, overwrites, bulk renumbering or filename-based RF identity.
+- New models use the exact de-identified **Companion 2.12.4 Add model /
+  cancelled-wizard** capture in `src/domain/edgetx/pocketDefault.ts`, not the
+  Trainer fixture. It has four **AETR inputs/mixes** and **omits serialized
+  RF/module and receiver-ID fields**. Creation requires the captured default
+  channel-order context (`templateSetup: 21`). No RF settings, IDs or alternate
+  channel-order defaults are invented.
+- Native imports are bounded to **1 MiB**, captured and qualified before their
+  incoming name, digest and RF declarations are reviewed. Copied/imported/moved
+  module and receiver IDs stay unchanged. Potential equal identities and
+  missing/unknown protocols remain warnings, never proof of no conflict,
+  hardware equivalence or automatic binding.
+- Moving the active model follows its stable model identity. Deleting it needs
+  an explicit different existing replacement; deleting the last model is blocked.
+  Only the existing numeric `RADIO/radio.yml` **`currModel` scalar and CRC**
+  may change. Calibration, registration, `currModelFilename` and all other
+  radio bytes stay untouched; no general radio editor is enabled.
+- Select a model and use **Edit selected collection model** to reuse the
+  existing name/timer/notes editor. Apply pending model/notes inputs, review,
+  then **Apply reviewed model edits to collection** for one collection command.
+  This editor exports nothing independently. Original notes/assets stay;
+  optional notes association copies are explicit and collision-safe.
+  Deleting/moving a model never guesses notes ownership or removes notes.
+  Duplicate/import commands can optionally include a selected/applied notes
+  association copy, with the lowercase native target reviewed before commit;
+  an occupied target is blocked and its original is retained.
+- Collection commands retain **100 undo steps** with visible discarded counts;
+  rejected/no-op commands preserve history and redo branches. Reset returns
+  to the captured baseline. Pending operations and unapplied model/notes text
+  participate in root keep/discard and best-effort reload/close warnings.
+  Discarding a leaf editor does not discard previously applied collection
+  commands. Shared busy/cancellation/stale/unmount guards cover capture,
+  commands, export and download; nothing is persisted automatically.
+
+Review final slots, active-slot/CRC changes, operations, RF/notes warnings and a
+**new empty offline folder**. **Prepare native collection archive** and
+**Download native collection archive** are separate. Export reconstructs only
+allowed commands from immutable captured members, retains unknown bytes and
+empty directories, and adds no Configurator namespace. A final byte/path
+inventory no-op returns the **whole original archive exactly**, including a
+move round trip. Changed output uses bounded stored ZIP32; compression,
+timestamps/container metadata may change. E05's archive/YAML/notes bounds above
+still apply. Generation/download never confirms saving or clears dirty state;
+no source/SD/radio writes, rebinding or hardware qualification.
+
+```sh
+npm test -- tests/unit/ModelLifecycle.test.ts tests/unit/ModelLifecycleUi.test.ts
+npm test -- tests/unit/ModelLifecycle.test.ts -t "moves active identity"
+npm run test:smoke -- tests/smoke/model-lifecycle.spec.ts --workers=1
+npm run lifecycle:fixtures
+npm run lifecycle:compare -- "/absolute/path/to/private-exports"
+```
+
+Generate qualification cases **after browser tests** (which clear
+`test-results/`). `scripts/model-lifecycle-verification.mjs` exercises the
+actual engine with the fingerprinted native Companion fixture and exact
+verified default. Ignored `test-results/e06-model-lifecycle/` contains five
+`e06-{noop,defaults,copy-move,delete-active,import-edit-notes}.TEST-ONLY.etx`
+documents and `expected.json`. **Synthetic calibration/timers/assets: never
+deploy these files to a radio.**
+
+In Companion **2.12.4 / Pocket ELRS**, open all five without warnings and check
+slots, active model, names, default AETR inputs/mixes and edited timer/notes
+against `expected.json`. Save each **full document** outside the repository
+as its listed `e06-…-companion-export.etx`, then run `lifecycle:compare`.
+Only those named regular files are read, bounded to 64 MiB with changed-file
+detection. Comparison verifies native membership, active slot, existing typed
+model/RF fields, edited runtime and notes. Human opening/display is still
+required; generated expectations cannot substitute for actual reexports.
+All five passed those human opening/display and actual reexport checks;
+repeat them when changing this boundary. Companion's own asset
+removal/normalization is separate from the engine's raw-byte preservation proof.
 
 ### Native YAML scalar codec (F04)
 

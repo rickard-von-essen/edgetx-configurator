@@ -4,6 +4,7 @@ import UButton from "@nuxt/ui/components/Button.vue";
 import type { RawWorkspace, WorkspaceFile } from "./workspace";
 import BackupPanel from "../backups/BackupPanel.vue";
 import ModelBrowser from "../models/ModelBrowser.vue";
+import ModelLifecyclePanel from "../models/ModelLifecyclePanel.vue";
 import type { DraftGuardState } from "../models/modelDraft";
 
 const props = defineProps<{ workspace: RawWorkspace; busy: boolean }>();
@@ -11,11 +12,11 @@ const emit = defineEmits<{
     download: [file: WorkspaceFile];
     backupBusy: [value: boolean];
     draftGuard: [value: DraftGuardState | undefined];
-    requestDiscard: [label: string, action: () => void];
+    requestDiscard: [label: string, action: () => void, discard?: () => void];
     modelBusy: [value: boolean];
 }>();
 const draftGuard = shallowRef<DraftGuardState>();
-const view = ref<"inventory" | "backup" | "restore" | "models">("inventory");
+const view = ref<"inventory" | "backup" | "restore" | "models" | "lifecycle">("inventory");
 const page = ref(0);
 const pageSize = 100;
 const pageCount = computed(() => Math.max(1, Math.ceil(props.workspace.entries.length / pageSize)));
@@ -97,6 +98,13 @@ function navigate(next: typeof view.value) {
             >
             <UButton :disabled="busy" :aria-pressed="view === 'backup'" @click="navigate('backup')">Backup</UButton>
             <UButton :disabled="busy" :aria-pressed="view === 'models'" @click="navigate('models')">Models</UButton>
+            <UButton
+                v-if="workspace.source.kind === 'companion'"
+                :disabled="busy"
+                :aria-pressed="view === 'lifecycle'"
+                @click="navigate('lifecycle')"
+                >Model lifecycle</UButton
+            >
             <UButton :disabled="busy" :aria-pressed="view === 'restore'" @click="navigate('restore')">Restore</UButton>
         </nav>
 
@@ -180,6 +188,14 @@ function navigate(next: typeof view.value) {
             :busy="busy"
             @draft-guard="updateGuard"
             @request-discard="(label, action) => emit('requestDiscard', label, action)"
+            @busy="emit('modelBusy', $event)"
+        />
+        <ModelLifecyclePanel
+            v-if="view === 'lifecycle'"
+            :workspace="workspace"
+            :busy="busy"
+            @guard="updateGuard"
+            @request-discard="(label, action, discard) => emit('requestDiscard', label, action, discard)"
             @busy="emit('modelBusy', $event)"
         />
         <section v-if="view === 'restore'" aria-labelledby="restore-heading" class="space-y-2">

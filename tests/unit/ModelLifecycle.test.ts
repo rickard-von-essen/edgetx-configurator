@@ -1,0 +1,239 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { webcrypto } from "node:crypto";
+import { zipSync, unzipSync } from "fflate";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createModelLifecycle } from "../../src/features/models/modelLifecycle";
+import { openEtxDocument, originalEtx } from "../../src/features/companion/document";
+import { readBlobBytes } from "../../src/services/storage/snapshot";
+import { pocketDefaultBytes, POCKET_DEFAULT_SOURCE } from "../../src/domain/edgetx/pocketDefault";
+import { inspectNativeYaml } from "../../src/domain/edgetx/nativeYaml";
+import { inspectRadioChecksum, replaceRadioChecksum } from "../../src/domain/edgetx/checksum";
+import { POCKET_2_12_4 } from "../../src/domain/edgetx/profile";
+import { modelExportSha256 } from "../../src/features/models/modelNameExport";
+
+beforeEach(() => vi.stubGlobal("crypto", webcrypto));
+afterEach(() => vi.unstubAllGlobals());
+const profileId = POCKET_2_12_4.id;
+const fixture = (path: string) =>
+    new Uint8Array(
+        readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../fixtures/pocket-2.12.4/companion", path)),
+    );
+const encode = (text: string) => new TextEncoder().encode(text);
+const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
+const read = async (blob: Blob) => new Uint8Array(await readBlobBytes(blob));
+const review = { reviewed: true };
+const edit = { ...review, name: "NEW" };
+async function setup(extra: Record<string, Uint8Array> = {}, radio = fixture("RADIO/radio.yml")) {
+    const workspace = await openEtxDocument(
+        new Blob([
+            zipSync(
+                {
+                    "RADIO/radio.yml": radio,
+                    "MODELS/model07.yml": fixture("MODELS/model07.yml"),
+                    "MODELS/trainer.txt": encode("Checklist\r\n"),
+                    "OPAQUE/data.bin": new Uint8Array([0, 255]),
+                    "EMPTY/": new Uint8Array(),
+                    ...extra,
+                },
+                { level: 6 },
+            ),
+        ]),
+        "models.etx",
+    );
+    return { workspace, draft: await createModelLifecycle(workspace, profileId) };
+}
+const exportReview = { ...review, offlineAcknowledged: true };
+
+describe("qualified Pocket default", () => {
+    it("keeps the actual Companion capture, four AETR defaults and omitted RF declarations", async () => {
+        const bytes = pocketDefaultBytes();
+        expect(await modelExportSha256(bytes)).toBe(POCKET_DEFAULT_SOURCE.modelSha256);
+        expect(bytes.length).toBe(3402);
+        const doc = inspectNativeYaml(bytes, { profileId });
+        expect(doc.mode).toBe("verification-only");
+        expect(doc.childKeys(["mixData"])).toHaveLength(4);
+        expect(doc.childKeys(["expoData"])).toHaveLength(4);
+        expect(doc.childKeys(["moduleData"])).toBeUndefined();
+        expect(doc.childKeys(["header", "modelId"])).toBeUndefined();
+        bytes[0] = 0;
+        expect(pocketDefaultBytes()[0]).not.toBe(0);
+    });
+    it("blocks an unmatched default channel-order context", async () => {
+        const radio = replaceRadioChecksum(
+            encode(decode(fixture("RADIO/radio.yml")).replace("templateSetup: 21", "templateSetup: 0")),
+        );
+        const { draft } = await setup({}, radio);
+        await expect(draft.create(0, edit)).rejects.toThrow("channel-order");
+        expect(draft.state().undoSteps).toBe(0);
+    });
+});
+
+describe("immutable native collection lifecycle", () => {
+    it("requires genuine archive provenance, valid initial active membership and sixty-slot organization", async () => {
+        const { workspace } = await setup();
+        await expect(createModelLifecycle({ ...workspace }, profileId)).rejects.toThrow("verified");
+        await expect(setup({ "MODELS/model60.yml": pocketDefaultBytes() })).rejects.toThrow("0 through 59");
+        const radio = replaceRadioChecksum(
+            encode(decode(fixture("RADIO/radio.yml")).replace("currModel: 7", "currModel: 0")),
+        );
+        await expect(setup({}, radio)).rejects.toThrow("Initial currModel");
+    });
+    it("creates boundary slots, rejects occupied/out-of-range and unreviewed commands without history", async () => {
+        const { draft } = await setup();
+        await draft.create(0, edit);
+        await draft.create(59, { ...edit, name: "LAST" });
+        expect(draft.state().models.map((model) => model.slot)).toEqual([7, 0, 59]);
+        for (const slot of [-1, 60, 0.5, 7]) await expect(draft.create(slot, edit)).rejects.toThrow(/slots|occupied/u);
+        await expect(draft.move(draft.state().models[0]!.id, 1, { reviewed: false })).rejects.toThrow("review");
+        expect(draft.state().undoSteps).toBe(2);
+        expect(Object.isFrozen(draft.state().models)).toBe(true);
+        expect(Object.isFrozen(draft.state().models[0])).toBe(true);
+    });
+    it("rejects implicit/explicit directory and file-parent collisions at empty slots", async () => {
+        const extras: Record<string, Uint8Array>[] = [
+            { "MODELS/model00.yml/child": encode("x") },
+            { "MODELS/model00.yml/": encode("") },
+        ];
+        for (const extra of extras) {
+            const { draft } = await setup(extra);
+            await expect(draft.create(0, edit)).rejects.toThrow(/parent|collision/u);
+            expect(draft.state().dirty).toBe(false);
+        }
+    });
+    it("moves active identity and patches only numeric currModel and CRC; round trip returns the exact archive", async () => {
+        const { draft, workspace } = await setup();
+        const id = draft.state().activeId;
+        const originalModel = draft.state().models[0]!.file.data;
+        await draft.move(id, 59, review);
+        expect(draft.state().activeId).toBe(id);
+        expect(draft.state().models[0]!.file.data).toBe(originalModel);
+        const output = await draft.prepareExport(exportReview);
+        const members = unzipSync(await read(output.blob));
+        const radio = members["RADIO/radio.yml"]!;
+        expect(decode(radio).split("\n").slice(1).join("\n")).toBe(
+            decode(fixture("RADIO/radio.yml")).split("\n").slice(1).join("\n").replace("currModel: 7", "currModel: 59"),
+        );
+        const crc = inspectRadioChecksum(radio)!;
+        expect(crc.declared).toBe(crc.computed);
+        expect(members["MODELS/model07.yml"]).toBeUndefined();
+        expect(members["MODELS/model59.yml"]).toEqual(fixture("MODELS/model07.yml"));
+        expect(Array.from(members["MODELS/trainer.txt"]!)).toEqual(Array.from(encode("Checklist\r\n")));
+        expect(Array.from(members["OPAQUE/data.bin"]!)).toEqual([0, 255]);
+        expect(Array.from(members["EMPTY/"]!)).toEqual([]);
+        expect(draft.state().dirty).toBe(true);
+        await draft.move(id, 7, review);
+        const reverted = await draft.prepareExport(exportReview);
+        expect(reverted.blob).toBe(originalEtx(workspace).original);
+        expect(reverted.noOp).toBe(true);
+    });
+    it("blocks last-model deletion and requires explicit active replacement, retaining notes", async () => {
+        const { draft } = await setup();
+        const id = draft.state().activeId;
+        await expect(draft.remove(id, undefined, review)).rejects.toThrow("last");
+        await draft.create(0, edit);
+        await expect(draft.remove(id, undefined, review)).rejects.toThrow("replacement");
+        const replacement = draft.state().models.find((model) => model.slot === 0)!.id;
+        await draft.remove(id, replacement, review);
+        expect(draft.state().activeId).toBe(replacement);
+        expect(draft.state().workspace.entries.some((entry) => entry.path === "MODELS/trainer.txt")).toBe(true);
+        expect(draft.undo()).toBe(true);
+        expect(draft.state().activeId).toBe(id);
+        expect(draft.redo()).toBe(true);
+    });
+    it("copies/imports qualified models without arbitrary RF rewrites, reports possible receiver conflicts", async () => {
+        const rf = encode(
+            decode(pocketDefaultBytes()) + "\nmoduleData:\n  0:\n    type: TYPE_CROSSFIRE\n    modelId: 3\n",
+        );
+        const { draft } = await setup();
+        await draft.importModel(new Blob([rf]), 0, edit);
+        const model = draft.state().models.find((item) => item.slot === 0)!;
+        await draft.duplicate(model.id, 1, { ...edit, name: "COPY" });
+        expect(draft.state().warnings.join(" ")).toContain("Potential RF identity conflict");
+        expect(decode(await read(draft.state().models.find((item) => item.slot === 1)!.file.data!))).toContain(
+            "modelId: 3",
+        );
+        await expect(draft.importModel(new Blob(["bad: yaml"]), 2, edit)).rejects.toThrow("Unqualified");
+        await expect(draft.importModel(new Blob([new Uint8Array(1024 * 1024 + 1)]), 2, edit)).rejects.toThrow("1 MiB");
+        await expect(
+            draft.edit(model.id, { ...edit, edits: [{ path: ["moduleData", "0", "modelId"], value: 4 }] }),
+        ).rejects.toThrow();
+        expect(draft.state().undoSteps).toBe(2);
+    });
+    it("edits through the existing whitelist and explicitly copies notes without deleting the source", async () => {
+        const { draft } = await setup();
+        const id = draft.state().activeId;
+        const sourceId = draft.state().workspace.entries.find((entry) => entry.path === "MODELS/trainer.txt")!.id;
+        await draft.edit(id, { ...edit, notes: { sourceId, text: "Checklist" } });
+        expect(draft.state().workspace.entries.some((entry) => entry.path === "MODELS/trainer.txt")).toBe(true);
+        expect(draft.state().workspace.entries.some((entry) => entry.path === "MODELS/new.txt")).toBe(true);
+        expect(draft.state().models[0]!.name).toBe("NEW");
+        draft.undo();
+        expect(draft.state().dirty).toBe(false);
+        expect(draft.state().workspace.entries.some((entry) => entry.path === "MODELS/new.txt")).toBe(false);
+    });
+    it("copies notes for duplication only to a free checked association, never replaces the original", async () => {
+        const { draft } = await setup();
+        const id = draft.state().activeId;
+        const sourceId = draft.state().workspace.entries.find((entry) => entry.path === "MODELS/trainer.txt")!.id;
+        await expect(
+            draft.duplicate(id, 0, { ...review, name: "Trainer", notes: { sourceId, text: "Changed" } }),
+        ).rejects.toThrow("already exists");
+        expect(draft.state().undoSteps).toBe(0);
+        await draft.duplicate(id, 0, { ...edit, notes: { sourceId, text: "Checklist" } });
+        const original = draft.state().workspace.entries.find((entry) => entry.path === "MODELS/trainer.txt");
+        if (original?.kind !== "file" || !original.data) throw new Error("Missing original notes");
+        expect(decode(await read(original.data))).toBe("Checklist\r\n");
+        expect(draft.state().workspace.entries.some((entry) => entry.path === "MODELS/new.txt")).toBe(true);
+        const { draft: collision } = await setup({ "MODELS/new.txt/child": encode("x") });
+        await expect(
+            collision.duplicate(collision.state().activeId, 0, { ...edit, notes: { sourceId, text: "Checklist" } }),
+        ).rejects.toThrow(/directory|parent/u);
+    });
+    it("keeps cancellation and overlapping commands atomic without creating a redo branch", async () => {
+        const { draft } = await setup();
+        const id = draft.state().activeId;
+        await draft.move(id, 0, review);
+        draft.undo();
+        const controller = new AbortController();
+        const command = draft.create(1, { ...edit, signal: controller.signal });
+        const overlapping = draft.move(id, 2, review);
+        expect(() => draft.undo()).toThrow("in progress");
+        controller.abort();
+        await expect(overlapping).rejects.toThrow("already in progress");
+        await expect(command).rejects.toThrow();
+        expect(draft.state().undoSteps).toBe(0);
+        expect(draft.state().redoSteps).toBe(1);
+        expect(draft.state().models.map((model) => model.slot)).toEqual([7]);
+    });
+    it("does not consume history for no-ops/rejected commands and bounds undo/redo with baseline reset", async () => {
+        const { draft } = await setup();
+        const id = draft.state().activeId;
+        expect(await draft.setActive(id, review)).toBe(false);
+        expect(await draft.move(id, 7, review)).toBe(false);
+        for (let index = 0; index < 102; index++) await draft.move(id, index % 2 ? 7 : 0, review);
+        expect(draft.state().undoSteps).toBe(100);
+        expect(draft.state().discardedUndoSteps).toBe(2);
+        draft.undo();
+        await expect(draft.move(id, 60, review)).rejects.toThrow();
+        expect(draft.state().redoSteps).toBe(1);
+        draft.reset();
+        expect(draft.state().dirty).toBe(false);
+        expect(draft.state().undoSteps).toBe(0);
+        expect(draft.state().discardedUndoSteps).toBe(0);
+    });
+    it("requires independent export acknowledgement, rejects cancellation and keeps the draft dirty after generation", async () => {
+        const { draft } = await setup();
+        await draft.create(0, edit);
+        await expect(draft.prepareExport({ ...review, offlineAcknowledged: false })).rejects.toThrow("destination");
+        const controller = new AbortController();
+        controller.abort();
+        await expect(draft.move(draft.state().activeId, 1, { ...review, signal: controller.signal })).rejects.toThrow();
+        await expect(draft.prepareExport({ ...exportReview, signal: controller.signal })).rejects.toThrow();
+        const output = await draft.prepareExport(exportReview);
+        expect(output.sha256).not.toBe(output.originalSha256);
+        expect(draft.state().dirty).toBe(true);
+        expect(draft.state().undoSteps).toBe(1);
+    });
+});

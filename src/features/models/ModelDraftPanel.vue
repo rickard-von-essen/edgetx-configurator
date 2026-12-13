@@ -11,14 +11,22 @@ import { POCKET_2_12_4 } from "../../domain/edgetx/profile";
 import ModelNameExport from "./ModelNameExport.vue";
 import ModelNotesEditor from "./ModelNotesEditor.vue";
 import type { NotesEditorReview } from "./notesDraft";
+import type { NotesSelection } from "./notesDraft";
 import { POCKET_TIMER_EDITOR_MAX_SECONDS, TIMER_FIELDS, validateModelEditorEdits } from "./modelTimers";
 
-const props = defineProps<{ workspace: RawWorkspace; file: WorkspaceFile; profileId: string; busy: boolean }>();
+const props = defineProps<{
+    workspace: RawWorkspace;
+    file: WorkspaceFile;
+    profileId: string;
+    busy: boolean;
+    collectionMode?: boolean;
+}>();
 const emit = defineEmits<{
     guard: [value: DraftGuardState | undefined];
     close: [];
     requestDiscard: [label: string, action: () => void];
     busy: [value: boolean];
+    commit: [value: { name: string; edits: readonly NativeEdit[]; notes: NotesSelection | undefined }];
 }>();
 const draft = shallowRef<ModelDraft>();
 const state = shallowRef<DraftState>();
@@ -29,6 +37,7 @@ const notesResetRevision = ref(0);
 const notesBusy = ref(false);
 const exportBusy = ref(false);
 const originalName = ref("");
+const collectionReviewed = ref(false);
 const loading = ref(false);
 const errorMessage = ref("");
 const status = ref("");
@@ -68,6 +77,13 @@ const pendingInput = computed(() => modelPending.value || Boolean(notes.value?.p
 const dirty = computed(() => Boolean(state.value?.dirty || pendingInput.value || notes.value?.dirty));
 const reviewToken = computed(() => JSON.stringify([input.value, timerInputs.value, notes.value?.revision]));
 const modelEdits = computed(() => (state.value && draft.value ? draft.value.edits() : []));
+watch(
+    reviewToken,
+    () => {
+        collectionReviewed.value = false;
+    },
+    { flush: "sync" },
+);
 watch([notesBusy, exportBusy], () => emit("busy", notesBusy.value || exportBusy.value), { flush: "sync" });
 const byteReview = computed(() => {
     const span = state.value?.file.changedSpan;
@@ -335,6 +351,7 @@ function reset() {
                 @busy="notesBusy = $event"
             />
             <ModelNameExport
+                v-if="!collectionMode"
                 :workspace="workspace"
                 :file="file"
                 :profile-id="profileId"
@@ -348,6 +365,22 @@ function reset() {
                 :busy="busy"
                 @busy="exportBusy = $event"
             />
+            <section v-else aria-label="Collection model commit" class="space-y-2">
+                <p>
+                    Apply pending inputs first. This commits only the reviewed name/timers and selected notes into one
+                    reversible collection command. RF, receiver IDs and unknown fields stay unchanged. Native export is
+                    separate in Model lifecycle.
+                </p>
+                <label class="block">
+                    <input v-model="collectionReviewed" type="checkbox" :disabled="busy || pendingInput" />
+                    I reviewed model changes and notes association; keep original notes and RF identities.
+                </label>
+                <UButton
+                    :disabled="busy || pendingInput || !collectionReviewed"
+                    @click="emit('commit', { name: currentName, edits: modelEdits, notes: notes?.selection })"
+                    >Apply reviewed model edits to collection</UButton
+                >
+            </section>
         </template>
         <UButton :disabled="busy" @click="emit('requestDiscard', 'close this model draft', () => emit('close'))"
             >Close model draft</UButton
