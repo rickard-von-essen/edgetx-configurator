@@ -7,14 +7,17 @@ import type { VerifiedBackup } from "./inspection";
 import { BackupInspectionError } from "./inspectionError";
 import OfflineExtraction from "./OfflineExtraction.vue";
 import NativeRestore from "./NativeRestore.vue";
+import ModelApplyPanel from "../models/ModelApplyPanel.vue";
 
 const props = defineProps<{ busy: boolean }>();
 const emit = defineEmits<{ busy: [value: boolean] }>();
 const selected = shallowRef<File>();
 const verified = shallowRef<VerifiedBackup>();
+const reopenedArchive = shallowRef<File>();
 const inspecting = ref(false);
 const extractionBusy = ref(false);
 const nativeBusy = ref(false);
+const modelBusy = ref(false);
 const inspectedFilename = ref("");
 const status = ref("");
 const errorMessage = ref("");
@@ -32,8 +35,10 @@ const pages = computed(() => Math.max(1, Math.ceil((preview.value?.entries.lengt
 const excludedPages = computed(() => Math.max(1, Math.ceil((preview.value?.excludedEntries.length ?? 0) / 100)));
 const fileCount = computed(() => preview.value?.entries.filter((entry) => entry.kind === "file").length ?? 0);
 
-watch([inspecting, extractionBusy, nativeBusy], () =>
-    emit("busy", inspecting.value || extractionBusy.value || nativeBusy.value),
+watch(
+    [inspecting, extractionBusy, nativeBusy, modelBusy],
+    () => emit("busy", inspecting.value || extractionBusy.value || nativeBusy.value || modelBusy.value),
+    { flush: "sync" },
 );
 onBeforeUnmount(() => {
     disposed = true;
@@ -41,6 +46,7 @@ onBeforeUnmount(() => {
     controller?.abort();
     selected.value = undefined;
     verified.value = undefined;
+    reopenedArchive.value = undefined;
     inspectedFilename.value = "";
     emit("busy", false);
 });
@@ -63,6 +69,7 @@ function selectArchive(event: Event) {
     selected.value = input.files[0];
     input.value = "";
     verified.value = undefined;
+    reopenedArchive.value = undefined;
     page.value = 0;
     excludedPage.value = 0;
     errorMessage.value = "";
@@ -98,6 +105,7 @@ async function inspect() {
         });
         if (disposed || current !== generation) return;
         verified.value = result;
+        reopenedArchive.value = file;
         inspectedFilename.value = file.name;
         selected.value = undefined;
         status.value =
@@ -129,6 +137,7 @@ function cancel() {
 function clear() {
     selected.value = undefined;
     verified.value = undefined;
+    reopenedArchive.value = undefined;
     inspectedFilename.value = "";
     errorMessage.value = "";
     status.value = "Backup selection and verified payload released from RAM. Source files are unchanged.";
@@ -279,15 +288,22 @@ function clear() {
             <NativeRestore
                 v-if="verified"
                 :backup="verified"
-                :busy="busy || inspecting || extractionBusy"
+                :busy="busy || inspecting || extractionBusy || modelBusy"
                 @busy="nativeBusy = $event"
             />
             <OfflineExtraction
                 v-if="verified"
                 :backup="verified"
                 :source-archive-name="inspectedFilename"
-                :busy="busy || inspecting || nativeBusy"
+                :busy="busy || inspecting || nativeBusy || modelBusy"
                 @busy="extractionBusy = $event"
+            />
+            <ModelApplyPanel
+                v-if="verified && reopenedArchive"
+                :backup="verified"
+                :reopened-archive="reopenedArchive"
+                :busy="busy || inspecting || extractionBusy || nativeBusy"
+                @busy="modelBusy = $event"
             />
         </section>
     </section>

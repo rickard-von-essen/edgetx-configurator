@@ -85,7 +85,7 @@ function qualified(bytes: Uint8Array, profileId: string, kind: "model" | "radio"
         throw new Error(`Unqualified ${kind}: ${doc.diagnostics.map((item) => item.message).join(" ")}`);
     return doc;
 }
-function modelRecord(file: WorkspaceFile, slot: number, doc: NativeDocument): LifecycleModel {
+export function reviewModelRf(doc: NativeDocument): readonly string[] {
     const rf: string[] = [];
     const modules = doc.childKeys(["moduleData"]);
     if (!modules?.length)
@@ -107,9 +107,18 @@ function modelRecord(file: WorkspaceFile, slot: number, doc: NativeDocument): Li
                 `Module ${key}: protocol/hardware compatibility is unqualified; potential conflicts remain unknown.`,
             );
     }
-    return Object.freeze({ id: file.id, slot, name: doc.scalarText(["header", "name"])!, file, rf: Object.freeze(rf) });
+    return Object.freeze(rf);
 }
-function warnings(models: readonly LifecycleModel[]) {
+function modelRecord(file: WorkspaceFile, slot: number, doc: NativeDocument): LifecycleModel {
+    return Object.freeze({
+        id: file.id,
+        slot,
+        name: doc.scalarText(["header", "name"])!,
+        file,
+        rf: reviewModelRf(doc),
+    });
+}
+export function reviewModelRfConflicts(models: readonly Pick<LifecycleModel, "slot" | "rf">[]) {
     const result = [
         "RF fields and receiver IDs are never rebound, enabled or rewritten. Review all copied identities; hardware compatibility is unverified.",
         "Notes and unknown assets are retained. Name association does not prove ownership; deletion removes model membership only.",
@@ -253,7 +262,7 @@ export async function createModelLifecycle(workspace: RawWorkspace, profileId: s
             redoSteps: frames.length - 1 - cursor,
             discardedUndoSteps,
             operations: Object.freeze(labels.slice(0, cursor)),
-            warnings: warnings(current().models),
+            warnings: reviewModelRfConflicts(current().models),
         });
     function selected(id: number) {
         const model = current().models.find((item) => item.id === id);

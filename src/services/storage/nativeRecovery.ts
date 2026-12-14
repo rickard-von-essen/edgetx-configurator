@@ -723,3 +723,30 @@ export async function openOfflineRecoveryStore(
     checkCaptureCancellation(signal);
     return storeFor(id, target, parent, value.root, host, value);
 }
+
+export async function requireSyntheticModelTarget(
+    target: OperationTarget,
+    recoveryParent: unknown,
+    signal?: AbortSignal,
+) {
+    const handle = nativeTargets.get(target);
+    if (!handle || !directory(recoveryParent))
+        throw new Error("Synthetic model execution requires genuine native handles.");
+    const origin = await navigator.storage.getDirectory();
+    const targetPath = await origin.resolve(handle);
+    const recoveryPath = await origin.resolve(recoveryParent);
+    if (
+        !targetPath ||
+        !recoveryPath ||
+        targetPath.length !== 2 ||
+        recoveryPath.length !== 2 ||
+        targetPath[0] !== recoveryPath[0] ||
+        !/^r02-test-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/u.test(targetPath[0]!) ||
+        targetPath[1] !== "target" ||
+        recoveryPath[1] !== "recovery"
+    )
+        throw new Error(
+            "Model execution is test-only in a dedicated new origin-private r02-test-UUID target/recovery pair. OS/radio targets are blocked.",
+        );
+    checkCaptureCancellation(signal);
+}

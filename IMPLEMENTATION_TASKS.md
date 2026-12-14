@@ -8,6 +8,9 @@ export and E04 existing-timer/plain-text notes editing with reviewed bundles
 are implemented.
 E05's bounded existing-document import/export is implemented and qualified
 with matching Companion 2.12.4.
+E06's Pocket lifecycle is implemented and qualified with matching Companion;
+R01's recovery foundation and R02's models-only review are implemented with
+synthetic-only execution checks and remain unreleased for radio writes.
 Remaining items are planned work. The application foundation is
 covered by [SETUP_TASKS.md](SETUP_TASKS.md). This backlog turns the Companion/Buddy
 replacement goal into incremental feature milestones.
@@ -50,7 +53,13 @@ editors and reviewed native archive export. Exact whole-archive no-op and
 unedited member bytes are preserved. All four stored/deflated no-op/edited
 cases passed matching-Companion human opening/display and actual full-document
 reexport comparison. Lifecycle operations, legacy conversion and source/radio
-writes are not enabled.
+writes are not enabled by E05; E06 separately adds the qualified Pocket lifecycle.
+
+R01 supplies the unreleased file-operation/recovery foundation. R02 adds
+read-only retained-backup/target qualification, a protected-context mismatch
+guard with explicit operator same-unit declaration and selected model plans.
+Execution is tested only on synthetic targets; public apply stays hard-blocked
+until R04. No actual OS/source/radio writes are qualified.
 
 Keep the existing stack and checks. Introduce routing/shared state libraries only
 when actual workspace/navigation requirements justify them. Proposed feature
@@ -669,6 +678,46 @@ Start models-only: leave radio settings and unrelated custom content unchanged.
 If an operation needs an active-model settings update, block it until R03 can
 perform that supported change. Write controls stay unreleased until R04 passes.
 Folder names/USB identifiers alone are not proof of a physical radio's identity.
+
+**Implemented as read-only models-only review with synthetic-only execution
+qualification; public radio apply remains hard-blocked until R04.** The B03
+Restore panel requires a retained archive declaration, reopens and re-inspects
+the selected source, checks logical manifest/payload equality and requalifies
+actual native data under explicit Pocket ELRS/v2.12.4 context. A separate
+read-only native target picker requests `mode: "read"`; no automatic target
+selection, write permission or apply occurs.
+
+Both complete contexts require valid radio checksums, native slots 0..59 and
+existing numeric active membership. Complete calibration, control and
+registration data plus captured protected hardware fields must match.
+Missing/mismatched data blocks without override or settings replacement.
+This is a conservative mismatch guard, not physical authentication or
+hardware-equivalence proof; explicit operator same-physical-radio confirmation
+is also mandatory. Unknown/mixed/ambiguous native organization, labels/color,
+legacy and loose-file conversion remain excluded.
+
+Only explicitly selected same-filename model additions/replacements and
+target-model deletions are planned against a fresh full target baseline.
+Active-model deletion and delete-all attempts block until R03. All radio bytes,
+saved active declaration, unselected models, notes, assets and empty directories
+remain exact. RF/module/receiver IDs are unchanged with explicit conflict/
+unknown-compatibility review; source notes are not transferred and sidecar
+ownership is never inferred. Source/context changes release target review;
+selection/operator changes invalidate plans. Cancelled pickers retain previous
+review, while accepted failed replacements release old targets/plans.
+
+Private provenance-bound synthetic execution additionally requires write/
+recovery and RF/notes review, uses R01's retained full original backup,
+separate offline recovery folder, write-ahead journal and fresh per-file/
+final readback, and supports verified same-bound-target reload recovery.
+No-op plans create no recovery material or target writer. R01's partial-failure,
+storage-loss, static-target and non-atomicity limits still apply.
+Domain/UI tests and isolated Chromium OPFS/IndexedDB/reload checks cover
+protected mismatches, changed baselines, exact preservation, public blocking
+and synthetic-only admission. Cross-browser source checks need no target
+permission; unsupported native cases explicitly skip. No actual OS/source/
+radio files or hardware behavior are qualified. See README for commands and
+the unreleased boundary.
 
 ### R03. Add protected radio-settings restore
 

@@ -73,6 +73,10 @@ export function originalEtx(workspace: RawWorkspace) {
 
 export async function qualifyEtx(workspace: RawWorkspace, profileId: string, signal?: AbortSignal) {
     source(workspace);
+    return qualifyPocketFiles(workspace, profileId, signal);
+}
+
+export async function qualifyPocketFiles(workspace: RawWorkspace, profileId: string, signal?: AbortSignal) {
     const issues: string[] = [];
     if (profileId !== POCKET_2_12_4.id)
         issues.push("Explicit Pocket ELRS / v2.12.4 context is required for ETX editing/export.");

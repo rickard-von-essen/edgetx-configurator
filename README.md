@@ -15,6 +15,7 @@ and model/notes bundle export, bounded existing Companion `.etx` inspection
 and reviewed native archive export qualified with matching Companion,
 a reversible Pocket 60-slot lifecycle qualified with matching Companion,
 a separately tested, unreleased file-operation/recovery engine,
+read-only models-only restore/apply review with synthetic-only execution tests,
 a verification-only native YAML codec, unchanged-file downloads,
 unit/component tests, browser smoke tests, code-style checks, and CI. The
 [setup checklist](SETUP_TASKS.md) records the implementation scope and decisions.
@@ -95,6 +96,8 @@ include required system libraries. Chromium-only checks remain available with
 | Compare actual Companion lifecycle reexports      | `npm run lifecycle:compare -- "/absolute/path/to/private-exports"`                    |
 | Reviewed file-operation and recovery unit tests   | `npm test -- tests/unit/Operations.test.ts`                                           |
 | Synthetic native recovery browser checks          | `npm run test:smoke -- tests/smoke/operations.spec.ts --project chromium --workers=1` |
+| Models-only restore domain and UI tests           | `npm test -- tests/unit/ModelApply.test.ts tests/unit/ModelApplyUi.test.ts`           |
+| Models-only restore browser checks                | `npm run test:smoke -- tests/smoke/model-apply.spec.ts --workers=1`                   |
 
 Development serves `http://127.0.0.1:5173`; preview serves
 `http://127.0.0.1:4173`. Ports are strict: stop the process occupying the port
@@ -869,7 +872,8 @@ removal/normalization is separate from the engine's raw-byte preservation proof.
 R01 supplies an **internal engine and native adapters, not public apply
 controls**. Source access remains read-only. Actual radio/SD writes, model
 compatibility/same-unit checks, protected radio settings and hardware release
-remain gated by **R02–R04**. Only synthetic memory and isolated Chromium OPFS
+require separate caller qualification; R02 adds models-only review below,
+while actual writes remain gated by **R04**. Only synthetic memory and isolated Chromium OPFS
 targets are exercised here; this is not an OS-picker or radio-write qualification.
 
 `src/features/operations/operations.ts` builds an immutable, in-session
@@ -958,6 +962,95 @@ IndexedDB handle cloning, genuine page reloads and cross-page Web Locks.
 The test harness is built **in memory** with Vite and injected only into
 isolated Playwright pages; it is not shipped as an app/debug write surface.
 Its data is synthetic and must never be deployed to a radio.
+
+### Models-only restore/apply review (R02)
+
+R02 adds **read-only source/target qualification and explicit model review** to
+the B03 Restore panel. Its execution path is tested only against synthetic
+memory and isolated Chromium OPFS targets. **Public apply is hard-blocked
+until R04 hardware qualification**, both in the UI and the handler; removing
+a disabled button attribute cannot authorize writes. No ordinary review
+requests write permission, creates recovery material or mutates a target.
+
+Select a retained Configurator backup in **Restore**, verify it with B03, then
+use **Models-only restore/apply review**. Confirm that the selected archive
+was saved and reopened outside the radio/source and explicitly choose
+**Pocket ELRS / EdgeTX v2.12.4**. The archive is read and inspected again;
+its logical manifest, membership and payload digests must still match the
+original inspection. Archived profile claims or copied verified flags do not
+qualify it. Inspection cannot prove the archive's physical save location.
+
+**Select current target read-only** is a separate user action on a supporting
+Chromium browser on HTTPS/localhost. Its picker requests only `mode: "read"`.
+The source and complete fresh target must both have qualified native Pocket
+radio/model data, valid radio checksums, numbered slots **0..59** and a saved
+numeric active slot that names an existing model. Missing, malformed, mixed,
+oversized, ambiguous or unsupported native organization blocks review;
+labels/color radios, legacy conversion, loose-file construction and automatic
+repair are excluded. Browsers without native directory access can still
+inspect the source backup and use existing offline-restore/download workflows.
+
+The protected-context comparison requires complete Pocket calibration for
+LH/LV/RV/RH/P1, hardware-control and registration data. It compares calibration,
+pot/switch configuration, registration and captured protected hardware fields
+without guessing absent values or truncating inspection. Missing data or a
+mismatch blocks model restoration with **no override or radio-settings copy**.
+Matching fingerprints are a conservative mismatch guard, **not physical-radio
+authentication or hardware-equivalence proof**; an empty registration ID is
+not a unique identity. An explicit operator declaration that the backup
+belongs to this same physical radio is also required. Folder names, USB IDs
+and matching checksums cannot replace that declaration. Unrelated radio
+settings may differ and are never transferred.
+
+Select source models individually for same-filename additions/replacements,
+and separately select any target model-file deletions. Nothing is selected,
+renumbered or deleted automatically. **Prepare models-only restore plan**
+recaptures and checks the entire target against the reviewed baseline, then
+shows exact operations, source/target names, digests, RF warnings and notes
+association hints. Active-model deletion, including delete-all attempts, is
+blocked until R03 can support the required active-reference settings change.
+Replacing an active slot leaves the saved numeric slot unchanged.
+
+Copied RF/module/receiver IDs remain exact: review potential conflicts,
+omitted values and unknown compatibility rather than silently rebinding.
+Source notes/checklists are **not copied**. All target notes, unselected
+models, assets, unknown content, empty directories and `RADIO/radio.yml`
+remain unchanged; name association does not establish sidecar ownership.
+Review RF and retained notes/assets explicitly. A selected identical model
+can be a no-op; no-op execution calls no writer or recovery-folder creation.
+
+Source/archive/profile/retention changes release target selections and plans;
+model/operator changes invalidate the prepared review. A cancelled picker
+retains a previous target review, but accepting a new target releases the old
+target/plan even if inspection then fails. Shared busy/cancel/stale/unmount
+guards prevent overlapping or obsolete results. Closing target review
+releases RAM state without changing files.
+
+The internal synthetic-only execution boundary additionally requires explicit
+write/recovery consent, RF/notes review and fresh private source/target/plan
+provenance. It uses R01's full retained original backup, separate new offline
+recovery folder, write-ahead journal, per-file readback and explicit
+same-bound-target recovery after reload. The R01 partial-failure, binding-loss,
+static-storage and non-atomicity limitations above still apply. There is no
+public write-permission or recovery-start control in R02.
+
+```sh
+npm test -- tests/unit/ModelApply.test.ts tests/unit/ModelApplyUi.test.ts
+npm test -- tests/unit/ModelApply.test.ts -t "requires explicit same-unit/retention declarations"
+npm run test:smoke -- tests/smoke/model-apply.spec.ts --workers=1
+npm run test:smoke -- tests/smoke/model-apply.spec.ts --project chromium --workers=1
+```
+
+Domain/component tests cover provenance, changed source/target baselines,
+protected-context/operator checks, slot/active/RF/notes rules, cancellation,
+invalidation and public blocking. Cross-browser source checks need no target
+permission. Native Chromium cases use dedicated synthetic OPFS roots, actual
+read-only picker options, preserved radio/notes/assets, add/replace/delete and
+genuine page-reload R01 recovery; native cases explicitly skip other engines.
+The Vite-built test harness is injected only into isolated Playwright pages,
+not shipped as an app/debug write surface, and refuses unmarked targets.
+No actual OS/source/radio files or hardware behavior are qualified by these
+checks. Curated settings contain synthetic calibration: never deploy them.
 
 ### Native YAML scalar codec (F04)
 

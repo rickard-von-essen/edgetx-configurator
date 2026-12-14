@@ -176,6 +176,15 @@ async function capturedBackup(target: OperationTarget, signal?: AbortSignal) {
     validateRestorePayload(verified);
     return { blob: result.blob, verified };
 }
+export async function captureFileTargetForReview(target: OperationTarget, signal?: AbortSignal) {
+    return exclusive(target, async () => {
+        const captured = await capturedBackup(target, signal);
+        const sha256 = await inventoryHash(fileInventory(captured.verified));
+        checkCaptureCancellation(signal);
+        return Object.freeze({ backup: captured.verified, sha256 });
+    });
+}
+
 export async function planFileOperations(
     source: VerifiedBackup,
     target: OperationTarget,
