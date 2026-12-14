@@ -25,6 +25,11 @@ The [implementation backlog](IMPLEMENTATION_TASKS.md) covers planned backup/rest
 model editing, and broader Companion/Buddy replacement work, starting with
 RadioMaster Pocket ELRS / EdgeTX v2.12.4.
 
+The [R04 hardware qualification kit](R04_HARDWARE_QUALIFICATION.md) defines a
+candidate OS/browser matrix, supervised bench protocol and private evidence
+template. It is preparation only: no physical writes or environments are
+qualified, and public model/settings apply remains disabled.
+
 The [curated compatibility fixtures](tests/fixtures/pocket-2.12.4/README.md)
 contain minimized, de-identified radio and Companion captures. Verify their
 digests and settings checksums with `npm test -- tests/unit/PocketFixtures.test.ts`.
@@ -1151,6 +1156,22 @@ synthetic settings readback with all models/assets intact and genuine
 page-reload recovery; unsupported native engines explicitly skip. The shared
 Vite-built harness is injected only into isolated Playwright pages, not shipped
 as an app/debug write surface, and refuses ordinary/unmarked native targets.
+
+### Hardware qualification preparation (R04)
+
+[R04_HARDWARE_QUALIFICATION.md](R04_HARDWARE_QUALIFICATION.md) records the
+unqualified candidate OS/browser matrix, operator/backup prerequisites,
+model/settings preservation and reload checks, controlled interruption/recovery
+cases, private evidence template and per-operation release criteria.
+
+This is a **documentation-only kit**, not a bench runner or release. The current
+app has no supported physical-write/recovery bench entry; positive trials
+remain blocked pending a separately reviewed implementation and explicit
+same-unit operator authorization. Do not bypass release checks or adapt the
+synthetic harness to radio/OS handles. Keep real backups, calibration/identifiers
+and raw evidence private outside this repository. Never deploy curated settings
+with synthetic calibration. CI/OPFS/Companion results alone do not qualify radio
+behavior; all public write gates remain unchanged.
 
 ### Native YAML scalar codec (F04)
 

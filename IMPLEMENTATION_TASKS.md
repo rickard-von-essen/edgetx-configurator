@@ -13,6 +13,8 @@ R01's recovery foundation and R02's models-only review are implemented with
 synthetic-only execution checks and remain unreleased for radio writes.
 R03's separate protected-settings review and versioned recovery policy are
 implemented and tested only on synthetic targets; public writes remain blocked.
+R04 has a documentation-only qualification kit; matching physical bench
+execution/evidence and release remain blocked, not completed.
 Remaining items are planned work. The application foundation is
 covered by [SETUP_TASKS.md](SETUP_TASKS.md). This backlog turns the Companion/Buddy
 replacement goal into incremental feature milestones.
@@ -791,6 +793,23 @@ Require explicit operator review with RF/model operation safely inactive.
 **Acceptance/tests:** Read-back digests and observed radio behavior agree.
 Calibration and unselected content remain unchanged. Public write UI is enabled
 only for qualified profiles/operations, with limitations documented.
+
+**Preparation implemented; qualification/release remains BLOCKED.**
+[R04_HARDWARE_QUALIFICATION.md](R04_HARDWARE_QUALIFICATION.md) supplies an
+explicitly unqualified candidate OS/browser matrix, operator and independent
+backup prerequisites, scoped model/settings cases, exact byte/CRC and radio
+reload evidence, controlled interruption/recovery cases, private run template
+and per-environment/operation release criteria. No physical trial or evidence
+is implied by the kit, existing Companion checks or synthetic automation.
+
+The current app has no supported supervised physical-write/recovery bench
+entry. A separately reviewed implementation and explicit same-unit operator
+authorization are required before positive hardware trials; do not bypass the
+public gates or repurpose synthetic harnesses. Real backups, calibration/
+binding data and raw evidence stay private outside the repository.
+No application flag, write path or release gate changes are included in this
+preparation. All candidate environments/operations remain unqualified until
+matching real-radio results and release review satisfy this milestone.
 
 ## M4: broader Companion editing and tools
 
