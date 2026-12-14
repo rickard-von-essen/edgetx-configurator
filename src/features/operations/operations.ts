@@ -8,6 +8,10 @@ import type { RawWorkspace } from "../workspaces/workspace";
 import { checkCaptureCancellation, readBlobBytes } from "../../services/storage/snapshot";
 import { sha256Blob } from "../../services/storage/digest";
 import { parseBoundedJson } from "../../services/storage/boundedJson";
+import { POCKET_2_12_4 } from "../../domain/edgetx/profile";
+import { pocketRadioSettingsCandidate } from "../../domain/edgetx/radioSettings";
+import type { PocketRadioSettingsEdits } from "../../domain/edgetx/radioSettings";
+import { qualifyPocketRestoreBackup } from "../backups/pocketRestoreContext";
 
 export const RECOVERY_LIMITS = Object.freeze({
     operations: 2 * BACKUP_LIMITS.maxEntries,
@@ -56,9 +60,8 @@ export type RecoveryStoreFactory = (
     id: string,
     signal?: AbortSignal,
 ) => Promise<RecoveryStore>;
-interface PlanMetadata {
+interface BasePlanMetadata {
     readonly format: "edgetx-file-recovery";
-    readonly version: 1;
     readonly id: string;
     readonly targetName: string;
     readonly originalBackupSha256: string;
@@ -66,6 +69,14 @@ interface PlanMetadata {
     readonly finalSha256: string;
     readonly operations: readonly FileOperation[];
 }
+interface RadioSettingsPolicy extends PocketRadioSettingsEdits {
+    readonly profileId: string;
+}
+type PlanMetadata = BasePlanMetadata &
+    (
+        | { readonly version: 1; readonly radioSettings?: never }
+        | { readonly version: 2; readonly radioSettings: RadioSettingsPolicy }
+    );
 export interface ReviewedFilePlan {
     readonly id: string;
     readonly targetName: string;
@@ -185,6 +196,57 @@ export async function captureFileTargetForReview(target: OperationTarget, signal
     });
 }
 
+async function finishFilePlan(
+    target: OperationTarget,
+    original: Awaited<ReturnType<typeof capturedBackup>>,
+    operations: readonly FileOperation[],
+    payloads: ReadonlyMap<string, Blob>,
+    signal?: AbortSignal,
+    radioSettings?: RadioSettingsPolicy,
+): Promise<ReviewedFilePlan> {
+    const inventory = fileInventory(original.verified);
+    const expected = project(inventory, operations);
+    const id = crypto.randomUUID();
+    const metadata: PlanMetadata = Object.freeze({
+        format: "edgetx-file-recovery",
+        ...(radioSettings ? { version: 2 as const, radioSettings } : { version: 1 as const }),
+        id,
+        targetName: target.name,
+        originalBackupSha256: await sha256Blob(original.blob, signal),
+        baselineSha256: await inventoryHash(inventory),
+        finalSha256: await inventoryHash(expected),
+        operations: Object.freeze([...operations]),
+    });
+    const encoded = new Blob([encoder.encode(JSON.stringify(metadata))]);
+    if (encoded.size > RECOVERY_LIMITS.metadataBytes) throw new Error("Recovery metadata limit exceeded.");
+    const largestStep = encoder.encode(
+        JSON.stringify({
+            sequence: RECOVERY_LIMITS.events - 1,
+            previousSha256: "f".repeat(64),
+            kind: "verified",
+            index: RECOVERY_LIMITS.operations - 1,
+            detail: null,
+        }),
+    ).length;
+    if (
+        2 * operations.length + 3 >= RECOVERY_LIMITS.events ||
+        (2 * operations.length + 3) * largestStep + RECOVERY_LIMITS.eventBytes > RECOVERY_LIMITS.journalBytes
+    )
+        throw new Error("The planned operation journal exceeds its known retention budget.");
+    checkCaptureCancellation(signal);
+    const plan: ReviewedFilePlan = Object.freeze({
+        id,
+        targetName: target.name,
+        operations: metadata.operations,
+        baselineSha256: metadata.baselineSha256,
+        finalSha256: metadata.finalSha256,
+        noOp: operations.length === 0,
+        hardwareIdentity: "unverified",
+    });
+    plans.set(plan, { target, original: original.verified, originalBlob: original.blob, metadata, payloads });
+    return plan;
+}
+
 export async function planFileOperations(
     source: VerifiedBackup,
     target: OperationTarget,
@@ -208,7 +270,6 @@ export async function planFileOperations(
         checkCaptureCancellation(signal);
         const original = await capturedBackup(target, signal);
         const inventory = fileInventory(original.verified);
-        const expected = new Map(inventory);
         const aliases = new Map([...inventory.keys()].map((path) => [portableName(path), path]));
         const operations: FileOperation[] = [];
         const payloads = new Map<string, Blob>();
@@ -233,59 +294,63 @@ export async function planFileOperations(
             });
             operations.push(operation);
             payloads.set(payloadName, item.data);
-            applyImage(expected, operation);
         }
         for (const path of deleted) {
             const before = beforeImage(inventory, path);
             if (!before) throw new Error(`Deletion requires an explicit existing file: ${path}.`);
             const operation = Object.freeze({ kind: "delete" as const, path, before, after: null, payloadName: null });
             operations.push(operation);
-            applyImage(expected, operation);
         }
-        if (
-            expected.size > BACKUP_LIMITS.maxEntries ||
-            [...expected.values()].reduce((sum, entry) => sum + (entry?.size ?? 0), 0) > BACKUP_LIMITS.maxTotalBytes
-        )
-            throw new Error("Final target inventory exceeds backup limits.");
-        const id = crypto.randomUUID();
-        const metadata: PlanMetadata = Object.freeze({
-            format: "edgetx-file-recovery",
-            version: 1,
-            id,
-            targetName: target.name,
-            originalBackupSha256: await sha256Blob(original.blob, signal),
-            baselineSha256: await inventoryHash(inventory),
-            finalSha256: await inventoryHash(expected),
-            operations: Object.freeze(operations),
-        });
-        const encoded = new Blob([encoder.encode(JSON.stringify(metadata))]);
-        if (encoded.size > RECOVERY_LIMITS.metadataBytes) throw new Error("Recovery metadata limit exceeded.");
-        const largestStep = encoder.encode(
-            JSON.stringify({
-                sequence: RECOVERY_LIMITS.events - 1,
-                previousSha256: "f".repeat(64),
-                kind: "verified",
-                index: RECOVERY_LIMITS.operations - 1,
-                detail: null,
-            }),
-        ).length;
-        if (
-            2 * operations.length + 3 >= RECOVERY_LIMITS.events ||
-            (2 * operations.length + 3) * largestStep + RECOVERY_LIMITS.eventBytes > RECOVERY_LIMITS.journalBytes
-        )
-            throw new Error("The planned operation journal exceeds its known retention budget.");
-        checkCaptureCancellation(signal);
-        const plan: ReviewedFilePlan = Object.freeze({
-            id,
-            targetName: target.name,
-            operations: metadata.operations,
-            baselineSha256: metadata.baselineSha256,
-            finalSha256: metadata.finalSha256,
-            noOp: operations.length === 0,
-            hardwareIdentity: "unverified",
-        });
-        plans.set(plan, { target, original: original.verified, originalBlob: original.blob, metadata, payloads });
-        return plan;
+        return finishFilePlan(target, original, operations, payloads, signal);
+    });
+}
+
+export async function planRadioSettingsOperations(
+    source: VerifiedBackup,
+    target: OperationTarget,
+    profileId: string,
+    request: { readonly restoreSpeakerVolume: boolean; readonly activeSlot: number | null },
+    expectedBaselineSha256: string,
+    signal?: AbortSignal,
+): Promise<ReviewedFilePlan> {
+    const selectedSource = await qualifyPocketRestoreBackup(source, profileId, signal);
+    if (
+        Object.keys(request).length !== 2 ||
+        !Object.hasOwn(request, "restoreSpeakerVolume") ||
+        !Object.hasOwn(request, "activeSlot") ||
+        typeof request.restoreSpeakerVolume !== "boolean" ||
+        (!request.restoreSpeakerVolume && request.activeSlot === null)
+    )
+        throw new Error("Select source speaker volume or an explicit existing target active slot.");
+    const volume = request.restoreSpeakerVolume ? selectedSource.radio.field(["speakerVolume"]) : null;
+    if (volume && volume.kind !== "integer") throw new Error("The source speaker volume is not a qualified integer.");
+    const policy: RadioSettingsPolicy = Object.freeze({
+        profileId,
+        speakerVolume: volume?.kind === "integer" ? volume.value : null,
+        activeSlot: request.activeSlot,
+    });
+    return exclusive(target, async () => {
+        const original = await capturedBackup(target, signal);
+        const inventory = fileInventory(original.verified);
+        if ((await inventoryHash(inventory)) !== expectedBaselineSha256)
+            throw new Error("The current target changed after settings review. Reinspect it before preparing a plan.");
+        const context = await qualifyPocketRestoreBackup(original.verified, profileId, signal);
+        if (context.summary.protectedSha256 !== selectedSource.summary.protectedSha256)
+            throw new Error(
+                "Protected calibration/hardware/registration context differs; settings restore is blocked.",
+            );
+        if (policy.activeSlot !== null && !context.models.has(policy.activeSlot))
+            throw new Error("Select an existing target active-model slot; no model is copied or membership repaired.");
+        const payload = new Blob([pocketRadioSettingsCandidate(context.radio.originalBytes(), profileId, policy)]);
+        const path = "RADIO/radio.yml";
+        const before = beforeImage(inventory, path);
+        if (!before) throw new Error("Settings restore requires an existing qualified target radio file.");
+        const after = Object.freeze({ size: payload.size, sha256: await sha256Blob(payload, signal) });
+        const operations: FileOperation[] = equal(before, after)
+            ? []
+            : [Object.freeze({ kind: "change", path, before, after, payloadName: recoveryPayloadName(0) })];
+        const payloads = new Map(operations.length ? [[recoveryPayloadName(0), payload]] : []);
+        return finishFilePlan(target, original, operations, payloads, signal, policy);
     });
 }
 
@@ -696,6 +761,12 @@ async function readJson(store: RecoveryStore, name: string, maximum: number, nod
 }
 function parseMetadata(value: unknown): PlanMetadata {
     const item = object(value);
+    if (
+        item.format !== "edgetx-file-recovery" ||
+        (item.version !== 1 && item.version !== 2) ||
+        (item.version === 2 && !Object.hasOwn(item, "radioSettings"))
+    )
+        throw new Error("Unsupported recovery schema/version.");
     keys(item, [
         "format",
         "version",
@@ -705,9 +776,23 @@ function parseMetadata(value: unknown): PlanMetadata {
         "baselineSha256",
         "finalSha256",
         "operations",
+        ...(item.version === 2 ? ["radioSettings"] : []),
     ]);
-    if (item.format !== "edgetx-file-recovery" || item.version !== 1)
-        throw new Error("Unsupported recovery schema/version.");
+    let radioSettings: RadioSettingsPolicy | undefined;
+    if (item.version === 2) {
+        const settings = object(item.radioSettings);
+        keys(settings, ["profileId", "speakerVolume", "activeSlot"]);
+        if (settings.profileId !== POCKET_2_12_4.id) throw new Error("Unsupported radio-settings recovery profile.");
+        const speakerVolume =
+            settings.speakerVolume === null
+                ? null
+                : integer(settings.speakerVolume, POCKET_2_12_4.speakerVolumeMax, POCKET_2_12_4.speakerVolumeMin);
+        const activeSlot =
+            settings.activeSlot === null ? null : integer(settings.activeSlot, POCKET_2_12_4.modelSlots - 1);
+        if (speakerVolume === null && activeSlot === null)
+            throw new Error("Radio-settings recovery requires explicit supported field selections.");
+        radioSettings = Object.freeze({ profileId: POCKET_2_12_4.id, speakerVolume, activeSlot });
+    }
     const id = text(item.id, 36);
     if (!idPattern.test(id)) throw new Error("Invalid recovery session identity.");
     if (
@@ -716,12 +801,16 @@ function parseMetadata(value: unknown): PlanMetadata {
         item.operations.length > RECOVERY_LIMITS.operations
     )
         throw new Error("Invalid recovery operation list.");
+    const operationValues = item.operations;
     const seen = new Set<string>();
-    const operations = item.operations.map((value, index): FileOperation => {
+    const operations = operationValues.map((value, index): FileOperation => {
         const operation = object(value);
         keys(operation, ["kind", "path", "before", "after", "payloadName"]);
         const path = text(operation.path);
-        checkedOperationPath(path);
+        if (radioSettings) {
+            if (operationValues.length !== 1 || path !== "RADIO/radio.yml" || operation.kind !== "change")
+                throw new Error("Radio-settings recovery permits only one existing RADIO/radio.yml replacement.");
+        } else checkedOperationPath(path);
         const key = portableName(path);
         if (seen.has(key)) throw new Error("Recovery operation path collision.");
         seen.add(key);
@@ -742,7 +831,7 @@ function parseMetadata(value: unknown): PlanMetadata {
     });
     return Object.freeze({
         format: "edgetx-file-recovery",
-        version: 1,
+        ...(radioSettings ? { version: 2 as const, radioSettings } : { version: 1 as const }),
         id,
         targetName: text(item.targetName),
         originalBackupSha256: hash(item.originalBackupSha256),
@@ -840,6 +929,28 @@ export async function inspectFileRecovery(
                     throw new Error(`Retained replacement payload changed: ${operation.path}.`);
                 payloads.set(operation.payloadName, blob);
                 artifacts.add(operation.payloadName);
+            }
+            if (metadata.version === 2) {
+                const context = await qualifyPocketRestoreBackup(original, metadata.radioSettings.profileId, signal);
+                if (
+                    metadata.radioSettings.activeSlot !== null &&
+                    !context.models.has(metadata.radioSettings.activeSlot)
+                )
+                    throw new Error("Retained settings policy references a missing target model.");
+                const candidate = new Blob([
+                    pocketRadioSettingsCandidate(
+                        context.radio.originalBytes(),
+                        metadata.radioSettings.profileId,
+                        metadata.radioSettings,
+                    ),
+                ]);
+                const operation = metadata.operations[0]!;
+                const payload = payloads.get(operation.payloadName!)!;
+                if (
+                    candidate.size !== payload.size ||
+                    (await sha256Blob(candidate, signal)) !== (await sha256Blob(payload, signal))
+                )
+                    throw new Error("Retained radio payload differs from the supported target-based settings policy.");
             }
         }
         if ((await inventoryHash(final)) !== metadata.finalSha256)

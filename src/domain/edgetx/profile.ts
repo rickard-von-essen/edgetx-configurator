@@ -5,6 +5,7 @@ export const POCKET_2_12_4 = Object.freeze({
     version: "2.12.4",
     sourceCommit: "def35ad324896b45d6607d4778536b1bc5360d20",
     modelNameLength: 10,
+    modelSlots: 60,
     timerNameLength: 3,
     timerCount: 3,
     timerStartMaxSeconds: 86_399,

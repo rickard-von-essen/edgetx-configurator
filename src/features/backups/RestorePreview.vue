@@ -8,6 +8,7 @@ import { BackupInspectionError } from "./inspectionError";
 import OfflineExtraction from "./OfflineExtraction.vue";
 import NativeRestore from "./NativeRestore.vue";
 import ModelApplyPanel from "../models/ModelApplyPanel.vue";
+import RadioSettingsRestorePanel from "../radio/RadioSettingsRestorePanel.vue";
 
 const props = defineProps<{ busy: boolean }>();
 const emit = defineEmits<{ busy: [value: boolean] }>();
@@ -18,6 +19,7 @@ const inspecting = ref(false);
 const extractionBusy = ref(false);
 const nativeBusy = ref(false);
 const modelBusy = ref(false);
+const settingsBusy = ref(false);
 const inspectedFilename = ref("");
 const status = ref("");
 const errorMessage = ref("");
@@ -34,10 +36,23 @@ const visibleExclusions = computed(
 const pages = computed(() => Math.max(1, Math.ceil((preview.value?.entries.length ?? 0) / 100)));
 const excludedPages = computed(() => Math.max(1, Math.ceil((preview.value?.excludedEntries.length ?? 0) / 100)));
 const fileCount = computed(() => preview.value?.entries.filter((entry) => entry.kind === "file").length ?? 0);
+const operationBusy = computed(
+    () =>
+        props.busy ||
+        inspecting.value ||
+        extractionBusy.value ||
+        nativeBusy.value ||
+        modelBusy.value ||
+        settingsBusy.value,
+);
 
 watch(
-    [inspecting, extractionBusy, nativeBusy, modelBusy],
-    () => emit("busy", inspecting.value || extractionBusy.value || nativeBusy.value || modelBusy.value),
+    [inspecting, extractionBusy, nativeBusy, modelBusy, settingsBusy],
+    () =>
+        emit(
+            "busy",
+            inspecting.value || extractionBusy.value || nativeBusy.value || modelBusy.value || settingsBusy.value,
+        ),
     { flush: "sync" },
 );
 onBeforeUnmount(() => {
@@ -51,7 +66,7 @@ onBeforeUnmount(() => {
     emit("busy", false);
 });
 function selectArchive(event: Event) {
-    if (inspecting.value || props.busy) {
+    if (operationBusy.value) {
         status.value = "Wait for the current operation or cancel inspection before selecting another archive.";
         return;
     }
@@ -76,7 +91,7 @@ function selectArchive(event: Event) {
     status.value = "Archive selected, not verified. Inspection writes nothing.";
 }
 async function inspect() {
-    if (inspecting.value || props.busy) {
+    if (operationBusy.value) {
         status.value = "Wait for the current operation before starting another inspection.";
         return;
     }
@@ -135,6 +150,7 @@ function cancel() {
     controller?.abort();
 }
 function clear() {
+    if (operationBusy.value) return;
     selected.value = undefined;
     verified.value = undefined;
     reopenedArchive.value = undefined;
@@ -159,7 +175,7 @@ function clear() {
         <input
             id="backup-inspection-file"
             type="file"
-            :disabled="busy || inspecting"
+            :disabled="operationBusy"
             class="block w-full rounded-md border border-default p-3"
             @change="selectArchive"
             @cancel="status = 'Backup selection cancelled. The existing selection is unchanged.'"
@@ -168,9 +184,9 @@ function clear() {
             Selected: {{ selected.name }}; {{ selected.size }} bytes; not yet verified.
         </p>
         <div class="flex flex-wrap gap-2">
-            <UButton :disabled="!selected || busy || inspecting" @click="inspect">Inspect backup archive</UButton>
+            <UButton :disabled="!selected || operationBusy" @click="inspect">Inspect backup archive</UButton>
             <UButton v-if="inspecting" @click="cancel">Cancel backup inspection</UButton>
-            <UButton v-if="selected || verified" :disabled="busy || inspecting" @click="clear"
+            <UButton v-if="selected || verified" :disabled="operationBusy" @click="clear"
                 >Close backup inspection</UButton
             >
         </div>
@@ -288,22 +304,29 @@ function clear() {
             <NativeRestore
                 v-if="verified"
                 :backup="verified"
-                :busy="busy || inspecting || extractionBusy || modelBusy"
+                :busy="busy || inspecting || extractionBusy || modelBusy || settingsBusy"
                 @busy="nativeBusy = $event"
             />
             <OfflineExtraction
                 v-if="verified"
                 :backup="verified"
                 :source-archive-name="inspectedFilename"
-                :busy="busy || inspecting || nativeBusy || modelBusy"
+                :busy="busy || inspecting || nativeBusy || modelBusy || settingsBusy"
                 @busy="extractionBusy = $event"
             />
             <ModelApplyPanel
                 v-if="verified && reopenedArchive"
                 :backup="verified"
                 :reopened-archive="reopenedArchive"
-                :busy="busy || inspecting || extractionBusy || nativeBusy"
+                :busy="busy || inspecting || extractionBusy || nativeBusy || settingsBusy"
                 @busy="modelBusy = $event"
+            />
+            <RadioSettingsRestorePanel
+                v-if="verified && reopenedArchive"
+                :backup="verified"
+                :reopened-archive="reopenedArchive"
+                :busy="busy || inspecting || extractionBusy || nativeBusy || modelBusy"
+                @busy="settingsBusy = $event"
             />
         </section>
     </section>

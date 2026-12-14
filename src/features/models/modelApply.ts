@@ -1,17 +1,16 @@
-import { inspectNativeYaml } from "../../domain/edgetx/nativeYaml";
-import type { NativeDocument } from "../../domain/edgetx/nativeYaml";
-import { POCKET_2_12_4 } from "../../domain/edgetx/profile";
-import { readBlobBytes, checkCaptureCancellation } from "../../services/storage/snapshot";
-import { sha256Blob } from "../../services/storage/digest";
+import { checkCaptureCancellation } from "../../services/storage/snapshot";
 import { createOfflineRecoveryStore, requireSyntheticModelTarget } from "../../services/storage/nativeRecovery";
-import { qualifyPocketFiles } from "../companion/document";
 import { inspectBackup, requireVerifiedBackup } from "../backups/inspection";
 import type { VerifiedBackup } from "../backups/inspection";
-import { WORKSPACE_LIMITS } from "../workspaces/workspace";
-import type { RawWorkspace, WorkspaceEntry, WorkspaceFile } from "../workspaces/workspace";
+import { qualifyPocketRestoreBackup } from "../backups/pocketRestoreContext";
+import type {
+    ApplyModelRow,
+    PocketRestoreSummary,
+    QualifiedPocketRestoreContext,
+} from "../backups/pocketRestoreContext";
 import { captureFileTargetForReview, executeFilePlan, planFileOperations } from "../operations/operations";
 import type { OperationReview, OperationTarget, ReviewedFilePlan } from "../operations/operations";
-import { MODEL_LIFECYCLE_LIMITS, reviewModelRf, reviewModelRfConflicts } from "./modelLifecycle";
+import { MODEL_LIFECYCLE_LIMITS, reviewModelRfConflicts } from "./modelLifecycle";
 import { reviewModelNotes } from "./modelNotes";
 import type { ModelNotesReview } from "./modelNotes";
 
@@ -19,22 +18,8 @@ export const MODEL_APPLY_RELEASE = Object.freeze({
     released: false,
     reason: "Public radio apply is disabled until R04 hardware qualification. Read-only review requests no write permission.",
 });
-export interface ApplyModelRow {
-    readonly slot: number;
-    readonly path: string;
-    readonly name: string;
-    readonly bytes: number;
-    readonly sha256: string;
-    readonly rf: readonly string[];
-}
-interface ApplyContext {
-    readonly profileId: string;
-    readonly activeSlot: number;
-    readonly models: readonly ApplyModelRow[];
-    readonly protectedSha256: string;
-    readonly radioSha256: string;
-    readonly hardwareIdentity: "unverified";
-}
+export type { ApplyModelRow } from "../backups/pocketRestoreContext";
+type ApplyContext = PocketRestoreSummary;
 export interface ModelApplySource extends ApplyContext {
     readonly kind: "source";
 }
@@ -44,174 +29,23 @@ export interface ModelApplyTarget extends ApplyContext {
     readonly baselineSha256: string;
     readonly protectedSettingsMatch: boolean;
 }
-interface QualifiedModel {
-    readonly row: ApplyModelRow;
-    readonly file: WorkspaceFile;
-    readonly document: NativeDocument;
-}
-interface QualifiedContext {
-    readonly backup: VerifiedBackup;
-    readonly workspace: RawWorkspace;
-    readonly models: ReadonlyMap<number, QualifiedModel>;
-    readonly summary: ApplyContext;
-}
+type QualifiedContext = QualifiedPocketRestoreContext;
 const sources = new WeakMap<ModelApplySource, QualifiedContext>();
 const targets = new WeakMap<
     ModelApplyTarget,
     { readonly context: QualifiedContext; readonly target: OperationTarget; readonly source: QualifiedContext }
 >();
-const encoder = new TextEncoder();
 function modelPath(slot: number) {
     if (!Number.isSafeInteger(slot) || slot < 0 || slot >= MODEL_LIFECYCLE_LIMITS.slots)
         throw new Error("Select explicit Pocket model slots 0 through 59.");
     return `MODELS/model${String(slot).padStart(2, "0")}.yml`;
-}
-function backupWorkspace(backup: VerifiedBackup): RawWorkspace {
-    requireVerifiedBackup(backup);
-    const entries: WorkspaceEntry[] = backup.entries.map(({ entry, data }, id) => {
-        const base = {
-            id,
-            path: entry.path,
-            name: entry.path.slice(entry.path.lastIndexOf("/") + 1),
-            diagnostics: Object.freeze([]),
-        };
-        return Object.freeze(
-            entry.kind === "directory"
-                ? { ...base, kind: "directory" as const }
-                : {
-                      ...base,
-                      kind: "file" as const,
-                      size: entry.size,
-                      data,
-                      type: "",
-                      lastModified: entry.lastModified,
-                  },
-        );
-    });
-    return Object.freeze({
-        source: Object.freeze({
-            kind: "directory",
-            name: backup.manifest.source.name,
-            readOnly: true,
-            radioIdentity: "unverified",
-        }),
-        startedAt: backup.manifest.source.captureStartedAt,
-        finishedAt: backup.manifest.source.captureFinishedAt,
-        contentValidation: "not-run",
-        status: "complete",
-        limits: WORKSPACE_LIMITS,
-        entries: Object.freeze(entries),
-        diagnostics: Object.freeze([]),
-        capturedBytes: backup.manifest.payloadBytes,
-        capturedFiles: entries.filter((entry) => entry.kind === "file").length,
-        issueCount: 0,
-    });
-}
-async function protectedContext(radio: NativeDocument) {
-    const expectedCalibrations = ["LH", "LV", "RV", "RH", "P1"];
-    const calibrationKeys = radio.childKeys(["calib"]);
-    if (
-        !calibrationKeys ||
-        calibrationKeys.length !== expectedCalibrations.length ||
-        expectedCalibrations.some((key) => !calibrationKeys.includes(key))
-    )
-        throw new Error(
-            "Complete pinned Pocket calibration data is required; missing or unknown protected context is not guessed.",
-        );
-    for (const key of expectedCalibrations)
-        for (const field of ["mid", "spanNeg", "spanPos"]) {
-            const value = radio.scalarText(["calib", key, field]);
-            if (value === undefined || !/^-?\d+$/u.test(value) || !Number.isSafeInteger(Number(value)))
-                throw new Error(
-                    "Calibration scalars must be complete and readable; no protected defaults are inferred.",
-                );
-        }
-    if (
-        radio.scalarText(["ownerRegistrationID"]) === undefined ||
-        radio.scalarText(["potsConfig", "P1", "type"]) === undefined ||
-        ["SA", "SB", "SC", "SD", "SE"].some((key) => radio.scalarText(["switchConfig", key, "type"]) === undefined)
-    )
-        throw new Error("Complete hardware-control and registration data is required for the protected-context guard.");
-    const scalars = radio.readOnlyScalars(1000);
-    if (scalars.length === 1000)
-        throw new Error("Protected radio inspection exceeds its scalar bound; no truncated comparison.");
-    const roots = [
-        "calib",
-        "ownerRegistrationID",
-        "potsConfig",
-        "switchConfig",
-        "stickReverse",
-        "txVoltageCalibration",
-        "internalModule",
-        "board",
-    ];
-    const fields = scalars
-        .filter((item) => roots.includes(String(item.path[0])))
-        .map((item) => ({ path: item.path.map(String), text: item.text }))
-        .sort((a, b) =>
-            JSON.stringify(a.path) < JSON.stringify(b.path)
-                ? -1
-                : JSON.stringify(a.path) > JSON.stringify(b.path)
-                  ? 1
-                  : 0,
-        );
-    const structure = roots.map((key) => ({
-        key,
-        children: radio.childKeys([key])?.map(String).sort() ?? null,
-        scalar: radio.scalarText([key]) ?? null,
-    }));
-    return sha256Blob(new Blob([encoder.encode(JSON.stringify({ structure, fields }))]));
-}
-async function qualify(backup: VerifiedBackup, profileId: string, signal?: AbortSignal): Promise<QualifiedContext> {
-    requireVerifiedBackup(backup);
-    if (profileId !== POCKET_2_12_4.id)
-        throw new Error("Explicit Pocket ELRS / EdgeTX v2.12.4 source and target context is required.");
-    const workspace = backupWorkspace(backup);
-    const issues = await qualifyPocketFiles(workspace, profileId, signal);
-    if (issues.length) throw new Error(issues.join(" "));
-    const radio = workspace.entries.find((entry) => entry.path === "RADIO/radio.yml");
-    if (radio?.kind !== "file" || !radio.data) throw new Error("A complete saved RADIO/radio.yml is required.");
-    const radioBytes = new Uint8Array(await readBlobBytes(radio.data, signal));
-    const document = inspectNativeYaml(radioBytes, { profileId });
-    const models = new Map<number, QualifiedModel>();
-    for (const file of workspace.entries) {
-        if (file.kind !== "file" || !/^MODELS\/model\d{2}\.yml$/u.test(file.path)) continue;
-        const slot = Number(file.name.slice(5, 7));
-        modelPath(slot);
-        if (!file.data) throw new Error(`Missing captured model bytes: ${file.path}.`);
-        const document = inspectNativeYaml(new Uint8Array(await readBlobBytes(file.data, signal)), { profileId });
-        const row = Object.freeze({
-            slot,
-            path: file.path,
-            name: document.scalarText(["header", "name"])!,
-            bytes: file.data.size,
-            sha256: await sha256Blob(file.data, signal),
-            rf: reviewModelRf(document),
-        });
-        models.set(slot, { file, document, row });
-    }
-    const active = document.scalarText(["currModel"]);
-    if (active === undefined || !/^(0|[1-9]\d*)$/u.test(active) || !models.has(Number(active)))
-        throw new Error(
-            "The saved numeric active model must name an existing Pocket slot; no repair or filename-based identity is inferred.",
-        );
-    const summary: ApplyContext = Object.freeze({
-        profileId,
-        activeSlot: Number(active),
-        models: Object.freeze([...models.values()].map((model) => model.row)),
-        protectedSha256: await protectedContext(document),
-        radioSha256: await sha256Blob(radio.data, signal),
-        hardwareIdentity: "unverified",
-    });
-    checkCaptureCancellation(signal);
-    return { backup, workspace, models, summary };
 }
 export async function qualifyModelApplySource(
     backup: VerifiedBackup,
     profileId: string,
     signal?: AbortSignal,
 ): Promise<ModelApplySource> {
-    const context = await qualify(backup, profileId, signal);
+    const context = await qualifyPocketRestoreBackup(backup, profileId, signal);
     const result: ModelApplySource = Object.freeze({ ...context.summary, kind: "source" });
     sources.set(result, context);
     return result;
@@ -238,7 +72,7 @@ export async function inspectModelApplyTarget(
     const selectedSource = sources.get(source);
     if (!selectedSource) throw new Error("Re-open and qualify a genuine inspected source backup first.");
     const captured = await captureFileTargetForReview(target, signal);
-    const context = await qualify(captured.backup, source.profileId, signal);
+    const context = await qualifyPocketRestoreBackup(captured.backup, source.profileId, signal);
     const result: ModelApplyTarget = Object.freeze({
         ...context.summary,
         kind: "target",

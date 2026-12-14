@@ -52,7 +52,7 @@ function model(name: string, slot = 7) {
         }).bytes,
     ]);
 }
-function targetFiles() {
+export function restoreHarnessTargetFiles() {
     return {
         "RADIO/radio.yml": new Blob([encoder.encode(__R02_RADIO__)]),
         "MODELS/model07.yml": model("Trainer"),
@@ -61,9 +61,13 @@ function targetFiles() {
         "ASSETS/opaque.bin": new Blob([new Uint8Array([0, 255, 128])]),
     };
 }
-async function source() {
+export async function restoreHarnessSource(speakerVolume = 3) {
     const files = {
-        "RADIO/radio.yml": new Blob([encoder.encode(__R02_RADIO__)]),
+        "RADIO/radio.yml": new Blob([
+            replaceRadioChecksum(
+                encoder.encode(__R02_RADIO__.replace("speakerVolume: 3", `speakerVolume: ${speakerVolume}`)),
+            ),
+        ]),
         "MODELS/model07.yml": model("Restored"),
         "MODELS/model00.yml": new Blob([pocketDefaultBytes()]),
         "MODELS/restored.txt": new Blob(["Source notes\n"]),
@@ -78,7 +82,7 @@ async function source() {
     });
     return { archive: generated.blob, backup: await inspectBackup(generated.blob) };
 }
-async function seed(root: FileSystemDirectoryHandle, files: Record<string, Blob>) {
+export async function restoreHarnessSeed(root: FileSystemDirectoryHandle, files: Record<string, Blob>) {
     for (const [path, blob] of Object.entries(files)) {
         const parts = path.split("/");
         const name = parts.pop()!;
@@ -92,20 +96,20 @@ async function seed(root: FileSystemDirectoryHandle, files: Record<string, Blob>
     await root.getDirectoryHandle("EMPTY", { create: true });
 }
 export async function archiveBytes() {
-    return Array.from(new Uint8Array(await (await source()).archive.arrayBuffer()));
+    return Array.from(new Uint8Array(await (await restoreHarnessSource()).archive.arrayBuffer()));
 }
 export async function prepare(options: { marked?: boolean; mismatch?: boolean } = {}) {
     const testRoot = `${options.marked === false ? "unmarked" : "r02-test"}-${crypto.randomUUID()}`;
     const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(testRoot, { create: true });
     const targetHandle = await root.getDirectoryHandle("target", { create: true });
     const recoveryParent = await root.getDirectoryHandle("recovery", { create: true });
-    const files: Record<string, Blob> = targetFiles();
+    const files: Record<string, Blob> = restoreHarnessTargetFiles();
     if (options.mismatch)
         files["RADIO/radio.yml"] = new Blob([
             replaceRadioChecksum(encoder.encode(__R02_RADIO__.replace("mid: 1024", "mid: 1100"))),
         ]);
-    await seed(targetHandle, files);
-    const sourceData = await source();
+    await restoreHarnessSeed(targetHandle, files);
+    const sourceData = await restoreHarnessSource();
     const sourceContext = await reopenModelApplySource(sourceData.backup, sourceData.archive, POCKET_2_12_4.id);
     const targetContext = await inspectModelApplyTarget(sourceContext, createNativeOperationTarget(targetHandle));
     const plan = await prepareModelApplyPlan(
@@ -142,7 +146,7 @@ async function handles(testRoot: string) {
         recoveryParent: await root.getDirectoryHandle("recovery"),
     };
 }
-async function contents(root: FileSystemDirectoryHandle) {
+export async function restoreHarnessContents(root: FileSystemDirectoryHandle) {
     const models = await root.getDirectoryHandle("MODELS");
     const files: Record<string, { text: string; sha256: string }> = {};
     for await (const handle of models.values())
@@ -155,12 +159,13 @@ async function contents(root: FileSystemDirectoryHandle) {
     return {
         models: files,
         radioSha256: await sha256Blob(radio),
+        radioText: await radio.text(),
         assetBytes: Array.from(new Uint8Array(await asset.arrayBuffer())),
         empty: (await root.getDirectoryHandle("EMPTY")).name,
     };
 }
 export async function state(testRoot: string) {
-    return contents((await handles(testRoot)).targetHandle);
+    return restoreHarnessContents((await handles(testRoot)).targetHandle);
 }
 export async function resume(id: string, testRoot: string) {
     const { targetHandle, recoveryParent } = await handles(testRoot);
@@ -168,7 +173,7 @@ export async function resume(id: string, testRoot: string) {
     const store = await openOfflineRecoveryStore(id, target, recoveryParent);
     const inspection = await inspectFileRecovery(store, target);
     const report = await resumeFileRecovery(inspection, { reviewed: true });
-    return { report, inspection, state: await contents(targetHandle) };
+    return { report, inspection, state: await restoreHarnessContents(targetHandle) };
 }
 let pickerOptions: unknown;
 let pickerTarget: FileSystemDirectoryHandle | undefined;
@@ -177,13 +182,13 @@ export function readOnlyPickerOptions() {
 }
 export async function readOnlyPickerState() {
     if (!pickerTarget) throw new Error("No synthetic read-only picker target.");
-    return contents(pickerTarget);
+    return restoreHarnessContents(pickerTarget);
 }
 export async function installReadOnlyPicker() {
     const root = await (
         await navigator.storage.getDirectory()
     ).getDirectoryHandle(`r02-ui-${crypto.randomUUID()}`, { create: true });
-    await seed(root, targetFiles());
+    await restoreHarnessSeed(root, restoreHarnessTargetFiles());
     pickerTarget = root;
     pickerOptions = undefined;
     Object.defineProperty(window, "showDirectoryPicker", {

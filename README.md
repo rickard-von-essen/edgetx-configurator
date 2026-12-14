@@ -16,6 +16,7 @@ and reviewed native archive export qualified with matching Companion,
 a reversible Pocket 60-slot lifecycle qualified with matching Companion,
 a separately tested, unreleased file-operation/recovery engine,
 read-only models-only restore/apply review with synthetic-only execution tests,
+separate protected radio-settings review with synthetic-only recovery checks,
 a verification-only native YAML codec, unchanged-file downloads,
 unit/component tests, browser smoke tests, code-style checks, and CI. The
 [setup checklist](SETUP_TASKS.md) records the implementation scope and decisions.
@@ -72,32 +73,34 @@ include required system libraries. Chromium-only checks remain available with
 
 ### Commands
 
-| Purpose                                           | Command                                                                               |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Start development server with HMR                 | `npm run dev`                                                                         |
-| Build static output in `dist/`                    | `npm run build`                                                                       |
-| Preview built output                              | `npm run preview`                                                                     |
-| Check application, test, and configuration types  | `npm run typecheck`                                                                   |
-| Lint / fix lint issues                            | `npm run lint` / `npm run lint:fix`                                                   |
-| Check / apply formatting                          | `npm run format:check` / `npm run format`                                             |
-| Run unit/component tests once / watch             | `npm test` / `npm run test:watch`                                                     |
-| Run one unit-test file                            | `npm test -- tests/unit/AppShell.test.ts`                                             |
-| Run one named unit test                           | `npm test -- tests/unit/AppShell.test.ts -t "updates the heading"`                    |
-| Build and run Chromium/Firefox/WebKit smoke tests | `npm run test:smoke`                                                                  |
-| Run one smoke-test file                           | `npm run test:smoke -- tests/smoke/app.spec.ts`                                       |
-| Run one browser project                           | `npm run test:smoke -- --project chromium`                                            |
-| Generate test-only codec verification artifacts   | `npm run codec:fixtures`                                                              |
-| Compare matching-Companion model exports          | `npm run codec:compare -- "/path/to/private-exports"`                                 |
-| Generate name-only export qualification files     | `npm run model:export:fixtures`                                                       |
-| Compare matching-Companion name-only reexports    | `npm run model:export:compare -- "/path/to/private-exports"`                          |
-| Generate native ETX qualification cases           | `npm run companion:fixtures`                                                          |
-| Compare actual Companion ETX reexports            | `npm run companion:compare -- "/absolute/path/to/private-exports"`                    |
-| Generate model lifecycle qualification cases      | `npm run lifecycle:fixtures`                                                          |
-| Compare actual Companion lifecycle reexports      | `npm run lifecycle:compare -- "/absolute/path/to/private-exports"`                    |
-| Reviewed file-operation and recovery unit tests   | `npm test -- tests/unit/Operations.test.ts`                                           |
-| Synthetic native recovery browser checks          | `npm run test:smoke -- tests/smoke/operations.spec.ts --project chromium --workers=1` |
-| Models-only restore domain and UI tests           | `npm test -- tests/unit/ModelApply.test.ts tests/unit/ModelApplyUi.test.ts`           |
-| Models-only restore browser checks                | `npm run test:smoke -- tests/smoke/model-apply.spec.ts --workers=1`                   |
+| Purpose                                           | Command                                                                                         |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Start development server with HMR                 | `npm run dev`                                                                                   |
+| Build static output in `dist/`                    | `npm run build`                                                                                 |
+| Preview built output                              | `npm run preview`                                                                               |
+| Check application, test, and configuration types  | `npm run typecheck`                                                                             |
+| Lint / fix lint issues                            | `npm run lint` / `npm run lint:fix`                                                             |
+| Check / apply formatting                          | `npm run format:check` / `npm run format`                                                       |
+| Run unit/component tests once / watch             | `npm test` / `npm run test:watch`                                                               |
+| Run one unit-test file                            | `npm test -- tests/unit/AppShell.test.ts`                                                       |
+| Run one named unit test                           | `npm test -- tests/unit/AppShell.test.ts -t "updates the heading"`                              |
+| Build and run Chromium/Firefox/WebKit smoke tests | `npm run test:smoke`                                                                            |
+| Run one smoke-test file                           | `npm run test:smoke -- tests/smoke/app.spec.ts`                                                 |
+| Run one browser project                           | `npm run test:smoke -- --project chromium`                                                      |
+| Generate test-only codec verification artifacts   | `npm run codec:fixtures`                                                                        |
+| Compare matching-Companion model exports          | `npm run codec:compare -- "/path/to/private-exports"`                                           |
+| Generate name-only export qualification files     | `npm run model:export:fixtures`                                                                 |
+| Compare matching-Companion name-only reexports    | `npm run model:export:compare -- "/path/to/private-exports"`                                    |
+| Generate native ETX qualification cases           | `npm run companion:fixtures`                                                                    |
+| Compare actual Companion ETX reexports            | `npm run companion:compare -- "/absolute/path/to/private-exports"`                              |
+| Generate model lifecycle qualification cases      | `npm run lifecycle:fixtures`                                                                    |
+| Compare actual Companion lifecycle reexports      | `npm run lifecycle:compare -- "/absolute/path/to/private-exports"`                              |
+| Reviewed file-operation and recovery unit tests   | `npm test -- tests/unit/Operations.test.ts`                                                     |
+| Synthetic native recovery browser checks          | `npm run test:smoke -- tests/smoke/operations.spec.ts --project chromium --workers=1`           |
+| Models-only restore domain and UI tests           | `npm test -- tests/unit/ModelApply.test.ts tests/unit/ModelApplyUi.test.ts`                     |
+| Models-only restore browser checks                | `npm run test:smoke -- tests/smoke/model-apply.spec.ts --workers=1`                             |
+| Protected settings domain and UI tests            | `npm test -- tests/unit/RadioSettingsRestore.test.ts tests/unit/RadioSettingsRestoreUi.test.ts` |
+| Protected settings browser checks                 | `npm run test:smoke -- tests/smoke/radio-settings.spec.ts --workers=1`                          |
 
 Development serves `http://127.0.0.1:5173`; preview serves
 `http://127.0.0.1:4173`. Ports are strict: stop the process occupying the port
@@ -1051,6 +1054,103 @@ The Vite-built test harness is injected only into isolated Playwright pages,
 not shipped as an app/debug write surface, and refuses unmarked targets.
 No actual OS/source/radio files or hardware behavior are qualified by these
 checks. Curated settings contain synthetic calibration: never deploy them.
+
+### Protected radio-settings restore review (R03)
+
+R03 adds a **separate read-only settings review** to the B03 Restore panel,
+not a whole-radio settings copy or public write feature. The UI and public
+handler remain hard-blocked until **R04 hardware qualification**. Private
+execution/recovery checks use only synthetic memory or dedicated Chromium
+OPFS targets; no actual OS/source/radio writes are qualified.
+
+After B03 inspection, use **Protected radio-settings restore review**.
+Confirm the archive was retained and reopened outside the radio/source, select
+**Pocket ELRS / EdgeTX v2.12.4**, then use the separate
+**Select settings target read-only** action. The archive is re-inspected and
+must still match its logical manifest and payload digests. The native picker
+requests only `mode: "read"` on supporting Chromium browsers on HTTPS/localhost;
+source review never selects a target or asks for write permission.
+
+R02 and R03 share genuine-backup/native Pocket qualification, complete protected
+calibration/control/registration comparison and existing numeric active-model
+membership checks. Missing/corrupt/unsupported contexts or protected mismatches
+block without repair, overrides or calibration/hardware replacement.
+Matching fingerprints remain **a mismatch guard, not physical authentication
+or hardware equivalence**. The retained-backup and same-physical-radio operator
+declarations are mandatory; saved profile claims, empty registration IDs,
+folder names and USB identifiers cannot prove identity.
+
+Nothing is selected automatically. The only supported settings choices are:
+
+- **Restore source speaker volume** copies the backup's existing qualified
+  `speakerVolume` into the target's existing scalar. Native steps are **-12..11**;
+  the radio/Companion display offset is **+12**. Missing fields are not inserted.
+  Broader radio settings remain opaque and unselected.
+- **Optional existing target active-model slot** explicitly selects one of the
+  target's current slots **0..59**. The source's saved active declaration is
+  informational and is not copied automatically. A missing target model is
+  never copied, invented or selected as a fallback.
+
+**Prepare protected settings plan** recaptures and checks the complete target
+against the reviewed baseline. Candidate bytes are rebuilt from the original
+target, changing only selected existing `speakerVolume`/`currModel` scalar
+ranges and the required radio CRC, then requalified. No whole-YAML
+serialization, absent-field insertion, arbitrary replacement blob or source
+radio-file copy is accepted. Target calibration, hardware/registration,
+`currModelFilename`, unknown/unowned fields and every model, note, custom
+asset and empty directory remain exact.
+
+Review native before/after values, final active target membership, RF/receiver
+warnings, unchanged calibration/hardware/content and baseline/candidate
+digests. Active-model RF identities are not copied or rebound; compatibility
+and safely inactive operation still need explicit review and later hardware
+qualification. An identical selected value can produce a no-op, which creates
+no recovery folder and calls no target writer.
+
+This mode performs **no model membership changes** and does not unblock R02's
+active-model deletion. Combined model/settings operations remain deferred.
+Source/archive/profile/retention changes release the source-bound target and
+plan; settings/operator changes invalidate the prepared review and
+acknowledgements. Picker cancellation retains previous review, while an accepted
+new target releases the old target/plan even if inspection fails. Shared
+busy/cancel/stale/unmount gating prevents overlapping or obsolete results.
+Closing review releases RAM data without changing files.
+
+R01's generic version-1 file plans/recovery still reject all `RADIO/` mutations.
+The specialized settings planner accepts only a genuine qualified source,
+fresh matching target and supported settings choices; it reconstructs one
+existing `RADIO/radio.yml` replacement. Its **version-2 recovery plan** records
+the pinned profile and selected volume/active-slot policy. Reload inspection
+replays that policy against the retained original target, checks target model
+membership and requires exact payload equality before admitting continuation.
+Unknown policy fields, broader/extra operations, protected/unowned payload
+changes, altered/unanchored material and unknown current images block recovery.
+An old version-1 plan cannot gain radio-write permission by changing its paths.
+
+Private synthetic execution requires retained/same-unit/settings/RF/write/
+recovery review plus a marked new `r03-test-UUID` OPFS target/recovery pair.
+It uses R01's independent offline recovery folder, full original backup,
+write-ahead intents, per-file/final readback and explicit same-bound-target
+recovery after reload. All R01 partial-failure, binding-loss, static-storage and
+non-atomicity limits still apply; there is no automatic rollback or public
+write/recovery-start control. Synthetic calibration is never radio-deployable.
+
+```sh
+npm test -- tests/unit/RadioSettingsRestore.test.ts tests/unit/RadioSettingsRestoreUi.test.ts
+npm test -- tests/unit/RadioSettingsRestore.test.ts -t "retains target calibration"
+npm run test:smoke -- tests/smoke/radio-settings.spec.ts --workers=1
+npm run test:smoke -- tests/smoke/radio-settings.spec.ts --project chromium --workers=1
+```
+
+Focused tests cover provenance, protected/missing/unsupported contexts, explicit
+slot/field choices, fresh baselines, exact byte/CRC preservation, no-op,
+cancellation, known-image recovery, forged/re-anchored policy/payloads and
+independent public blocking. Cross-browser source review needs no target
+permission. Native Chromium cases verify real read-only picker options,
+synthetic settings readback with all models/assets intact and genuine
+page-reload recovery; unsupported native engines explicitly skip. The shared
+Vite-built harness is injected only into isolated Playwright pages, not shipped
+as an app/debug write surface, and refuses ordinary/unmarked native targets.
 
 ### Native YAML scalar codec (F04)
 

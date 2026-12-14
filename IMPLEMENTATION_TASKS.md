@@ -11,6 +11,8 @@ with matching Companion 2.12.4.
 E06's Pocket lifecycle is implemented and qualified with matching Companion;
 R01's recovery foundation and R02's models-only review are implemented with
 synthetic-only execution checks and remain unreleased for radio writes.
+R03's separate protected-settings review and versioned recovery policy are
+implemented and tested only on synthetic targets; public writes remain blocked.
 Remaining items are planned work. The application foundation is
 covered by [SETUP_TASKS.md](SETUP_TASKS.md). This backlog turns the Companion/Buddy
 replacement goal into incremental feature milestones.
@@ -60,6 +62,13 @@ read-only retained-backup/target qualification, a protected-context mismatch
 guard with explicit operator same-unit declaration and selected model plans.
 Execution is tested only on synthetic targets; public apply stays hard-blocked
 until R04. No actual OS/source/radio writes are qualified.
+
+R03 separately reviews only source speaker volume and an explicit existing
+target active slot, rebuilding selected scalar/CRC changes from target bytes.
+Calibration/hardware/unowned content and all models/notes/assets remain exact.
+Its specialized version-2 recovery policy is replayed against the retained
+original target; generic version-1 RADIO exclusion remains unchanged.
+No combined model/settings operations or R02 active deletion are enabled.
 
 Keep the existing stack and checks. Introduce routing/shared state libraries only
 when actual workspace/navigation requirements justify them. Proposed feature
@@ -731,6 +740,45 @@ unowned fields. Recompute required checksums and review active-model references.
 Unknown hardware fields are not replaced from an archive. Missing/corrupt target
 settings or unsupported versions block apply. Exact same-unit disaster recovery
 is a separate X02 policy, not an implicit override. [S6-S8]
+
+**Implemented as separate read-only protected-settings review with
+synthetic-only execution/recovery checks; public writes stay hard-blocked until
+R04.** B03 retained-source reinspection and explicit Pocket ELRS/v2.12.4
+source/target qualification reuse R02's complete protected-context mismatch
+guard plus retained/same-unit operator declarations. Missing/corrupt/
+unsupported or mismatched contexts block without override; matching fingerprints
+do not authenticate a physical radio.
+
+Only explicitly selected existing source/target `speakerVolume` (-12..11
+native) and an optional existing target active slot 0..59 are supported.
+Source active membership is informational, not auto-applied; missing models
+or fields are not inserted. Fresh full target baselines precede target-based
+scalar-range/CRC reconstruction and requalification. Calibration/hardware/
+registration, `currModelFilename`, unknown/unowned bytes and every model,
+note, asset and empty directory remain exact. Settings/RF/active-membership/
+preservation review is explicit; no rebinding or broader settings transfer.
+No-op calls no writer or recovery-folder creation.
+
+R01's generic version-1 plans/recovery still reject all RADIO mutations.
+The specialized settings planner reconstructs only one existing
+`RADIO/radio.yml` replacement and records a pinned-profile/settings policy
+in version-2 metadata. Reload inspection replays selected commands against
+the retained original target, checks model membership and demands exact
+payload equality. Unknown policies, extra/broader operations, protected/unowned
+payload edits, altered/unanchored artifacts and unknown images block recovery.
+Independent original backup, durable intents/readback and explicit same-bound-
+target recovery retain R01's partial-failure/storage-loss/non-atomicity limits.
+
+The separate UI uses only an explicit read-mode target picker, selects nothing
+automatically, invalidates changed source/target/settings/operator reviews
+and joins shared busy/cancel/stale/unmount gating. Public UI and handler remain
+independently blocked; synthetic execution additionally requires all settings/
+RF/write/recovery acknowledgements and marked OPFS target/recovery handles.
+Combined model/settings operations are deferred and R02 active deletion
+remains blocked. Focused domain/UI tests plus real Chromium OPFS/readback/
+reload recovery and cross-browser source review cover these boundaries.
+No actual OS/source/radio files or hardware behavior are qualified; see README
+for supported fields, versioned recovery limits and commands.
 
 ### R04. Qualify and release radio-write capabilities
 

@@ -1,7 +1,6 @@
-import { isScalar, parseDocument } from "yaml";
 import { inspectNativeYaml, NATIVE_YAML_LIMITS } from "../../domain/edgetx/nativeYaml";
 import type { NativeDocument, NativeEdit } from "../../domain/edgetx/nativeYaml";
-import { replaceRadioChecksum } from "../../domain/edgetx/checksum";
+import { patchPocketActiveSlot } from "../../domain/edgetx/radioSettings";
 import { pocketDefaultBytes, POCKET_DEFAULT_SOURCE } from "../../domain/edgetx/pocketDefault";
 import { POCKET_2_12_4 } from "../../domain/edgetx/profile";
 import { checkCaptureCancellation, readBlobBytes, snapshotBlob } from "../../services/storage/snapshot";
@@ -14,7 +13,7 @@ import { createModelNameExportBytes, modelExportSha256, prepareModelNameExport }
 import { prepareModelNotes } from "./modelBundle";
 import type { NotesSelection } from "./notesDraft";
 
-export const MODEL_LIFECYCLE_LIMITS = Object.freeze({ slots: 60, history: 100 });
+export const MODEL_LIFECYCLE_LIMITS = Object.freeze({ slots: POCKET_2_12_4.modelSlots, history: 100 });
 export interface LifecycleModel {
     readonly id: number;
     readonly slot: number;
@@ -190,23 +189,6 @@ async function sameInventory(a: RawWorkspace, b: RawWorkspace, signal?: AbortSig
     }
     return true;
 }
-function activeRadio(bytes: Uint8Array, slot: number, profileId: string) {
-    slotPath(slot);
-    const original = qualified(bytes, profileId, "radio");
-    if (original.scalarText(["currModel"]) === String(slot)) return new Blob([new Uint8Array(bytes)]);
-    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-    const yaml = parseDocument(text, { schema: "failsafe", keepSourceTokens: true });
-    const node = yaml.get("currModel", true);
-    if (!isScalar(node) || !node.range || !/^\d+$/u.test(String(node.value)))
-        throw new Error("Only an existing qualified numeric currModel scalar may change.");
-    const candidate = replaceRadioChecksum(
-        new TextEncoder().encode(text.slice(0, node.range[0]) + String(slot) + text.slice(node.range[1])),
-    );
-    const checked = qualified(candidate, profileId, "radio");
-    if (checked.scalarText(["currModel"]) !== String(slot)) throw new Error("Active-slot verification failed.");
-    return new Blob([candidate]);
-}
-
 export async function createModelLifecycle(workspace: RawWorkspace, profileId: string, signal?: AbortSignal) {
     const source = originalEtx(workspace);
     const issues = await qualifyEtx(workspace, profileId, signal);
@@ -292,7 +274,11 @@ export async function createModelLifecycle(workspace: RawWorkspace, profileId: s
             const targetRadio =
                 activeModel.slot === originalActiveSlot
                     ? radio
-                    : fileWith(radio, radio.path, activeRadio(radioBytes, activeModel.slot, profileId));
+                    : fileWith(
+                          radio,
+                          radio.path,
+                          new Blob([patchPocketActiveSlot(radioBytes, activeModel.slot, profileId)]),
+                      );
             entries = entries.map((entry) => (entry.id === radio.id ? targetRadio : entry));
             const nextWorkspace = workspaceWith(workspace, entries);
             if (await sameInventory(nextWorkspace, current().workspace, review.signal)) return false;

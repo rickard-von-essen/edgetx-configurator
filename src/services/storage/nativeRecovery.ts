@@ -724,14 +724,15 @@ export async function openOfflineRecoveryStore(
     return storeFor(id, target, parent, value.root, host, value);
 }
 
-export async function requireSyntheticModelTarget(
+async function requireSyntheticRestoreTarget(
     target: OperationTarget,
     recoveryParent: unknown,
+    kind: "model" | "settings",
     signal?: AbortSignal,
 ) {
     const handle = nativeTargets.get(target);
     if (!handle || !directory(recoveryParent))
-        throw new Error("Synthetic model execution requires genuine native handles.");
+        throw new Error("Synthetic restore execution requires genuine native handles.");
     const origin = await navigator.storage.getDirectory();
     const targetPath = await origin.resolve(handle);
     const recoveryPath = await origin.resolve(recoveryParent);
@@ -741,12 +742,23 @@ export async function requireSyntheticModelTarget(
         targetPath.length !== 2 ||
         recoveryPath.length !== 2 ||
         targetPath[0] !== recoveryPath[0] ||
-        !/^r02-test-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/u.test(targetPath[0]!) ||
+        !(
+            kind === "model"
+                ? /^r02-test-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/u
+                : /^r03-test-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/u
+        ).test(targetPath[0]!) ||
         targetPath[1] !== "target" ||
         recoveryPath[1] !== "recovery"
     )
         throw new Error(
-            "Model execution is test-only in a dedicated new origin-private r02-test-UUID target/recovery pair. OS/radio targets are blocked.",
+            `${kind === "model" ? "Model" : "Settings"} execution is test-only in a dedicated new origin-private ${kind === "model" ? "r02" : "r03"}-test-UUID target/recovery pair. OS/radio targets are blocked.`,
         );
     checkCaptureCancellation(signal);
+}
+
+export function requireSyntheticModelTarget(target: OperationTarget, recoveryParent: unknown, signal?: AbortSignal) {
+    return requireSyntheticRestoreTarget(target, recoveryParent, "model", signal);
+}
+export function requireSyntheticSettingsTarget(target: OperationTarget, recoveryParent: unknown, signal?: AbortSignal) {
+    return requireSyntheticRestoreTarget(target, recoveryParent, "settings", signal);
 }
