@@ -104,7 +104,7 @@ test("cancels a pending source read without replacing the existing workspace", a
     await page.getByRole("button", { name: "Select directory (read-only)" }).click();
     await page.getByRole("button", { name: "Cancel capture" }).click();
     await page.evaluate(() => document.dispatchEvent(new Event("release-test-file")));
-    await expect(page.getByRole("status")).toContainText("Workspace capture cancelled");
+    await expect(page.getByRole("status", { name: "Local file status" })).toContainText("Workspace capture cancelled");
     await expect(inventory).toContainText("old.bin");
     await expect(inventory).not.toContainText("new.bin");
     await expect(page.getByRole("button", { name: "Select directory (read-only)" })).toBeEnabled();

@@ -20,6 +20,8 @@ and timer-trigger picker are implemented; curve/telemetry mappings and broader
 editors remain deferred.
 C02 has an initial existing-line Inputs RAM slice and test-only qualification
 candidates; native Inputs export and the full ordered-line/curve milestone remain pending.
+A01 provides protected speaker-volume RAM preferences and separate minimal
+app radio profiles with explicit opt-in browser retention; no settings write/export is enabled.
 Remaining items are planned work. The application foundation is
 covered by [SETUP_TASKS.md](SETUP_TASKS.md). This backlog turns the Companion/Buddy
 replacement goal into incremental feature milestones.
@@ -974,6 +976,31 @@ profile data.
 **Acceptance/tests:** Changing a profile does not convert/rewrite loaded files.
 Calibration remains protected; preference defaults do not silently alter existing
 models. [S6, S9]
+
+**Implemented for the bounded supported preference/profile subset.** A separate
+Radio preferences view qualifies a complete captured exact `RADIO/radio.yml`
+under explicit Pocket ELRS/v2.12.4 context, native CRC and protected-context
+checks. Only existing speaker volume (-12..11 native) can change in RAM via
+immutable scalar/CRC reconstruction. Calibration/hardware/registration, active
+references, unknown/unowned bytes and all models remain exact. Bounded history,
+reset, dirty/source/context/navigation/busy/cancel guards and unchanged original
+downloads are provided; no native preference export or radio apply.
+
+Separate app profiles contain only UUID, 1..40-character alias, supported format
+context and optional volume default. Selection/editing never changes file data,
+editor context or qualification; an explicit separate action may copy a matching
+default into pending preference text for later validation. Retention uses
+explicit session consent plus load/save/delete, at most 20 profiles/16 KiB and
+strict bounded version-1 JSON. No automatic storage access, autosave, personal
+radio identifiers, calibration, paths or handles are retained. Corrupt/unknown
+schema, denied/quota/conflict/readback errors are explicit, not reset or fallback.
+Consent withdrawal releases RAM profiles without storage access/deletion.
+
+Unit/UI and Chromium/Firefox/WebKit checks cover byte/CRC protection, bounds/
+history, schema/consent/error policies, actual persistence across reload,
+profile-no-conversion/default separation and root guards. See README for
+commands, browser-origin/storage-loss limitations and the independent profile
+delete action. Broader preference coverage and public R04 writes remain gated.
 
 ### A02. Add telemetry configuration and local log viewing
 

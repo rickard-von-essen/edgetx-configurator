@@ -6,8 +6,10 @@ import BackupPanel from "../backups/BackupPanel.vue";
 import ModelBrowser from "../models/ModelBrowser.vue";
 import ModelLifecyclePanel from "../models/ModelLifecyclePanel.vue";
 import type { DraftGuardState } from "../models/modelDraft";
+import RadioPreferencesPanel from "../radio/RadioPreferencesPanel.vue";
+import type { AppRadioProfile } from "../radio/appRadioProfiles";
 
-const props = defineProps<{ workspace: RawWorkspace; busy: boolean }>();
+const props = defineProps<{ workspace: RawWorkspace; busy: boolean; profileSuggestion?: AppRadioProfile }>();
 const emit = defineEmits<{
     download: [file: WorkspaceFile];
     backupBusy: [value: boolean];
@@ -16,7 +18,7 @@ const emit = defineEmits<{
     modelBusy: [value: boolean];
 }>();
 const draftGuard = shallowRef<DraftGuardState>();
-const view = ref<"inventory" | "backup" | "restore" | "models" | "lifecycle">("inventory");
+const view = ref<"inventory" | "backup" | "restore" | "models" | "lifecycle" | "preferences">("inventory");
 const page = ref(0);
 const pageSize = 100;
 const pageCount = computed(() => Math.max(1, Math.ceil(props.workspace.entries.length / pageSize)));
@@ -41,7 +43,8 @@ function navigate(next: typeof view.value) {
     const action = () => {
         view.value = next;
     };
-    if (draftGuard.value?.dirty) emit("requestDiscard", `leave Models for ${next}`, action);
+    if (draftGuard.value?.dirty)
+        emit("requestDiscard", `leave ${draftGuard.value.label ?? "Models"} for ${next}`, action);
     else action();
 }
 </script>
@@ -98,6 +101,9 @@ function navigate(next: typeof view.value) {
             >
             <UButton :disabled="busy" :aria-pressed="view === 'backup'" @click="navigate('backup')">Backup</UButton>
             <UButton :disabled="busy" :aria-pressed="view === 'models'" @click="navigate('models')">Models</UButton>
+            <UButton :disabled="busy" :aria-pressed="view === 'preferences'" @click="navigate('preferences')"
+                >Radio preferences</UButton
+            >
             <UButton
                 v-if="workspace.source.kind === 'companion'"
                 :disabled="busy"
@@ -196,6 +202,15 @@ function navigate(next: typeof view.value) {
             :busy="busy"
             @guard="updateGuard"
             @request-discard="(label, action, discard) => emit('requestDiscard', label, action, discard)"
+            @busy="emit('modelBusy', $event)"
+        />
+        <RadioPreferencesPanel
+            v-if="view === 'preferences'"
+            :workspace="workspace"
+            :busy="busy"
+            :suggestion="profileSuggestion"
+            @guard="updateGuard"
+            @request-discard="(label, action) => emit('requestDiscard', label, action)"
             @busy="emit('modelBusy', $event)"
         />
         <section v-if="view === 'restore'" aria-labelledby="restore-heading" class="space-y-2">

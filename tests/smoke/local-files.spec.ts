@@ -25,8 +25,8 @@ test("imports and downloads an opaque archive through the cross-browser file fal
     const path = await download.path();
     if (!path) throw new Error("The browser did not provide the completed download.");
     expect(readFileSync(path)).toEqual(archive);
-    await expect(page.getByRole("status")).toContainText("Download requested");
-    await expect(page.getByRole("status")).toContainText("cannot be confirmed");
+    await expect(page.getByRole("status", { name: "Local file status" })).toContainText("Download requested");
+    await expect(page.getByRole("status", { name: "Local file status" })).toContainText("cannot be confirmed");
 
     await page.getByRole("button", { name: "Close workspace" }).click();
     await expect(page.getByRole("table", { name: "Workspace inventory" })).toHaveCount(0);
@@ -50,7 +50,9 @@ for (const [name, message, role] of [
         await expect(page.getByRole("table", { name: "Workspace inventory" })).toBeVisible();
         await page.getByRole("button", { name: "Select directory (read-only)" }).click();
 
-        await expect(page.getByRole(role)).toContainText(message);
+        await expect(
+            role === "status" ? page.getByRole("status", { name: "Local file status" }) : page.getByRole("alert"),
+        ).toContainText(message);
         await expect(page.getByRole("table", { name: "Workspace inventory" })).toContainText("pocket.etx");
         await expect(page.getByRole("button", { name: "Select directory (read-only)" })).toBeEnabled();
         await expect(page.getByText("Selected directory:", { exact: false })).toHaveCount(0);
@@ -73,6 +75,6 @@ test("adapts a real Chromium filesystem directory with read-only picker options"
     await page.getByRole("button", { name: "Select directory (read-only)" }).click();
 
     await expect(page.getByText("Selected directory: SD-COPY")).toBeVisible();
-    await expect(page.getByRole("status")).toContainText(/read-only/i);
+    await expect(page.getByRole("status", { name: "Local file status" })).toContainText(/read-only/i);
     await expect(page.getByRole("button", { name: "Select directory (read-only)" })).toBeEnabled();
 });

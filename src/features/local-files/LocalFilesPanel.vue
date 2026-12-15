@@ -11,6 +11,8 @@ import type { DraftGuardState } from "../models/modelDraft";
 import { openEtxDocument } from "../companion/document";
 import { ETX_LIMITS } from "../companion/zip";
 import { snapshotBlob } from "../../services/storage/snapshot";
+import AppRadioProfilesPanel from "../radio/AppRadioProfilesPanel.vue";
+import type { AppRadioProfile } from "../radio/appRadioProfiles";
 
 const capability = directoryCapability();
 const workspace = shallowRef<RawWorkspace>();
@@ -20,6 +22,10 @@ const backupBusy = ref(false);
 const inspectionBusy = ref(false);
 const modelBusy = ref(false);
 const draftGuard = shallowRef<DraftGuardState>();
+const profileSuggestion = shallowRef<AppRadioProfile>();
+const draftLabel = computed(() =>
+    draftGuard.value?.label === "radio preferences" ? "radio preferences" : "model draft",
+);
 const pendingDiscard = shallowRef<{
     readonly label: string;
     readonly action: () => void | Promise<void>;
@@ -355,23 +361,25 @@ function closeWorkspace() {
             aria-labelledby="discard-draft-heading"
             class="space-y-3 rounded-md border border-warning p-3"
         >
-            <h3 id="discard-draft-heading" class="font-semibold">Discard unsaved model draft?</h3>
+            <h3 id="discard-draft-heading" class="font-semibold">Discard unsaved {{ draftLabel }}?</h3>
             <p>
                 To {{ pendingDiscard.label }}, discard the RAM draft and any unapplied text. Download requests do not
                 confirm a saved copy; nothing has been applied to the source/radio. This cannot be recovered after
                 discarding.
             </p>
             <div class="flex flex-wrap gap-2">
-                <UButton @click="keepDraft">Keep model draft</UButton>
+                <UButton @click="keepDraft">Keep {{ draftLabel }}</UButton>
                 <UButton @click="discardAndContinue">Discard draft and continue</UButton>
             </div>
         </section>
 
         <UButton v-if="capturing" :disabled="cancelling" @click="cancelCapture">Cancel capture</UButton>
+        <AppRadioProfilesPanel :busy="operationBusy" @suggestion="profileSuggestion = $event" />
         <WorkspacePanel
             v-if="workspace"
             :workspace="workspace"
             :busy="operationBusy"
+            :profile-suggestion="profileSuggestion"
             @download="download"
             @backup-busy="backupBusy = $event"
             @draft-guard="draftGuard = $event"
@@ -381,7 +389,7 @@ function closeWorkspace() {
         <UButton v-if="workspace" variant="outline" color="neutral" :disabled="operationBusy" @click="closeWorkspace">
             Close workspace
         </UButton>
-        <p role="status" aria-live="polite">{{ status }}</p>
+        <p role="status" aria-live="polite" aria-label="Local file status">{{ status }}</p>
         <p v-if="errorMessage" role="alert" class="text-error">{{ errorMessage }}</p>
         <RestorePreview :busy="operationBusy" @busy="inspectionBusy = $event" />
     </section>

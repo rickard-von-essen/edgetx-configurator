@@ -12,6 +12,7 @@ ZIP export, verified read-only restore previews, new-folder offline restoration
 and manual-extraction output, read-only model browsing, reversible RAM-only
 model/timer drafts, typed Pocket reference inspection and timer-trigger pickers,
 an initial existing-line Inputs RAM editor with native export still gated,
+protected speaker-volume RAM preferences and explicit opt-in app radio profiles,
 bounded plain-text notes editing, reviewed native model
 and model/notes bundle export, bounded existing Companion `.etx` inspection
 and reviewed native archive export qualified with matching Companion,
@@ -80,38 +81,40 @@ include required system libraries. Chromium-only checks remain available with
 
 ### Commands
 
-| Purpose                                            | Command                                                                                          |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Start development server with HMR                  | `npm run dev`                                                                                    |
-| Build static output in `dist/`                     | `npm run build`                                                                                  |
-| Preview built output                               | `npm run preview`                                                                                |
-| Check application, test, and configuration types   | `npm run typecheck`                                                                              |
-| Lint / fix lint issues                             | `npm run lint` / `npm run lint:fix`                                                              |
-| Check / apply formatting                           | `npm run format:check` / `npm run format`                                                        |
-| Run unit/component tests once / watch              | `npm test` / `npm run test:watch`                                                                |
-| Run one unit-test file                             | `npm test -- tests/unit/AppShell.test.ts`                                                        |
-| Run one named unit test                            | `npm test -- tests/unit/AppShell.test.ts -t "updates the heading"`                               |
-| Build and run Chromium/Firefox/WebKit smoke tests  | `npm run test:smoke`                                                                             |
-| Run one smoke-test file                            | `npm run test:smoke -- tests/smoke/app.spec.ts`                                                  |
-| Run one browser project                            | `npm run test:smoke -- --project chromium`                                                       |
-| Generate test-only codec verification artifacts    | `npm run codec:fixtures`                                                                         |
-| Compare matching-Companion model exports           | `npm run codec:compare -- "/path/to/private-exports"`                                            |
-| Generate name-only export qualification files      | `npm run model:export:fixtures`                                                                  |
-| Compare matching-Companion name-only reexports     | `npm run model:export:compare -- "/path/to/private-exports"`                                     |
-| Generate native ETX qualification cases            | `npm run companion:fixtures`                                                                     |
-| Compare actual Companion ETX reexports             | `npm run companion:compare -- "/absolute/path/to/private-exports"`                               |
-| Generate model lifecycle qualification cases       | `npm run lifecycle:fixtures`                                                                     |
-| Compare actual Companion lifecycle reexports       | `npm run lifecycle:compare -- "/absolute/path/to/private-exports"`                               |
-| Reviewed file-operation and recovery unit tests    | `npm test -- tests/unit/Operations.test.ts`                                                      |
-| Synthetic native recovery browser checks           | `npm run test:smoke -- tests/smoke/operations.spec.ts --project chromium --workers=1`            |
-| Models-only restore domain and UI tests            | `npm test -- tests/unit/ModelApply.test.ts tests/unit/ModelApplyUi.test.ts`                      |
-| Models-only restore browser checks                 | `npm run test:smoke -- tests/smoke/model-apply.spec.ts --workers=1`                              |
-| Protected settings domain and UI tests             | `npm test -- tests/unit/RadioSettingsRestore.test.ts tests/unit/RadioSettingsRestoreUi.test.ts`  |
-| Protected settings browser checks                  | `npm run test:smoke -- tests/smoke/radio-settings.spec.ts --workers=1`                           |
-| Typed reference options and picker tests           | `npm test -- tests/unit/NativeReferenceOptions.test.ts tests/unit/NativeReferenceSelect.test.ts` |
-| Reference inspection and timer integration tests   | `npm test -- tests/unit/ModelBrowser.test.ts tests/unit/TimerNotesUi.test.ts`                    |
-| Existing Inputs RAM domain and UI tests            | `npm test -- tests/unit/ModelInputs.test.ts tests/unit/ModelInputsUi.test.ts`                    |
-| Generate test-only Inputs qualification candidates | `npm run inputs:fixtures`                                                                        |
+| Purpose                                            | Command                                                                                                                  |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Start development server with HMR                  | `npm run dev`                                                                                                            |
+| Build static output in `dist/`                     | `npm run build`                                                                                                          |
+| Preview built output                               | `npm run preview`                                                                                                        |
+| Check application, test, and configuration types   | `npm run typecheck`                                                                                                      |
+| Lint / fix lint issues                             | `npm run lint` / `npm run lint:fix`                                                                                      |
+| Check / apply formatting                           | `npm run format:check` / `npm run format`                                                                                |
+| Run unit/component tests once / watch              | `npm test` / `npm run test:watch`                                                                                        |
+| Run one unit-test file                             | `npm test -- tests/unit/AppShell.test.ts`                                                                                |
+| Run one named unit test                            | `npm test -- tests/unit/AppShell.test.ts -t "updates the heading"`                                                       |
+| Build and run Chromium/Firefox/WebKit smoke tests  | `npm run test:smoke`                                                                                                     |
+| Run one smoke-test file                            | `npm run test:smoke -- tests/smoke/app.spec.ts`                                                                          |
+| Run one browser project                            | `npm run test:smoke -- --project chromium`                                                                               |
+| Generate test-only codec verification artifacts    | `npm run codec:fixtures`                                                                                                 |
+| Compare matching-Companion model exports           | `npm run codec:compare -- "/path/to/private-exports"`                                                                    |
+| Generate name-only export qualification files      | `npm run model:export:fixtures`                                                                                          |
+| Compare matching-Companion name-only reexports     | `npm run model:export:compare -- "/path/to/private-exports"`                                                             |
+| Generate native ETX qualification cases            | `npm run companion:fixtures`                                                                                             |
+| Compare actual Companion ETX reexports             | `npm run companion:compare -- "/absolute/path/to/private-exports"`                                                       |
+| Generate model lifecycle qualification cases       | `npm run lifecycle:fixtures`                                                                                             |
+| Compare actual Companion lifecycle reexports       | `npm run lifecycle:compare -- "/absolute/path/to/private-exports"`                                                       |
+| Reviewed file-operation and recovery unit tests    | `npm test -- tests/unit/Operations.test.ts`                                                                              |
+| Synthetic native recovery browser checks           | `npm run test:smoke -- tests/smoke/operations.spec.ts --project chromium --workers=1`                                    |
+| Models-only restore domain and UI tests            | `npm test -- tests/unit/ModelApply.test.ts tests/unit/ModelApplyUi.test.ts`                                              |
+| Models-only restore browser checks                 | `npm run test:smoke -- tests/smoke/model-apply.spec.ts --workers=1`                                                      |
+| Protected settings domain and UI tests             | `npm test -- tests/unit/RadioSettingsRestore.test.ts tests/unit/RadioSettingsRestoreUi.test.ts`                          |
+| Protected settings browser checks                  | `npm run test:smoke -- tests/smoke/radio-settings.spec.ts --workers=1`                                                   |
+| Typed reference options and picker tests           | `npm test -- tests/unit/NativeReferenceOptions.test.ts tests/unit/NativeReferenceSelect.test.ts`                         |
+| Reference inspection and timer integration tests   | `npm test -- tests/unit/ModelBrowser.test.ts tests/unit/TimerNotesUi.test.ts`                                            |
+| Existing Inputs RAM domain and UI tests            | `npm test -- tests/unit/ModelInputs.test.ts tests/unit/ModelInputsUi.test.ts`                                            |
+| Generate test-only Inputs qualification candidates | `npm run inputs:fixtures`                                                                                                |
+| Protected radio preferences and app profile tests  | `npm test -- tests/unit/RadioPreferences.test.ts tests/unit/AppRadioProfiles.test.ts tests/unit/RadioProfilesUi.test.ts` |
+| Radio preferences / app profile browser checks     | `npm run test:smoke -- tests/smoke/radio-profiles.spec.ts --workers=1`                                                   |
 
 Development serves `http://127.0.0.1:5173`; preview serves
 `http://127.0.0.1:4173`. Ports are strict: stop the process occupying the port
@@ -1326,6 +1329,101 @@ preservation, notes/history/root guards, native/collection blocking and unchange
 downloads. **The full C02 milestone remains pending** for actual matching-
 Companion qualification and broader ordered-line/curve operations. R04 hardware
 qualification and public radio writes remain blocked.
+
+### Radio preferences and separate app profiles (A01)
+
+A01 distinguishes **captured radio settings** from **app-only profile
+suggestions**. Neither path identifies a physical radio, converts models,
+changes calibration or enables native settings export/radio writes.
+
+Open a complete captured directory or native Companion document containing
+one exact `RADIO/radio.yml`, choose **Radio preferences**, then explicitly select
+**Pocket ELRS / EdgeTX v2.12.4**. Loose/missing/aliased/ambiguous paths,
+incomplete captures, files over 1 MiB, failed native CRC/profile checks or
+incomplete protected calibration/control/registration context block drafting.
+Opening/selecting an app profile does not select this context or requalify files.
+
+Only the existing **speakerVolume** scalar is editable: native **-12..11**
+steps, displayed by the radio/Companion with a **+12** offset.
+**Apply volume to RAM draft** validates pending integer text and reconstructs
+that scalar and required CRC from immutable original bytes. Blank is not zero;
+invalid values remain visible without changing the last valid draft/history.
+Calibration, hardware/registration, saved active declarations,
+`currModelFilename`, unknown/unowned fields and all model/sidecar bytes stay
+exact. The protected fingerprint is not physical identity.
+
+Undo/redo retains at most 100 commands with an explicit discarded-step count;
+reset always restores exact original bytes and spelling. Pending text blocks
+history movement until applied/discarded. Context/view/source/workspace changes
+join the focused **Discard unsaved radio preferences?** guard, shared busy/
+cancel/stale/unmount behavior and best-effort browser unload warning.
+Reload loses the RAM draft. Original downloads/backups/Companion archives
+remain captured originals; there is **no preference draft export or apply**.
+R03's separately gated restore review is unchanged.
+
+**App radio profiles (not radio identity)** is a separate Local Files panel,
+usable without a workspace. Each RAM profile contains only:
+
+- An app-generated UUID and distinct user alias of 1..40 characters; avoid
+  personal/secret aliases. Leading/trailing whitespace, control characters,
+  invalid Unicode and case/NFC alias collisions are rejected, not normalized.
+- The supported `pocket-elrs-2.12.4` format context and an optional native
+  speaker-volume default (`null`/blank means no default).
+
+No source files, paths, handles, calibration, registration/receiver IDs,
+protected fingerprints or radio/model configuration are stored. Selecting,
+adding, updating or deleting a RAM profile never applies defaults or converts/
+rewrites/requalifies loaded data. In an already qualified preference draft,
+**Copy app-profile volume to pending input** is a separate explicit action.
+It only copies a matching nonempty default into pending text; Apply is still
+required for a validated RAM command. Changing the selected profile alone
+leaves current/pending/applied radio preferences and model contexts untouched.
+
+Browser retention is **off by default** and needs explicit session consent:
+
+1. Check the app-profile storage consent, then **Load retained app profiles**.
+   Checking consent alone reads nothing. If RAM profiles already exist,
+   explicitly acknowledge replacing that list. A missing storage key is an
+   explicit empty load, not a corrupt-data fallback.
+2. Add/update/delete profiles in RAM, then **Save app profiles to this browser**.
+   No edit autosaves. Save requires a successful prior load, checks that retained
+   data still matches the loaded/last-saved value, and reads back the new value.
+   A conflict or failed save requires explicit reload before retrying.
+3. Use **Delete retained app profiles** only after its separate confirmation.
+   Deletion and absence readback affect only this profile key, releasing the RAM
+   list; no radio files or R01 recovery bindings are deleted.
+
+The local-storage key is `edgetx-app-radio-profiles-v1`, with a strict
+`edgetx-app-radio-profiles` version-1 JSON envelope, at most **20 profiles /
+16 KiB**, bounded JSON depth/nodes and duplicate/unknown-key rejection.
+Unsupported versions, corrupt data, denied access, quota/conflict/readback
+errors are reported explicitly without silent reset, migration, overwrite
+or empty-list success. Explicit deletion remains available for invalid retained
+data after confirmation; recovery is not inferred.
+
+Consent is not persisted. Reload requires consenting and loading again.
+Withdrawing consent releases RAM app profiles/selection without accessing or
+deleting retained data. Profiles are scoped to this browser profile and exact
+origin, including port: development `127.0.0.1:5173` and preview
+`127.0.0.1:4173` do not share them. Storage is not encrypted, a device backup,
+physical identity or a guaranteed all-tab transaction. Another tab can race a
+check/write; a browser/profile/origin change or cleared site data can lose data.
+Clearing **all** site data can also remove R01 bindings and block automatic
+recovery; the dedicated app-profile delete action does not do that.
+
+```sh
+npm test -- tests/unit/RadioPreferences.test.ts tests/unit/AppRadioProfiles.test.ts tests/unit/RadioProfilesUi.test.ts
+npm test -- tests/unit/RadioPreferences.test.ts -t "changes only existing volume/CRC"
+npm run test:smoke -- tests/smoke/radio-profiles.spec.ts --workers=1
+```
+
+Tests cover exact protected/unowned bytes/CRC, bounds/history, strict schema,
+consent-before-access, explicit retention/deletion, denied/quota/corrupt/conflict/
+readback errors, UI/root dirty guards and profile/no-conversion/default separation.
+Chromium/Firefox/WebKit verify actual origin-local save/reload/withdraw/delete,
+only minimal retained fields, unchanged archives and independent model contexts.
+Only this supported preference/profile subset is implemented; broader settings,
+Inputs qualification and R04 hardware release remain gated.
 
 ### Native YAML scalar codec (F04)
 

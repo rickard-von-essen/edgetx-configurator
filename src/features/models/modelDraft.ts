@@ -47,6 +47,7 @@ export interface ModelDraft {
 
 export interface DraftGuardState {
     readonly dirty: boolean;
+    readonly label?: "radio preferences";
     readonly discard: () => void;
 }
 

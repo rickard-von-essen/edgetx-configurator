@@ -47,8 +47,8 @@ describe("LocalFilesPanel", () => {
         expect(download).toHaveBeenCalledOnce();
         const downloaded = download.mock.calls[0]?.[0];
         expect(await downloaded?.getBlob()).not.toBe(file);
-        expect(wrapper.get('[role="status"]').text()).toContain("Download requested");
-        expect(wrapper.get('[role="status"]').text()).toContain("cannot be confirmed");
+        expect(wrapper.get('[aria-label="Local file status"]').text()).toContain("Download requested");
+        expect(wrapper.get('[aria-label="Local file status"]').text()).toContain("cannot be confirmed");
     });
 
     it("retains the selection on cancellation and clears it only when requested", async () => {
@@ -65,14 +65,14 @@ describe("LocalFilesPanel", () => {
         await flushPromises();
 
         expect(wrapper.get('[aria-label="Workspace inventory"]').text()).toContain("backup.zip");
-        expect(wrapper.get('[role="status"]').text()).toBe("Selection cancelled.");
+        expect(wrapper.get('[aria-label="Local file status"]').text()).toBe("Selection cancelled.");
         expect(wrapper.find('[role="alert"]').exists()).toBe(false);
         await wrapper
             .findAll("button")
             .find((button) => button.text() === "Close workspace")!
             .trigger("click");
         expect(wrapper.find('[aria-label="Workspace inventory"]').exists()).toBe(false);
-        expect(wrapper.get('[role="status"]').text()).toContain("Workspace closed");
+        expect(wrapper.get('[aria-label="Local file status"]').text()).toContain("Workspace closed");
     });
 
     it("surfaces permission failures without claiming a radio connection or replacing the selection", async () => {
@@ -97,7 +97,7 @@ describe("LocalFilesPanel", () => {
         await flushPromises();
 
         expect(wrapper.text()).toContain("Selected directory: SD-COPY");
-        expect(wrapper.get('[role="status"]').text()).toMatch(/read-only/i);
+        expect(wrapper.get('[aria-label="Local file status"]').text()).toMatch(/read-only/i);
         expect(wrapper.findAll("button")[0]?.attributes("disabled")).toBeUndefined();
     });
 
@@ -125,7 +125,7 @@ describe("LocalFilesPanel", () => {
 
         expect(wrapper.get('[aria-label="Workspace inventory"]').text()).toContain("old.bin");
         expect(wrapper.get('[aria-label="Workspace inventory"]').text()).not.toContain("new.bin");
-        expect(wrapper.get('[role="status"]').text()).toContain("capture cancelled");
+        expect(wrapper.get('[aria-label="Local file status"]').text()).toContain("capture cancelled");
         expect(wrapper.findAll("button")[0]?.attributes("disabled")).toBeUndefined();
     });
 
@@ -185,7 +185,7 @@ describe("LocalFilesPanel", () => {
             .findAll("button")
             .find((button) => button.text() === "Backup")!
             .trigger("click");
-        await wrapper.get('input[type="checkbox"]').setValue(true);
+        await wrapper.get('[aria-labelledby="backup-heading"] input[type="checkbox"]').setValue(true);
         await vi.waitFor(() =>
             expect(wrapper.get('[aria-label="Backup review readiness"]').text()).toContain("satisfied"),
         );
