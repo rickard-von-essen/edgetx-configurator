@@ -18,6 +18,8 @@ execution/evidence and release remain blocked, not completed.
 C01's qualified Pocket source/switch foundation, read-only reference inspection
 and timer-trigger picker are implemented; curve/telemetry mappings and broader
 editors remain deferred.
+C02 has an initial existing-line Inputs RAM slice and test-only qualification
+candidates; native Inputs export and the full ordered-line/curve milestone remain pending.
 Remaining items are planned work. The application foundation is
 covered by [SETUP_TASKS.md](SETUP_TASKS.md). This backlog turns the Companion/Buddy
 replacement goal into incremental feature milestones.
@@ -863,6 +865,36 @@ activation conditions and copy/insert/move/delete.
 **Acceptance/tests:** Default channel order is respected, not hard-coded.
 Reference updates and ordered multiline behavior match pinned firmware/Companion
 fixtures; preview graphs are labeled with their supported scope. [S4, S9]
+
+**Initial existing-line RAM slice implemented; full C02 and native export remain
+pending.** Existing ordered `expoData` sequences of 1..64 lines are inspected
+under explicit Pocket context, with captured active-mode/channel/source bounds
+and no assumed AETR order. Only existing source, weight/offset, switch and
+flight-mode scalars can change. Channels, order, modes, curves, trim, scale,
+names and unowned bytes remain exact; missing/invalid/unsupported shapes or
+fields do not gain defaults, insertion or normalization.
+
+C01 source pickers use the pinned Inputs source context (no NONE/virtual Inputs);
+weight/offset source references use their separate context. Unsupported
+telemetry/script/trim mappings and physical/model availability are not guessed.
+All pending name/timer/Inputs fields join a strict atomic RAM command while
+preserving notes, history, root guards and originals. No implicit source-change
+trim/scale reset or firmware simulation is included.
+
+Pending/applied Inputs edits explicitly block native model/bundle/Companion
+output and collection commits. The original public export whitelist remains
+unchanged; no partial export silently omits Inputs. Existing output returns
+only after those changes are undone/reset/discarded. Focused tests and real
+three-browser workflows cover these boundaries.
+
+`inputs:fixtures` generates four fingerprinted native/Companion baseline/edited
+cases through the actual RAM engine after smoke tests. They contain synthetic
+calibration, must never be deployed, and are not actual Companion reexports.
+Matching Companion 2.12.4 opening/display, real private reexport comparison and
+a separate ownership review are still required before enabling Inputs export.
+Copy/insert/move/delete, channel/reference changes and curve editing remain
+deferred to further C02 work; R04 public writes remain blocked. See README for
+commands, qualification candidate location and exact scope.
 
 ### C03. Add Mixes editing
 

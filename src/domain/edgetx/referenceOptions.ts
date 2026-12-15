@@ -5,6 +5,7 @@ import { fieldRule } from "./fields";
 import type { NativeKind, NativePath } from "./fields";
 
 export type NativeReferenceKind = "source" | "switch";
+export type NativeReferenceUsage = "generic" | "input-source" | "input-percent";
 export interface NativeReferenceChoice {
     readonly raw: string;
     readonly label: string;
@@ -80,8 +81,9 @@ export function nativeReferenceView(
     kind: NativeReferenceKind,
     profileId: string | undefined,
     raw: string,
+    usage: NativeReferenceUsage = "generic",
 ): NativeReferenceChoice {
-    const reference: SourceReference | SwitchReference =
+    let reference: SourceReference | SwitchReference =
         profileId === profile.id
             ? kind === "source"
                 ? decodeSourceReference(raw)
@@ -91,6 +93,15 @@ export function nativeReferenceView(
                   raw,
                   reason: "Explicit Pocket ELRS / v2.12.4 reference context is required; no mapping is inferred.",
               });
+    if (
+        usage !== "generic" &&
+        (kind !== "source" || reference.kind === "none" || (usage === "input-source" && reference.kind === "input"))
+    )
+        reference = Object.freeze({
+            kind: "unknown",
+            raw,
+            reason: "Reference is excluded from the pinned Inputs source context; no default is substituted.",
+        });
     return Object.freeze({
         raw,
         ...describe(reference),
@@ -100,9 +111,10 @@ export function nativeReferenceView(
     });
 }
 
-const catalogs = new Map<NativeReferenceKind, readonly NativeReferenceChoice[]>();
-function declaredChoices(kind: NativeReferenceKind): readonly NativeReferenceChoice[] {
-    const cached = catalogs.get(kind);
+const catalogs = new Map<string, readonly NativeReferenceChoice[]>();
+function declaredChoices(kind: NativeReferenceKind, usage: NativeReferenceUsage): readonly NativeReferenceChoice[] {
+    const key = `${kind}:${usage}`;
+    const cached = catalogs.get(key);
     if (cached) return cached;
     const tokens = ["NONE"];
     const signed = (raw: string) => tokens.push(raw, `!${raw}`);
@@ -126,20 +138,28 @@ function declaredChoices(kind: NativeReferenceKind): readonly NativeReferenceCho
         indexed(profile.flightModeCount, (index) => `FM${index}`);
     }
     const choices = Object.freeze(
-        tokens.map((raw) => {
-            const choice = nativeReferenceView(kind, profile.id, raw);
-            if (!choice.available) throw new Error(`Invalid profile-declared ${kind} token: ${raw}.`);
-            return choice;
-        }),
+        tokens
+            .map((raw) => {
+                const choice = nativeReferenceView(kind, profile.id, raw, usage);
+                if (!choice.available && usage === "generic")
+                    throw new Error(`Invalid profile-declared ${kind} token: ${raw}.`);
+                return choice;
+            })
+            .filter((choice) => choice.available),
     );
-    catalogs.set(kind, choices);
+    catalogs.set(key, choices);
     return choices;
 }
 
-export function nativeReferenceChoices(kind: NativeReferenceKind, profileId: string | undefined, currentRaw: string) {
-    const current = nativeReferenceView(kind, profileId, currentRaw);
+export function nativeReferenceChoices(
+    kind: NativeReferenceKind,
+    profileId: string | undefined,
+    currentRaw: string,
+    usage: NativeReferenceUsage = "generic",
+) {
+    const current = nativeReferenceView(kind, profileId, currentRaw, usage);
     if (profileId !== profile.id) return Object.freeze([current]);
-    const declared = declaredChoices(kind);
+    const declared = declaredChoices(kind, usage);
     if (declared.some((choice) => choice.raw === currentRaw)) return declared;
     return Object.freeze([current, ...declared]);
 }
@@ -149,9 +169,12 @@ export function selectNativeReference(
     profileId: string | undefined,
     currentRaw: string,
     selectedRaw: string,
+    usage: NativeReferenceUsage = "generic",
 ): NativeReferenceChoice {
     if (profileId !== profile.id) throw new Error("Explicit Pocket reference context is required before selection.");
-    const selected = nativeReferenceChoices(kind, profileId, currentRaw).find((choice) => choice.raw === selectedRaw);
+    const selected = nativeReferenceChoices(kind, profileId, currentRaw, usage).find(
+        (choice) => choice.raw === selectedRaw,
+    );
     if (!selected?.available)
         throw new Error("Select a declared available native reference; unknown raw values are not replaced by NONE.");
     return selected;

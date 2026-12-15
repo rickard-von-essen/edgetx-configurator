@@ -12,8 +12,16 @@ import ModelNameExport from "./ModelNameExport.vue";
 import ModelNotesEditor from "./ModelNotesEditor.vue";
 import type { NotesEditorReview } from "./notesDraft";
 import type { NotesSelection } from "./notesDraft";
-import { POCKET_TIMER_EDITOR_MAX_SECONDS, TIMER_FIELDS, validateModelEditorEdits } from "./modelTimers";
+import { POCKET_TIMER_EDITOR_MAX_SECONDS, TIMER_FIELDS } from "./modelTimers";
 import NativeReferenceSelect from "../../components/NativeReferenceSelect.vue";
+import ModelInputsEditor from "./ModelInputsEditor.vue";
+import {
+    INPUT_EXPORT_GATE_REASON,
+    inputEditorValue,
+    inspectModelInputs,
+    isInputEditorPath,
+    validateModelDraftEditorEdits,
+} from "./modelInputs";
 
 const props = defineProps<{
     workspace: RawWorkspace;
@@ -33,6 +41,7 @@ const draft = shallowRef<ModelDraft>();
 const state = shallowRef<DraftState>();
 const input = ref("");
 const timerInputs = ref<Record<string, string>>({});
+const inputValues = ref<Record<string, string>>({});
 const notes = shallowRef<NotesEditorReview>();
 const notesResetRevision = ref(0);
 const notesBusy = ref(false);
@@ -63,10 +72,21 @@ const timers = computed(() => {
         runtime: draft.value!.scalarText(["timers", slot, "value"]),
     }));
 });
+const inputs = computed(() =>
+    draft.value && state.value ? inspectModelInputs(draft.value, props.profileId) : undefined,
+);
+const inputsPending = computed(() =>
+    Boolean(
+        inputs.value?.rows.some((row) =>
+            row.fields.some((field) => field.raw !== undefined && inputValues.value[field.inputKey] !== field.raw),
+        ),
+    ),
+);
 const modelPending = computed(() =>
     Boolean(
         draft.value &&
         (input.value !== currentName.value ||
+            inputsPending.value ||
             timers.value.some((timer) =>
                 timer.fields.some(
                     (field) => field.raw !== undefined && timerInputs.value[field.inputKey] !== field.raw,
@@ -76,8 +96,13 @@ const modelPending = computed(() =>
 );
 const pendingInput = computed(() => modelPending.value || Boolean(notes.value?.pending));
 const dirty = computed(() => Boolean(state.value?.dirty || pendingInput.value || notes.value?.dirty));
-const reviewToken = computed(() => JSON.stringify([input.value, timerInputs.value, notes.value?.revision]));
+const reviewToken = computed(() =>
+    JSON.stringify([input.value, timerInputs.value, inputValues.value, notes.value?.revision]),
+);
 const modelEdits = computed(() => (state.value && draft.value ? draft.value.edits() : []));
+const inputsExportBlocked = computed(
+    () => inputsPending.value || modelEdits.value.some((edit) => isInputEditorPath(edit.path)),
+);
 watch(
     reviewToken,
     () => {
@@ -125,6 +150,7 @@ watch(
             state.value = prepared.state();
             input.value = currentName.value;
             syncTimerInputs();
+            syncInputValues();
             originalName.value = currentName.value;
             status.value = "Clean RAM draft. Original workspace bytes and backups remain unchanged.";
         } catch (error) {
@@ -153,11 +179,19 @@ function syncTimerInputs() {
         ),
     );
 }
+function syncInputValues() {
+    inputValues.value = Object.fromEntries(
+        inputs.value?.rows.flatMap((row) =>
+            row.fields.flatMap((field) => (field.raw === undefined ? [] : [[field.inputKey, field.raw]])),
+        ) ?? [],
+    );
+}
 function sync(message: string) {
     if (!draft.value) return;
     state.value = draft.value.state();
     input.value = currentName.value;
     syncTimerInputs();
+    syncInputValues();
     errorMessage.value = "";
     status.value = message;
 }
@@ -182,13 +216,28 @@ function apply() {
                 edits.push({ path: ["timers", timer.slot, field.key], value });
             }
         }
+        for (const row of inputs.value?.rows ?? []) {
+            for (const field of row.fields) {
+                if (field.raw === undefined) continue;
+                const text = inputValues.value[field.inputKey]!;
+                if (text !== field.raw)
+                    edits.push({
+                        path: ["expoData", row.index, field.key],
+                        value: inputEditorValue(field.key, text),
+                    });
+            }
+        }
         const merged = new Map(draft.value.edits().map((edit) => [JSON.stringify(edit.path.map(String)), edit]));
         for (const edit of edits) merged.set(JSON.stringify(edit.path.map(String)), edit);
-        validateModelEditorEdits(inspectNativeYaml(draft.value.originalBytes(), { profileId: props.profileId }), [
-            ...merged.values(),
-        ]);
+        validateModelDraftEditorEdits(
+            inspectNativeYaml(draft.value.originalBytes(), { profileId: props.profileId }),
+            [...merged.values()],
+            props.profileId,
+        );
         draft.value.apply(edits);
-        sync("Name/timer command validated and applied atomically to the RAM draft only. Notes input is unchanged.");
+        sync(
+            "Name/timer/Inputs command validated and applied atomically to the RAM draft only. Notes input is unchanged.",
+        );
     } catch (error) {
         errorMessage.value = error instanceof Error ? error.message : "The draft command was rejected.";
         status.value = "Command rejected. The last valid draft and its undo/redo history are unchanged.";
@@ -214,6 +263,15 @@ function reset() {
         "Draft reset byte-for-byte to the immutable original. Model history, unapplied model text and notes selection/draft were cleared.",
     );
 }
+function commitCollection() {
+    if (props.busy || pendingInput.value || !collectionReviewed.value || inputsExportBlocked.value) {
+        errorMessage.value = inputsExportBlocked.value
+            ? INPUT_EXPORT_GATE_REASON
+            : "Apply pending text and review the collection command before committing.";
+        return;
+    }
+    emit("commit", { name: currentName.value, edits: modelEdits.value, notes: notes.value?.selection });
+}
 </script>
 
 <template>
@@ -221,9 +279,9 @@ function reset() {
         <h6 id="model-draft-heading" class="font-semibold">RAM-only model and notes draft</h6>
         <p>
             One draft, explicit Pocket context, {{ POCKET_2_12_4.modelNameLength }} supported monochrome characters
-            maximum. Invalid input is rejected, never truncated. Only the existing name and supported timer scalars can
-            change here. Reviewed native export is separate. Source writes, backup replacement and radio apply remain
-            disabled.
+            maximum. Invalid input is rejected, never truncated. Only the existing name, supported timer and initial
+            Inputs scalars can change here. Inputs remain RAM-only pending qualification. Reviewed native export is
+            separate. Source writes, backup replacement and radio apply remain disabled.
         </p>
         <p v-if="loading" role="status">Preparing a verification-only draft from captured bytes.</p>
         <template v-if="draft && state">
@@ -283,6 +341,13 @@ function reset() {
                     unless explicitly edited.
                 </p>
             </section>
+            <ModelInputsEditor
+                v-if="inputs"
+                v-model="inputValues"
+                :context="inputs"
+                :profile-id="profileId"
+                :busy="busy"
+            />
             <p aria-label="Model draft state">{{ dirty ? "Unsaved RAM draft / unapplied text" : "Clean RAM draft" }}</p>
             <p v-if="pendingInput">
                 Text is not applied. Apply or discard pending model/notes input before using undo/redo or export.
@@ -290,6 +355,9 @@ function reset() {
             <div class="flex flex-wrap gap-2">
                 <UButton :disabled="busy || !modelPending" @click="apply">Apply name to RAM draft</UButton>
                 <UButton :disabled="busy || !modelPending" @click="apply">Apply timers to RAM draft</UButton>
+                <UButton v-if="inputs?.editable" :disabled="busy || !modelPending" @click="apply"
+                    >Apply Inputs to RAM draft</UButton
+                >
                 <UButton
                     v-if="modelPending"
                     :disabled="busy"
@@ -301,7 +369,7 @@ function reset() {
                 <UButton :disabled="busy" @click="reset">Reset draft to original</UButton>
             </div>
             <p>
-                Either model Apply button validates all pending name/timer fields atomically; neither discards notes
+                Every model Apply button validates all pending name/timer/Inputs fields atomically; none discards notes
                 input.
             </p>
             <p>
@@ -362,7 +430,7 @@ function reset() {
                 @busy="notesBusy = $event"
             />
             <ModelNameExport
-                v-if="!collectionMode"
+                v-if="!collectionMode && !inputsExportBlocked"
                 :workspace="workspace"
                 :file="file"
                 :profile-id="profileId"
@@ -376,19 +444,27 @@ function reset() {
                 :busy="busy"
                 @busy="exportBusy = $event"
             />
-            <section v-else aria-label="Collection model commit" class="space-y-2">
+            <p v-if="inputsExportBlocked" role="status" aria-label="Inputs export qualification gate">
+                {{ INPUT_EXPORT_GATE_REASON }} Undo/reset Inputs or discard pending Inputs text to regain existing
+                qualified name/timer output; Inputs are never silently omitted.
+            </p>
+            <section v-if="collectionMode" aria-label="Collection model commit" class="space-y-2">
                 <p>
                     Apply pending inputs first. This commits only the reviewed name/timers and selected notes into one
                     reversible collection command. RF, receiver IDs and unknown fields stay unchanged. Native export is
                     separate in Model lifecycle.
                 </p>
                 <label class="block">
-                    <input v-model="collectionReviewed" type="checkbox" :disabled="busy || pendingInput" />
+                    <input
+                        v-model="collectionReviewed"
+                        type="checkbox"
+                        :disabled="busy || pendingInput || inputsExportBlocked"
+                    />
                     I reviewed model changes and notes association; keep original notes and RF identities.
                 </label>
                 <UButton
-                    :disabled="busy || pendingInput || !collectionReviewed"
-                    @click="emit('commit', { name: currentName, edits: modelEdits, notes: notes?.selection })"
+                    :disabled="busy || pendingInput || !collectionReviewed || inputsExportBlocked"
+                    @click="commitCollection"
                     >Apply reviewed model edits to collection</UButton
                 >
             </section>

@@ -4,6 +4,116 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { unzipSync } from "fflate";
 
+test("edits existing Inputs only in RAM with atomic notes/history and native export qualification gates", async ({
+    page,
+}) => {
+    const original =
+        readFileSync(new URL("../fixtures/pocket-2.12.4/native/MODELS/model07.yml", import.meta.url), "utf8") +
+        "\r\ntimers:\r\n  0:\r\n    start: 0030\r\n    mode: ON\r\n    swtch: NONE\r\n    value: -7\r\n";
+    await page.goto("/");
+    await page.getByLabel("Select files or archives").setInputFiles([
+        { name: "model07.yml", mimeType: "application/yaml", buffer: Buffer.from(original) },
+        { name: "Trainer.txt", mimeType: "text/plain", buffer: Buffer.from("Original\r\nnotes\r\n") },
+    ]);
+    await page.getByRole("button", { name: "Models", exact: true }).click();
+    await page.getByLabel("Model format context").selectOption("pocket-elrs-2.12.4");
+    await page.getByRole("button", { name: "Inspect model file model07.yml" }).click();
+    await page.getByRole("button", { name: "Start RAM-only model draft" }).click();
+    await expect(page.getByLabel("Existing Inputs RAM editor")).toContainText("captured channel 0 (display I1)");
+    await expect(page.locator("#draft-input-0-chn")).toHaveCount(0);
+    await expect(page.locator('#draft-input-0-srcRaw-picker option[value="I0"]')).toHaveCount(0);
+    await page.getByRole("checkbox", { name: /I reviewed notes\/checklist associations/ }).check();
+    await page.getByRole("checkbox", { name: /I will save into a new empty offline folder/ }).check();
+    await page.getByRole("button", { name: "Prepare native model file" }).click();
+    await expect(page.getByLabel("Prepared native model file")).toBeVisible();
+    await page.getByLabel("Notes source", { exact: true }).selectOption("1");
+    const notes = page.getByLabel("Notes text (2048 UTF-8 bytes maximum)", { exact: true });
+    await notes.fill("Pending notes");
+    await page.getByLabel("Draft model name", { exact: true }).fill("InputTest");
+    await page.getByLabel("Input line 0: source choices", { exact: true }).selectOption("Ele");
+    await page.locator("#draft-input-0-weight").fill("75");
+    await page.locator("#draft-input-0-flightModes").fill("001000000");
+    await page.locator("#draft-timer-0-start").fill("");
+    await expect(page.getByLabel("Inputs export qualification gate")).toContainText("no partial output");
+    await expect(page.getByRole("button", { name: "Prepare native model file" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Apply Inputs to RAM draft", exact: true }).click();
+    await expect(page.getByRole("alert")).toContainText("enter an integer");
+    await expect(page.getByRole("table", { name: "Draft semantic changes" })).not.toContainText("InputTest");
+    await page.locator("#draft-timer-0-start").fill("90");
+    await page.getByRole("button", { name: "Apply timers to RAM draft", exact: true }).click();
+    await expect(page.getByRole("table", { name: "Draft semantic changes" })).toContainText("expoData");
+    await expect(notes).toHaveValue("Pending notes");
+    await expect(page.getByRole("button", { name: "Download native model file" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Undo draft command" })).toBeDisabled();
+    await page.getByRole("button", { name: "Apply notes to RAM draft" }).click();
+    await page.getByRole("button", { name: "Undo draft command" }).click();
+    await expect(page.locator("#draft-input-0-srcRaw")).toHaveValue("Ail");
+    await expect(page.locator("#draft-input-0-weight")).toHaveValue("100");
+    await expect(page.getByRole("button", { name: "Prepare native model file" })).toBeVisible();
+    await page.getByRole("button", { name: "Redo draft command" }).click();
+    await expect(page.getByRole("button", { name: "Prepare native model file" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Inventory", exact: true }).click();
+    await page.getByRole("button", { name: "Keep model draft" }).click();
+    await expect(page.locator("#draft-input-0-weight")).toHaveValue("75");
+    await page.getByRole("button", { name: "Reset draft to original" }).click();
+    await expect(page.getByLabel("Model draft state")).toContainText("Clean RAM draft");
+    await page.getByRole("button", { name: "Inventory", exact: true }).click();
+    const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("button", { name: "Download model07.yml", exact: true }).click(),
+    ]);
+    const path = await download.path();
+    if (!path) throw new Error("Missing unchanged Inputs source download");
+    expect(readFileSync(path, "utf8")).toBe(original);
+});
+
+test("rejects pending Inputs sources/rates/masks and unsupported order without defaults or history mutation", async ({
+    page,
+}) => {
+    const head = "semver: 2.12.4\nheader:\n  name: Trainer\n";
+    const row = (channel: number) =>
+        ` -\n   mode: 3\n   chn: ${channel}\n   srcRaw: Ail\n   weight: 100\n   offset: 0\n   swtch: NONE\n   flightModes: 000000000\n`;
+    async function open(original: string) {
+        await page.goto("/");
+        await page
+            .getByLabel("Select files or archives")
+            .setInputFiles({ name: "model07.yml", mimeType: "application/yaml", buffer: Buffer.from(original) });
+        await page.getByRole("button", { name: "Models", exact: true }).click();
+        await page.getByLabel("Model format context").selectOption("pocket-elrs-2.12.4");
+        await page.getByRole("button", { name: "Inspect model file model07.yml" }).click();
+        await page.getByRole("button", { name: "Start RAM-only model draft" }).click();
+    }
+    await open(head + "expoData:\n" + row(0));
+    await page.locator("#draft-input-0-srcRaw").fill("I0");
+    await page.getByRole("button", { name: "Apply Inputs to RAM draft", exact: true }).click();
+    await expect(page.getByRole("alert")).toContainText("outside the pinned Inputs context");
+    await expect(page.locator("#draft-input-0-srcRaw")).toHaveValue("I0");
+    await expect(page.getByRole("table", { name: "Draft semantic changes" })).not.toContainText("expoData");
+    await page.locator("#draft-input-0-srcRaw").fill("Ail");
+    await page.locator("#draft-input-0-weight").fill("101");
+    await page.getByRole("button", { name: "Apply Inputs to RAM draft", exact: true }).click();
+    await expect(page.getByRole("alert")).toContainText("within +/-100");
+    await page.locator("#draft-input-0-weight").fill("100");
+    await page.locator("#draft-input-0-flightModes").fill("0000");
+    await page.getByRole("button", { name: "Apply Inputs to RAM draft", exact: true }).click();
+    await expect(page.getByRole("alert")).toContainText("9 ordered binary");
+    await page.getByRole("button", { name: "Discard unapplied text" }).click();
+    await expect(page.getByLabel("Model draft state")).toContainText("Clean RAM draft");
+    const original = head + "expoData:\n" + row(1) + row(0);
+    await open(original);
+    await expect(page.getByLabel("Inputs editing limitations")).toContainText("no remapping or sorting");
+    await expect(page.locator("#draft-input-0-weight")).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Apply Inputs to RAM draft", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Inventory", exact: true }).click();
+    const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("button", { name: "Download model07.yml", exact: true }).click(),
+    ]);
+    const path = await download.path();
+    if (!path) throw new Error("Missing original unsupported-order download");
+    expect(readFileSync(path, "utf8")).toBe(original);
+});
+
 test("inspects typed native sources and raw unavailable curve/telemetry values read-only without rewriting downloads", async ({
     page,
 }) => {

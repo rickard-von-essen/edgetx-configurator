@@ -6,6 +6,19 @@ import { POCKET_2_12_4 } from "../../src/domain/edgetx/profile";
 enableAutoUnmount(afterEach);
 const base = { id: "native-test", label: "Native reference", profileId: POCKET_2_12_4.id };
 describe("typed native reference picker", () => {
+    it("rejects a forged virtual-input source choice in Inputs context even though generic grammar accepts it", async () => {
+        const wrapper = mount(NativeReferenceSelect, {
+            props: { ...base, kind: "source", modelValue: "Ail", usage: "input-source" },
+        });
+        expect(wrapper.find('option[value="I0"]').exists()).toBe(false);
+        const option = document.createElement("option");
+        option.value = "I0";
+        wrapper.get("select").element.append(option);
+        await wrapper.get("select").setValue("I0");
+        expect(wrapper.emitted("update:modelValue")).toBeUndefined();
+        expect(wrapper.get('[role="alert"]').text()).toContain("declared available");
+        expect(wrapper.get<HTMLSelectElement>("select").element.value).toBe("Ail");
+    });
     it("emits exact source tokens with explicit native index/inversion labels", async () => {
         const wrapper = mount(NativeReferenceSelect, { props: { ...base, kind: "source", modelValue: "I0" } });
         expect(wrapper.get("select").attributes("aria-describedby")).toBe("native-test-description");

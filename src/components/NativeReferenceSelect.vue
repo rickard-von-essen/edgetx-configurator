@@ -2,7 +2,11 @@
 import { computed, ref, watch } from "vue";
 import { POCKET_2_12_4 } from "../domain/edgetx/profile";
 import { nativeReferenceChoices, nativeReferenceView, selectNativeReference } from "../domain/edgetx/referenceOptions";
-import type { NativeReferenceChoice, NativeReferenceKind } from "../domain/edgetx/referenceOptions";
+import type {
+    NativeReferenceChoice,
+    NativeReferenceKind,
+    NativeReferenceUsage,
+} from "../domain/edgetx/referenceOptions";
 
 const props = defineProps<{
     id: string;
@@ -12,12 +16,15 @@ const props = defineProps<{
     profileId?: string;
     disabled?: boolean;
     readOnly?: boolean;
+    usage?: NativeReferenceUsage;
 }>();
 const emit = defineEmits<{ "update:modelValue": [value: string] }>();
 const errorMessage = ref("");
-const current = computed(() => nativeReferenceView(props.kind, props.profileId, props.modelValue));
+const current = computed(() => nativeReferenceView(props.kind, props.profileId, props.modelValue, props.usage));
 const choices = computed(() =>
-    props.readOnly ? [current.value] : nativeReferenceChoices(props.kind, props.profileId, props.modelValue),
+    props.readOnly
+        ? [current.value]
+        : nativeReferenceChoices(props.kind, props.profileId, props.modelValue, props.usage),
 );
 const groups = computed(() => {
     const result = new Map<string, NativeReferenceChoice[]>();
@@ -29,7 +36,7 @@ const groups = computed(() => {
     return [...result].map(([name, options]) => ({ name, options }));
 });
 const unavailable = computed(() => props.disabled || props.readOnly || props.profileId !== POCKET_2_12_4.id);
-watch([() => props.modelValue, () => props.profileId, () => props.kind], () => {
+watch([() => props.modelValue, () => props.profileId, () => props.kind, () => props.usage], () => {
     errorMessage.value = "";
 });
 function display(value: string) {
@@ -41,7 +48,7 @@ function change(event: Event) {
         if (!(input instanceof HTMLSelectElement)) throw new Error("The native reference selector is unavailable.");
         if (unavailable.value)
             throw new Error("Reference selection is read-only, busy or has no qualified Pocket context.");
-        const selected = selectNativeReference(props.kind, props.profileId, props.modelValue, input.value);
+        const selected = selectNativeReference(props.kind, props.profileId, props.modelValue, input.value, props.usage);
         errorMessage.value = "";
         if (selected.raw !== props.modelValue) emit("update:modelValue", selected.raw);
     } catch (error) {

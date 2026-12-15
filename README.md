@@ -11,6 +11,7 @@ and directory access, RAM-only raw workspaces, backup scope/inventory review,
 ZIP export, verified read-only restore previews, new-folder offline restoration
 and manual-extraction output, read-only model browsing, reversible RAM-only
 model/timer drafts, typed Pocket reference inspection and timer-trigger pickers,
+an initial existing-line Inputs RAM editor with native export still gated,
 bounded plain-text notes editing, reviewed native model
 and model/notes bundle export, bounded existing Companion `.etx` inspection
 and reviewed native archive export qualified with matching Companion,
@@ -79,36 +80,38 @@ include required system libraries. Chromium-only checks remain available with
 
 ### Commands
 
-| Purpose                                           | Command                                                                                          |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Start development server with HMR                 | `npm run dev`                                                                                    |
-| Build static output in `dist/`                    | `npm run build`                                                                                  |
-| Preview built output                              | `npm run preview`                                                                                |
-| Check application, test, and configuration types  | `npm run typecheck`                                                                              |
-| Lint / fix lint issues                            | `npm run lint` / `npm run lint:fix`                                                              |
-| Check / apply formatting                          | `npm run format:check` / `npm run format`                                                        |
-| Run unit/component tests once / watch             | `npm test` / `npm run test:watch`                                                                |
-| Run one unit-test file                            | `npm test -- tests/unit/AppShell.test.ts`                                                        |
-| Run one named unit test                           | `npm test -- tests/unit/AppShell.test.ts -t "updates the heading"`                               |
-| Build and run Chromium/Firefox/WebKit smoke tests | `npm run test:smoke`                                                                             |
-| Run one smoke-test file                           | `npm run test:smoke -- tests/smoke/app.spec.ts`                                                  |
-| Run one browser project                           | `npm run test:smoke -- --project chromium`                                                       |
-| Generate test-only codec verification artifacts   | `npm run codec:fixtures`                                                                         |
-| Compare matching-Companion model exports          | `npm run codec:compare -- "/path/to/private-exports"`                                            |
-| Generate name-only export qualification files     | `npm run model:export:fixtures`                                                                  |
-| Compare matching-Companion name-only reexports    | `npm run model:export:compare -- "/path/to/private-exports"`                                     |
-| Generate native ETX qualification cases           | `npm run companion:fixtures`                                                                     |
-| Compare actual Companion ETX reexports            | `npm run companion:compare -- "/absolute/path/to/private-exports"`                               |
-| Generate model lifecycle qualification cases      | `npm run lifecycle:fixtures`                                                                     |
-| Compare actual Companion lifecycle reexports      | `npm run lifecycle:compare -- "/absolute/path/to/private-exports"`                               |
-| Reviewed file-operation and recovery unit tests   | `npm test -- tests/unit/Operations.test.ts`                                                      |
-| Synthetic native recovery browser checks          | `npm run test:smoke -- tests/smoke/operations.spec.ts --project chromium --workers=1`            |
-| Models-only restore domain and UI tests           | `npm test -- tests/unit/ModelApply.test.ts tests/unit/ModelApplyUi.test.ts`                      |
-| Models-only restore browser checks                | `npm run test:smoke -- tests/smoke/model-apply.spec.ts --workers=1`                              |
-| Protected settings domain and UI tests            | `npm test -- tests/unit/RadioSettingsRestore.test.ts tests/unit/RadioSettingsRestoreUi.test.ts`  |
-| Protected settings browser checks                 | `npm run test:smoke -- tests/smoke/radio-settings.spec.ts --workers=1`                           |
-| Typed reference options and picker tests          | `npm test -- tests/unit/NativeReferenceOptions.test.ts tests/unit/NativeReferenceSelect.test.ts` |
-| Reference inspection and timer integration tests  | `npm test -- tests/unit/ModelBrowser.test.ts tests/unit/TimerNotesUi.test.ts`                    |
+| Purpose                                            | Command                                                                                          |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Start development server with HMR                  | `npm run dev`                                                                                    |
+| Build static output in `dist/`                     | `npm run build`                                                                                  |
+| Preview built output                               | `npm run preview`                                                                                |
+| Check application, test, and configuration types   | `npm run typecheck`                                                                              |
+| Lint / fix lint issues                             | `npm run lint` / `npm run lint:fix`                                                              |
+| Check / apply formatting                           | `npm run format:check` / `npm run format`                                                        |
+| Run unit/component tests once / watch              | `npm test` / `npm run test:watch`                                                                |
+| Run one unit-test file                             | `npm test -- tests/unit/AppShell.test.ts`                                                        |
+| Run one named unit test                            | `npm test -- tests/unit/AppShell.test.ts -t "updates the heading"`                               |
+| Build and run Chromium/Firefox/WebKit smoke tests  | `npm run test:smoke`                                                                             |
+| Run one smoke-test file                            | `npm run test:smoke -- tests/smoke/app.spec.ts`                                                  |
+| Run one browser project                            | `npm run test:smoke -- --project chromium`                                                       |
+| Generate test-only codec verification artifacts    | `npm run codec:fixtures`                                                                         |
+| Compare matching-Companion model exports           | `npm run codec:compare -- "/path/to/private-exports"`                                            |
+| Generate name-only export qualification files      | `npm run model:export:fixtures`                                                                  |
+| Compare matching-Companion name-only reexports     | `npm run model:export:compare -- "/path/to/private-exports"`                                     |
+| Generate native ETX qualification cases            | `npm run companion:fixtures`                                                                     |
+| Compare actual Companion ETX reexports             | `npm run companion:compare -- "/absolute/path/to/private-exports"`                               |
+| Generate model lifecycle qualification cases       | `npm run lifecycle:fixtures`                                                                     |
+| Compare actual Companion lifecycle reexports       | `npm run lifecycle:compare -- "/absolute/path/to/private-exports"`                               |
+| Reviewed file-operation and recovery unit tests    | `npm test -- tests/unit/Operations.test.ts`                                                      |
+| Synthetic native recovery browser checks           | `npm run test:smoke -- tests/smoke/operations.spec.ts --project chromium --workers=1`            |
+| Models-only restore domain and UI tests            | `npm test -- tests/unit/ModelApply.test.ts tests/unit/ModelApplyUi.test.ts`                      |
+| Models-only restore browser checks                 | `npm run test:smoke -- tests/smoke/model-apply.spec.ts --workers=1`                              |
+| Protected settings domain and UI tests             | `npm test -- tests/unit/RadioSettingsRestore.test.ts tests/unit/RadioSettingsRestoreUi.test.ts`  |
+| Protected settings browser checks                  | `npm run test:smoke -- tests/smoke/radio-settings.spec.ts --workers=1`                           |
+| Typed reference options and picker tests           | `npm test -- tests/unit/NativeReferenceOptions.test.ts tests/unit/NativeReferenceSelect.test.ts` |
+| Reference inspection and timer integration tests   | `npm test -- tests/unit/ModelBrowser.test.ts tests/unit/TimerNotesUi.test.ts`                    |
+| Existing Inputs RAM domain and UI tests            | `npm test -- tests/unit/ModelInputs.test.ts tests/unit/ModelInputsUi.test.ts`                    |
+| Generate test-only Inputs qualification candidates | `npm run inputs:fixtures`                                                                        |
 
 Development serves `http://127.0.0.1:5173`; preview serves
 `http://127.0.0.1:4173`. Ports are strict: stop the process occupying the port
@@ -480,8 +483,8 @@ This is verification-only experimentation, not a native-file export or a radio w
    filename, byte sizes, enclosing changed byte offsets and original/draft scalar
    tokens in **Draft file review**. Offsets are zero-based and end-exclusive.
    A general enclosing span can contain unchanged bytes between separate edits;
-   E04 extends this UI to supported existing timer scalars and separate notes.
-3. Use **Undo draft command** / **Redo draft command**. One applied name/timer batch is one
+   E04 adds existing timers/notes; the initial C02 slice adds supported existing Inputs scalars in RAM only.
+3. Use **Undo draft command** / **Redo draft command**. One applied name/timer/Inputs batch is one
    command. At most **100 undo steps** are retained, with a visible discarded-step
    count when full; the immutable original is never dropped. A valid new command
    after undo discards the redo branch; rejected and semantic no-op commands do not.
@@ -627,7 +630,7 @@ announcement flags are `0/1`.
 New start edits use the pinned Pocket on-radio editor's **0..32399 seconds**
 range. The existing codec's 0..86399 range is unchanged, so previously supported
 larger values survive unchanged. Blank numeric input is not zero. Either model
-Apply button validates **all pending name/timer fields atomically**. It does not
+Apply button validates **all pending name/timer/Inputs fields atomically**. It does not
 discard pending notes text. Changing a mode or announcement never resets a
 trigger, countdown start or saved runtime `value`; runtime is always read-only.
 These mappings follow the pinned [timer serializer](https://github.com/EdgeTX/edgetx/blob/def35ad324896b45d6607d4778536b1bc5360d20/companion/src/firmwares/edgetx/yaml_modeldata.cpp)
@@ -1220,12 +1223,13 @@ remain visible as unavailable; they never become `NONE`. Unsupported profile,
 busy/read-only state or a forged non-catalog choice cannot emit a typed edit.
 The retained raw input still supports explicit entry and normal validation.
 
-Either existing model Apply button validates all pending name/timer inputs
+Every model Apply button validates all pending name/timer/Inputs inputs
 atomically. Timer selections preserve notes input, undo/redo history, dirty
 source/profile/view guards and reviewed export invalidation. No-op keeps exact
 original spelling/bytes. Native exports still accept only the existing
-name/timer whitelist and require the same notes/offline review. Inputs/Mixes/
-Outputs editing and curve/telemetry mapping remain future milestones; hardware
+name/timer whitelist and require the same notes/offline review. The initial
+C02 RAM slice below does not widen exports. Broader Inputs/Mixes/Outputs editing
+and curve/telemetry mapping remain future milestones; hardware
 R04 qualification and public writes remain blocked.
 
 ```sh
@@ -1241,6 +1245,87 @@ bounded read-only inspection, timer atomic history/notes/export guards and
 unchanged originals. Chromium, Firefox and WebKit exercise typed timer choices,
 exact reviewed exports and read-only reference/download workflows; unrelated
 native-picker/beforeunload limitations remain explicit skips.
+
+### Initial existing-line Inputs RAM editor (C02)
+
+This is a **first C02 slice**, not the complete ordered Inputs milestone or a
+qualified native Inputs exporter. In a qualified Pocket ELRS/v2.12.4 model draft,
+**Existing Inputs (RAM only)** reviews the captured `expoData` sequence.
+Only existing `srcRaw`, `weight`, `offset`, `swtch` and `flightModes` scalars
+can change. Curves, channel assignments, line order, modes, trim, scale, names
+and all unowned bytes remain exact. No insertion, copy/move/delete, renumbering,
+default creation, hidden source-change trim/scale reset or simulation is added.
+
+The sequence must contain 1..64 existing mappings, with active modes 1..3 and
+captured channels 0..31 in nondecreasing native order. No AETR or other channel
+order is invented from the selected profile. Missing, invalid, map, oversized,
+unsupported source or out-of-order structures stay read-only; the existing
+codec can reject the model before a draft starts. Missing editable fields remain
+explicit and are never inserted. Other qualified name/timer workflows are not
+widened or silently repaired.
+
+The source/switch pickers reuse C01 with pinned **Inputs source context**:
+input sources exclude `NONE` and virtual `I0`..`I31` references, while the
+already qualified control/channel/trainer/logical/GVar families retain native
+meaning. Weight/offset accept literal **-100..100 percent** or qualified native
+source references; their source context excludes `NONE` but can include virtual
+Inputs. Telemetry, scripts, trims and other unqualified mappings are not guessed.
+Profile-declared grammar still does not prove actual model/hardware availability.
+These filters follow the pinned
+[Companion Inputs dialog](https://github.com/EdgeTX/edgetx/blob/def35ad324896b45d6607d4778536b1bc5360d20/companion/src/modeledit/expodialog.cpp)
+and [source groups](https://github.com/EdgeTX/edgetx/blob/def35ad324896b45d6607d4778536b1bc5360d20/companion/src/firmwares/rawsource.h).
+
+The activation switch retains the existing native switch grammar. Flight-mode
+masks are exactly nine ordered binary characters: **1 disables the mode**,
+with FM0 first. Raw field entry remains available; invalid text, unsupported
+references and malformed masks are rejected without padding, truncation or
+`NONE` fallback. Curves/trim/scale are displayed as retained raw metadata, not
+qualified for new editing or automatic source-change side effects.
+
+**Apply Inputs to RAM draft** and both existing model Apply buttons validate
+all pending name/timer/Inputs fields atomically. They preserve notes input,
+100-step history, redo/no-op behavior, root dirty/busy/discard guards and original
+downloads. Undo/reset/discard restores the last validated values or original
+bytes; no filesystem or radio write occurs.
+
+**Pending or applied Inputs changes block native model/bundle/Companion export
+and collection commits.** Prepared output is released, not exported without
+the Inputs changes. The public name/timer export whitelist remains unchanged
+and rejects Inputs paths independently of UI gates. A forced collection click
+also cannot commit them. Undo/reset Inputs, or explicitly discard pending
+Inputs text, to regain existing qualified output once no Inputs changes remain.
+This is not permission to omit changed Inputs from a partial export.
+
+```sh
+npm test -- tests/unit/ModelInputs.test.ts tests/unit/ModelInputsUi.test.ts
+npm test -- tests/unit/ModelInputs.test.ts -t "patches only selected existing scalars"
+npm run test:smoke -- tests/smoke/models.spec.ts --workers=1
+npm run inputs:fixtures
+```
+
+Run `inputs:fixtures` **after browser tests**, which clear ignored `test-results`.
+The script verifies curated fingerprints, exercises the actual RAM engine and
+creates four baseline/edited native/Companion-origin `.etx` candidates plus
+model YAML and `expected.json` under `test-results/c02-inputs/`.
+Channel/order/curve/trim/scale metadata stays exact. Edited cases include line-0
+source Ele, 75 percent weight, -10 offset, SB0 activation, FM2-disabled mask,
+and line-1 `gv(0)` weight reference. These are **generated candidates, not
+actual Companion reexports or proof of compatibility**.
+
+Never deploy these files: radio settings contain synthetic calibration and
+cleared identities. Future qualification requires actual Companion **2.12.4**
+opening without warnings, matching ordered channel/source/rate/activation and
+preserved metadata display, and real model reexports retained privately outside
+the repository under the names in `expected.json`. Actual comparison and a
+separate reviewed export-ownership change are still required; generating cases
+or passing CI does not enable native Inputs export.
+
+Focused domain/UI and Chromium/Firefox/WebKit checks cover standalone Inputs
+commands, atomic failure, contextual sources, bounds/masks, byte/order
+preservation, notes/history/root guards, native/collection blocking and unchanged
+downloads. **The full C02 milestone remains pending** for actual matching-
+Companion qualification and broader ordered-line/curve operations. R04 hardware
+qualification and public radio writes remain blocked.
 
 ### Native YAML scalar codec (F04)
 

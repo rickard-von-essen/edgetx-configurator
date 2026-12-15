@@ -9,6 +9,21 @@ import {
 
 const profileId = POCKET_2_12_4.id;
 describe("qualified native reference options", () => {
+    it("uses pinned Inputs source filters without changing generic or percent-source contexts", () => {
+        const inputs = nativeReferenceChoices("source", profileId, "Ail", "input-source")
+            .filter((choice) => choice.available)
+            .map((choice) => choice.raw);
+        expect(inputs).not.toContain("NONE");
+        expect(inputs).not.toContain("I0");
+        expect(inputs).not.toContain("!I31");
+        expect(inputs).toEqual(expect.arrayContaining(["Ele", "gv(0)", "ch(0)", "tr(0)", "SA", "ls(1)"]));
+        expect(selectNativeReference("source", profileId, "Ail", "I0").available).toBe(true);
+        expect(() => selectNativeReference("source", profileId, "Ail", "I0", "input-source")).toThrow(
+            "declared available",
+        );
+        expect(selectNativeReference("source", profileId, "gv(0)", "I0", "input-percent").available).toBe(true);
+        expect(() => selectNativeReference("source", profileId, "gv(0)", "NONE", "input-percent")).toThrow();
+    });
     it("offers only declared Pocket controls/positions and bounded index families without generic-radio defaults", () => {
         const sources = nativeReferenceChoices("source", profileId, "NONE").map((choice) => choice.raw);
         const switches = nativeReferenceChoices("switch", profileId, "NONE").map((choice) => choice.raw);
