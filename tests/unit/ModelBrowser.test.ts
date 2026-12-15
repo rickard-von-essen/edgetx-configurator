@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { enableAutoUnmount, mount } from "@vue/test-utils";
 import { browseModels, inspectModelFile } from "../../src/features/models/catalogue";
 import ModelBrowser from "../../src/features/models/ModelBrowser.vue";
+import ModelReferenceInspection from "../../src/features/models/ModelReferenceInspection.vue";
 import { captureWorkspace } from "../../src/features/workspaces/workspace";
 import { inspectNativeYaml } from "../../src/domain/edgetx/nativeYaml";
 import { replaceRadioChecksum } from "../../src/domain/edgetx/checksum";
@@ -72,6 +73,84 @@ async function source(radioData: BlobPart = radio) {
 }
 
 describe("read-only native model browsing", () => {
+    it("keeps bounded reference rows visible with truncation notices and retains the complete original raw value", async () => {
+        const raw = "z".repeat(300);
+        const original =
+            `semver: 2.12.4\nheader:\n  name: Trainer\nmixData:\n  0:\n    srcRaw: I0\ncurves:\n  0:\n    name: ${raw}\nfuture:\n` +
+            Array.from({ length: 505 }, (_, index) => `  key${index}: keep\n`).join("");
+        const workspace = await captureWorkspace({
+            kind: "files",
+            name: "Bounded references",
+            files: [memoryFile("model07.yml", [original])],
+        });
+        const file = workspace.entries[0];
+        if (file?.kind !== "file") throw new Error("Missing model");
+        const details = await inspectModelFile(file, POCKET_2_12_4.id);
+        expect(details.scalarLimitReached).toBe(true);
+        expect(details.references.find((row) => row.kind === "curve")?.raw).toBe(raw);
+        const wrapper = mount(ModelReferenceInspection, {
+            props: {
+                rows: details.references,
+                profileId: POCKET_2_12_4.id,
+                prefix: "bounded",
+                scalarLimitReached: details.scalarLimitReached,
+            },
+        });
+        expect(wrapper.get('[aria-label="Native reference semantics"]').text()).toContain("Input 1");
+        expect(wrapper.text()).toContain("first 500 scalar fields");
+        expect(wrapper.text()).toContain("[display truncated; original retained]");
+        expect(details.file.data).toBe(file.data);
+    });
+    it("shows raw unavailable curve/telemetry and source semantics without enabling edits or losing original values", async () => {
+        const original =
+            model.replace("srcRaw: I0", "srcRaw: future(001)") +
+            "curves:\n  0:\n    name: <b>raw</b>\ntelemetrySensors:\n  0:\n    unit: future-unit\n";
+        const workspace = await captureWorkspace({
+            kind: "files",
+            name: "References",
+            files: [memoryFile("model07.yml", [original])],
+        });
+        const file = workspace.entries[0];
+        if (file?.kind !== "file") throw new Error("Missing model");
+        const details = await inspectModelFile(file, POCKET_2_12_4.id);
+        expect(details.draftEligible).toBe(false);
+        expect(details.references).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ raw: "Ail", kind: "source", available: true }),
+                expect.objectContaining({ raw: "future(001)", kind: "source", available: false }),
+                expect.objectContaining({ raw: "<b>raw</b>", kind: "curve", available: false }),
+                expect.objectContaining({ raw: "future-unit", kind: "telemetry", unit: "unqualified" }),
+            ]),
+        );
+        const wrapper = mount(ModelBrowser, {
+            props: { workspace, busy: false },
+            global: { stubs: { UButton: { template: "<button><slot /></button>" } } },
+        });
+        await vi.waitFor(() =>
+            expect(wrapper.find('[aria-label="Inspect model file model07.yml"]').exists()).toBe(true),
+        );
+        await wrapper.get('[aria-label="Inspect model file model07.yml"]').trigger("click");
+        await vi.waitFor(() => expect(wrapper.find('[aria-label="Native reference semantics"]').exists()).toBe(true));
+        expect(wrapper.get('[aria-label="Native reference semantics"]').text()).toContain("future(001)");
+        expect(wrapper.get('[aria-label="Native reference semantics"]').text()).toContain("<b>raw</b>");
+        expect(wrapper.find('[aria-label="Native reference semantics"] b').exists()).toBe(false);
+        expect(
+            wrapper.get<HTMLSelectElement>('[aria-label="Native reference semantics"] select').attributes("disabled"),
+        ).toBeDefined();
+        expect(details.file.data).toBe(file.data);
+        const unknown = await inspectModelFile(file, "");
+        expect(unknown.references.every((row) => !row.available)).toBe(true);
+        const future = await captureWorkspace({
+            kind: "files",
+            name: "Future references",
+            files: [memoryFile("model07.yml", [original.replace("2.12.4", "2.13.0")])],
+        });
+        const futureFile = future.entries[0];
+        if (futureFile?.kind !== "file") throw new Error("Missing model");
+        expect((await inspectModelFile(futureFile, POCKET_2_12_4.id)).references.every((row) => !row.available)).toBe(
+            true,
+        );
+    });
     it("keeps filenames, indices, names, module IDs, labels, invalid and unsupported files distinct without auto-targeting", async () => {
         const workspace = await source();
         const result = await browseModels(workspace);

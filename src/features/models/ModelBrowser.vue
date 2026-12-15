@@ -6,6 +6,7 @@ import { POCKET_2_12_4 } from "../../domain/edgetx/profile";
 import { browseModels, inspectModelFile } from "./catalogue";
 import type { ModelCatalogue, ModelRow } from "./catalogue";
 import ModelDraftPanel from "./ModelDraftPanel.vue";
+import ModelReferenceInspection from "./ModelReferenceInspection.vue";
 import type { DraftGuardState } from "./modelDraft";
 import { qualifyEtx } from "../companion/document";
 
@@ -307,6 +308,12 @@ function selectModel(id: number) {
             <p v-if="detail.scalarLimitReached">
                 Only the first 500 scalar fields are displayed; additional data remains unchanged in the original file.
             </p>
+            <ModelReferenceInspection
+                :rows="detail.references"
+                :profile-id="detail.version === POCKET_2_12_4.version ? profileId : undefined"
+                :prefix="`model-${detail.file.id}`"
+                :scalar-limit-reached="detail.scalarLimitReached"
+            />
             <p>
                 Labels/list files are raw organization declarations, not a supported color-radio profile or reordering
                 instruction. Unknown fields are included below. Text over 256 characters is explicitly marked as

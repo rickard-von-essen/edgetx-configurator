@@ -4,6 +4,102 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { unzipSync } from "fflate";
 
+test("inspects typed native sources and raw unavailable curve/telemetry values read-only without rewriting downloads", async ({
+    page,
+}) => {
+    const original =
+        "semver: 2.12.4\nheader:\n  name: Trainer\nmixData:\n  0:\n    srcRaw: I0\n    weight: gv(8)\n  1:\n    srcRaw: future(001)\ncurves:\n  0:\n    name: <b>raw</b>\ntelemetrySensors:\n  0:\n    unit: future-unit\n";
+    await page.goto("/");
+    await page
+        .getByLabel("Select files or archives")
+        .setInputFiles({ name: "model07.yml", mimeType: "application/yaml", buffer: Buffer.from(original) });
+    await page.getByRole("button", { name: "Models", exact: true }).click();
+    await page.getByRole("button", { name: "Inspect model file model07.yml" }).click();
+    let references = page.getByRole("table", { name: "Native reference semantics" });
+    await expect(references).toContainText("Explicit Pocket");
+    await expect(references).toContainText("future(001)");
+    await page.getByLabel("Model format context").selectOption("pocket-elrs-2.12.4");
+    await page.getByRole("button", { name: "Inspect model file model07.yml" }).click();
+    references = page.getByRole("table", { name: "Native reference semantics" });
+    await expect(references).toContainText("Input 1");
+    await expect(references).toContainText("zero-based index 0");
+    await expect(references).toContainText("GV 9");
+    await expect(references).toContainText("Unavailable raw token");
+    await expect(references).toContainText("<b>raw</b>");
+    await expect(references).toContainText("future-unit");
+    await expect(references.locator("b")).toHaveCount(0);
+    for (const picker of await references.locator("select").all()) await expect(picker).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Start RAM-only model draft" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Inventory", exact: true }).click();
+    const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("button", { name: "Download model07.yml", exact: true }).click(),
+    ]);
+    const path = await download.path();
+    if (!path) throw new Error("Missing unchanged reference-source download");
+    expect(readFileSync(path, "utf8")).toBe(original);
+});
+
+test("selects typed timer switches with legacy no-op, atomic undo/export and root dirty guards intact", async ({
+    page,
+}) => {
+    const original =
+        "# C01\r\nsemver: 2.12.4\r\nheader:\r\n  name: Trainer\r\ntimers:\r\n  0:\r\n    start: 0030\r\n    mode: ON\r\n    swtch: \\!SB0\r\n    value: -7\r\nfuture: 00100\r\n";
+    await page.goto("/");
+    await page
+        .getByLabel("Select files or archives")
+        .setInputFiles({ name: "model07.yml", mimeType: "application/yaml", buffer: Buffer.from(original) });
+    await page.getByRole("button", { name: "Models", exact: true }).click();
+    await page.getByLabel("Model format context").selectOption("pocket-elrs-2.12.4");
+    await page.getByRole("button", { name: "Inspect model file model07.yml" }).click();
+    await page.getByRole("button", { name: "Start RAM-only model draft" }).click();
+    const picker = page.getByLabel("Timer 1 trigger: qualified native switch choices", { exact: true });
+    await expect(picker).toHaveValue("\\!SB0");
+    await picker.selectOption("\\!SB0");
+    await expect(page.getByLabel("Model draft state")).toContainText("Clean RAM draft");
+    await picker.selectOption("!SC1");
+    await expect(page.locator("#draft-timer-0-swtch")).toHaveValue("!SC1");
+    await expect(page.getByRole("button", { name: "Undo draft command" })).toBeDisabled();
+    await page.locator("#draft-timer-0-start").fill("");
+    await page.getByRole("button", { name: "Apply timers to RAM draft" }).click();
+    await expect(page.getByRole("alert")).toContainText("enter an integer");
+    await expect(page.getByRole("table", { name: "Draft semantic changes" })).not.toContainText("!SC1");
+    await page.locator("#draft-timer-0-start").fill("90");
+    await page.getByRole("button", { name: "Apply timers to RAM draft" }).click();
+    await expect(page.getByRole("table", { name: "Draft semantic changes" })).toContainText("!SC1");
+    await page.getByRole("button", { name: "Undo draft command" }).click();
+    await expect(picker).toHaveValue("\\!SB0");
+    await page.getByRole("button", { name: "Redo draft command" }).click();
+    await expect(picker).toHaveValue("!SC1");
+    await page.getByRole("checkbox", { name: /I reviewed notes\/checklist associations/ }).check();
+    await page.getByRole("checkbox", { name: /I will save into a new empty offline folder/ }).check();
+    await page.getByRole("button", { name: "Prepare native model file" }).click();
+    const [native] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("button", { name: "Download native model file" }).click(),
+    ]);
+    const nativePath = await native.path();
+    if (!nativePath) throw new Error("Missing typed-trigger native export");
+    expect(readFileSync(nativePath, "utf8")).toBe(
+        original.replace("start: 0030", "start: 90").replace("swtch: \\!SB0", 'swtch: "!SC1"'),
+    );
+    await picker.selectOption("L64");
+    await expect(page.getByRole("button", { name: "Download native model file" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Inventory", exact: true }).click();
+    await page.getByRole("button", { name: "Keep model draft" }).click();
+    await expect(picker).toHaveValue("L64");
+    await page.getByRole("button", { name: "Reset draft to original" }).click();
+    await expect(picker).toHaveValue("\\!SB0");
+    await page.getByRole("button", { name: "Inventory", exact: true }).click();
+    const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("button", { name: "Download model07.yml", exact: true }).click(),
+    ]);
+    const path = await download.path();
+    if (!path) throw new Error("Missing untouched original after typed-trigger editing");
+    expect(readFileSync(path, "utf8")).toBe(original);
+});
+
 test("browses individually selected models read-only without silently assigning a profile", async ({ page }) => {
     await page.goto("/");
     await page.getByLabel("Select files or archives").setInputFiles([

@@ -13,6 +13,7 @@ import ModelNotesEditor from "./ModelNotesEditor.vue";
 import type { NotesEditorReview } from "./notesDraft";
 import type { NotesSelection } from "./notesDraft";
 import { POCKET_TIMER_EDITOR_MAX_SECONDS, TIMER_FIELDS, validateModelEditorEdits } from "./modelTimers";
+import NativeReferenceSelect from "../../components/NativeReferenceSelect.vue";
 
 const props = defineProps<{
     workspace: RawWorkspace;
@@ -257,6 +258,16 @@ function reset() {
                                 v-model="timerInputs[field.inputKey]"
                                 :disabled="busy"
                                 class="w-full rounded-md border border-default p-2"
+                            />
+                            <NativeReferenceSelect
+                                v-if="field.key === 'swtch'"
+                                :id="`draft-timer-${timer.slot}-swtch-picker`"
+                                :label="`Timer ${timer.slot + 1} trigger: qualified native switch choices`"
+                                :model-value="timerInputs[field.inputKey] ?? ''"
+                                kind="switch"
+                                :profile-id="profileId"
+                                :disabled="busy"
+                                @update:model-value="timerInputs[field.inputKey] = $event"
                             />
                         </template>
                         <p v-else>{{ field.key }}: absent / read-only; no default inferred.</p>

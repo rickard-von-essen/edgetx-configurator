@@ -15,6 +15,9 @@ R03's separate protected-settings review and versioned recovery policy are
 implemented and tested only on synthetic targets; public writes remain blocked.
 R04 has a documentation-only qualification kit; matching physical bench
 execution/evidence and release remain blocked, not completed.
+C01's qualified Pocket source/switch foundation, read-only reference inspection
+and timer-trigger picker are implemented; curve/telemetry mappings and broader
+editors remain deferred.
 Remaining items are planned work. The application foundation is
 covered by [SETUP_TASKS.md](SETUP_TASKS.md). This backlog turns the Companion/Buddy
 replacement goal into incremental feature milestones.
@@ -823,6 +826,32 @@ switches, channels, curves, global variables and telemetry sources.
 **Acceptance/tests:** IDs, inverted switches, units, unavailable controls and
 references retain correct native meaning across edits. No guessed mapping from
 another board or generic global enum list. [S9]
+
+**Implemented as a qualified Pocket reference foundation and timer-trigger
+adoption, not broader editor/export support.** Shared options reuse the existing
+native source/switch decoders and profile bounds for controls, physical/logical
+switches, inputs, channels, trainer channels, GVars and flight-mode references.
+Labels retain native index bases, inversion and units; profile declarations
+do not establish physical availability or named model definitions.
+Unknown/unsupported current values remain raw/unavailable with no NONE fallback
+or guessed curve/telemetry ID/unit mapping. Legacy current spelling and exact
+no-op bytes are retained.
+
+`NativeReferenceSelect` is shared by existing timer `swtch` fields and read-only
+model reference inspection. The timer picker sits alongside the retained raw
+input and updates the same pending text; missing fields receive no defaults.
+Existing atomic name/timer commands, notes input, undo/redo, root dirty/busy
+guards and reviewed export invalidation remain unchanged. No export whitelist
+or input/mix/output/curve/telemetry writer is added.
+
+Model details reuse the bounded captured native scalar view, preserving partial
+rows and explicit 500-field/256-character display notices without rereading or
+changing originals. Source/switch semantics require explicit matching context;
+unknown and curve/telemetry metadata stay visibly read-only. The inspector
+never qualifies an unsupported document for editing. Focused domain/UI tests
+and Chromium/Firefox/WebKit choice/inspection/unchanged-download/native-export
+checks cover these boundaries. See README for commands. Further mappings and
+editor coverage require their own qualification; R04 public writes remain gated.
 
 ### C02. Add Inputs editing
 

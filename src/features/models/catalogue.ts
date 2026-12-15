@@ -3,6 +3,8 @@ import { POCKET_2_12_4 } from "../../domain/edgetx/profile";
 import { readBlobBytes, checkCaptureCancellation } from "../../services/storage/snapshot";
 import type { RawWorkspace, WorkspaceFile } from "../workspaces/workspace";
 import { portableName } from "../backups/inventory";
+import { inspectNativeReferenceScalars } from "../../domain/edgetx/referenceOptions";
+import type { NativeReferenceInspection } from "../../domain/edgetx/referenceOptions";
 
 export interface ModelRow {
     readonly file: WorkspaceFile;
@@ -18,6 +20,7 @@ export interface ModelRow {
     readonly groups: readonly { readonly name: string; readonly count: number | undefined }[];
     readonly scalars: readonly { readonly path: string; readonly text: string }[];
     readonly scalarLimitReached: boolean;
+    readonly references: readonly NativeReferenceInspection[];
     readonly draftEligible: boolean;
 }
 export interface ModelCatalogue {
@@ -64,6 +67,7 @@ export async function inspectModelFile(
         groups: Object.freeze([]),
         scalars: Object.freeze([]),
         scalarLimitReached: false,
+        references: Object.freeze([]),
         draftEligible: false,
     };
     if (!file.data || file.diagnostics.length || file.data.size > NATIVE_YAML_LIMITS.bytes) {
@@ -147,6 +151,11 @@ export async function inspectModelFile(
             ),
         ),
         scalarLimitReached: scalars.length > 500,
+        references: inspectNativeReferenceScalars(
+            doc.kind,
+            scalars.slice(0, 500),
+            doc.version === POCKET_2_12_4.version ? profileId : undefined,
+        ),
         draftEligible: role === "model" && doc.kind === "model" && doc.mode === "verification-only",
     });
 }

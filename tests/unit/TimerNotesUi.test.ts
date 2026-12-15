@@ -54,6 +54,68 @@ async function reviews(wrapper: VueWrapper) {
 }
 
 describe("timer/notes UI and reviewed bundle lifecycle", () => {
+    it("shares typed trigger choices with raw pending input and preserves atomic notes/history guards", async () => {
+        const { wrapper } = await panel();
+        const picker = wrapper.get("#draft-timer-0-swtch-picker");
+        expect(wrapper.get<HTMLSelectElement>("#draft-timer-0-swtch-picker").element.value).toBe("SA0");
+        expect(wrapper.emitted("guard")?.at(-1)).toMatchObject([{ dirty: false }]);
+        await picker.setValue("!SC1");
+        expect(wrapper.get<HTMLInputElement>("#draft-timer-0-swtch").element.value).toBe("!SC1");
+        expect(wrapper.emitted("guard")?.at(-1)).toMatchObject([{ dirty: true }]);
+        expect(button(wrapper, "Undo draft command").attributes("disabled")).toBeDefined();
+        await wrapper.get("#notes-source").setValue("1");
+        await vi.waitFor(() => expect(wrapper.find("#draft-model-notes").exists()).toBe(true));
+        await wrapper.get("#draft-model-notes").setValue("Pending notes");
+        await wrapper.get("#draft-timer-0-start").setValue("");
+        await button(wrapper, "Apply timers to RAM draft").trigger("click");
+        expect(wrapper.get('[aria-label="Draft semantic changes"]').findAll("tbody tr")).toHaveLength(0);
+        expect(wrapper.get<HTMLSelectElement>("#draft-timer-0-swtch-picker").element.value).toBe("!SC1");
+        await wrapper.get("#draft-timer-0-start").setValue("120");
+        await button(wrapper, "Apply timers to RAM draft").trigger("click");
+        expect(wrapper.get('[aria-label="Draft semantic changes"]').text()).toContain("!SC1");
+        expect(wrapper.get<HTMLTextAreaElement>("#draft-model-notes").element.value).toBe("Pending notes");
+        await button(wrapper, "Apply notes to RAM draft").trigger("click");
+        await button(wrapper, "Undo draft command").trigger("click");
+        expect(wrapper.get<HTMLInputElement>("#draft-timer-0-swtch").element.value).toBe("SA0");
+        expect(wrapper.get<HTMLSelectElement>("#draft-timer-0-swtch-picker").element.value).toBe("SA0");
+        await button(wrapper, "Redo draft command").trigger("click");
+        expect(wrapper.get<HTMLSelectElement>("#draft-timer-0-swtch-picker").element.value).toBe("!SC1");
+        const download = vi.spyOn(browser, "downloadOriginal").mockImplementation(async (file) => {
+            expect(new TextDecoder().decode(await snapshot.readBlobBytes(await file.getBlob()))).toBe(
+                model.replace("start: 0030", "start: 120").replace("swtch: SA0", 'swtch: "!SC1"'),
+            );
+        });
+        const exporting = wrapper.findComponent(ModelNameExport);
+        await reviews(exporting);
+        await button(wrapper, "Prepare native model file").trigger("click");
+        await vi.waitFor(() => expect(wrapper.find('[aria-label="Prepared native model file"]').exists()).toBe(true));
+        await button(wrapper, "Download native model file").trigger("click");
+        await vi.waitFor(() => expect(download).toHaveBeenCalledOnce());
+        await picker.setValue("L64");
+        expect(wrapper.find('[aria-label="Prepared native model file"]').exists()).toBe(false);
+        expect(button(wrapper, "Prepare native model file").attributes("disabled")).toBeDefined();
+    });
+    it("does not normalize a current legacy trigger or insert pickers for absent timer fields", async () => {
+        const context = await source();
+        const workspace = await captureWorkspace({
+            kind: "files",
+            name: "Legacy trigger",
+            files: [memoryFile("model07.yml", [model.replace("swtch: SA0", "swtch: \\!SB0")])],
+        });
+        const file = workspace.entries[0];
+        if (file?.kind !== "file") throw new Error("Missing model");
+        const wrapper = mount(ModelDraftPanel, {
+            props: { ...context, workspace, file, profileId, busy: false },
+            global,
+        });
+        await vi.waitFor(() => expect(wrapper.find("#draft-timer-0-swtch-picker").exists()).toBe(true));
+        await wrapper.get("#draft-timer-0-swtch-picker").setValue("\\!SB0");
+        expect(wrapper.get<HTMLInputElement>("#draft-timer-0-swtch").element.value).toBe("\\!SB0");
+        expect(wrapper.emitted("guard")?.at(-1)).toMatchObject([{ dirty: false }]);
+        expect(wrapper.find("#draft-timer-1-swtch-picker").exists()).toBe(false);
+        await wrapper.setProps({ busy: true });
+        expect(wrapper.get("#draft-timer-0-swtch-picker").attributes("disabled")).toBeDefined();
+    });
     it("validates all pending model fields atomically without discarding notes text, and keeps missing fields explicit", async () => {
         const { wrapper } = await panel();
         expect(wrapper.find("#draft-model-notes").exists()).toBe(false);
