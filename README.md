@@ -13,6 +13,7 @@ and manual-extraction output, read-only model browsing, reversible RAM-only
 model/timer drafts, typed Pocket reference inspection and timer-trigger pickers,
 an initial existing-line Inputs RAM editor with native export still gated,
 protected speaker-volume RAM preferences and explicit opt-in app radio profiles,
+an initial explicit official stable-release catalog and opaque artifact review,
 bounded plain-text notes editing, reviewed native model
 and model/notes bundle export, bounded existing Companion `.etx` inspection
 and reviewed native archive export qualified with matching Companion,
@@ -115,6 +116,8 @@ include required system libraries. Chromium-only checks remain available with
 | Generate test-only Inputs qualification candidates | `npm run inputs:fixtures`                                                                                                |
 | Protected radio preferences and app profile tests  | `npm test -- tests/unit/RadioPreferences.test.ts tests/unit/AppRadioProfiles.test.ts tests/unit/RadioProfilesUi.test.ts` |
 | Radio preferences / app profile browser checks     | `npm run test:smoke -- tests/smoke/radio-profiles.spec.ts --workers=1`                                                   |
+| Official catalog / opaque artifact domain and UI   | `npm test -- tests/unit/DownloadCatalog.test.ts tests/unit/DownloadsUi.test.ts`                                          |
+| Official download browser workflows                | `npm run test:smoke -- tests/smoke/downloads.spec.ts --workers=1`                                                        |
 
 Development serves `http://127.0.0.1:5173`; preview serves
 `http://127.0.0.1:4173`. Ports are strict: stop the process occupying the port
@@ -131,7 +134,9 @@ screenshots/traces in `test-results/`. These are generated files, not source.
 If Playwright reports a missing browser, run `npx playwright install chromium firefox webkit`
 after installing/updating dependencies. If npm reports `EBADENGINE`, select the
 pinned Node/npm versions before retrying. No sibling repositories, credentials,
-native SDKs, radio, or external services are used by the app or tests.
+native SDKs or radio are required. The optional official-download catalog makes
+only explicit anonymous public GitHub requests; ordinary tests mock those
+requests and do not depend on external services.
 
 ### Local workspaces (F02/F03)
 
@@ -1424,6 +1429,90 @@ Chromium/Firefox/WebKit verify actual origin-local save/reload/withdraw/delete,
 only minimal retained fields, unchanged archives and independent model contexts.
 Only this supported preference/profile subset is implemented; broader settings,
 Inputs qualification and R04 hardware release remain gated.
+
+### Official catalog and opaque artifact review (initial U01)
+
+**Official downloads (review only)** is independent of workspaces/app profiles.
+Nothing is fetched on opening/reloading the app, changing a catalog or selecting
+a release. Use **Load first stable release page**, then explicitly select a
+release and archive. Previous/next pages each need a separate action; only one
+page is retained. Drafts, prereleases and non-`vMAJOR.MINOR.PATCH` tags are not
+offered. An empty page is not proof that no other stable releases exist.
+
+The two fixed public sources are GitHub releases for `EdgeTX/edgetx` and
+`EdgeTX/edgetx-sdcard`. Requests are anonymous GET/CORS with credentials omitted,
+no referrer, no upload, no automatic retry and no proxy/backend. GitHub and its
+release-asset hosts see normal network details plus the catalog/page/tag/asset
+requested; configuration, app aliases/profiles and radio identifiers are never
+sent. Exact official release/download URLs, bounded portable filenames, IDs,
+sizes, stability flags and optional published SHA-256 are validated. JSON is
+strict UTF-8 with duplicate-key/depth/node limits; unowned GitHub metadata is
+ignored, not rendered as HTML.
+
+- Firmware offers only each release's **whole multi-target firmware ZIP**.
+  Embedded `fw.json`/binaries are not inspected or extracted. No firmware target,
+  internal RF option, board revision or hardware compatibility is qualified.
+- For SD packs, select a release and use **Load selected release SD targets**.
+  The selected stable tag's official `sdcard.json` supplies
+  a `targets` array of `[name, target prefix, asset stem]` tuples. Only the exact RadioMaster Pocket /
+  `pocket-` mapping is supported here, and its ZIP must exist in the same release.
+  Select that claimed target and its archive separately. Missing/unknown target
+  data or a 404 fails explicitly; no static fallback or USB/filename guessing.
+  SD/firmware releases are independent: SD v2.12.3 does not become v2.12.4.
+- Release metadata never expands the supported Pocket ELRS/v2.12.4 configuration
+  codec, identifies your radio or changes a loaded editor/profile context.
+
+Use **Fetch selected whole archive for review** for a bounded direct attempt.
+In an isolated real Chromium probe, official release and SD metadata GETs
+returned readable CORS 200 responses; an official firmware archive **HEAD**
+failed browser fetch. That probe did not download archive payloads or establish
+GET availability for all assets/browsers. Runtime GET/network/CORS/rate-limit/
+unavailable errors are reported without a proxy or bypass.
+
+The **Official asset link** is a separate external browser link: it can download
+directly without app preparation, and the app does not verify its result.
+Save offline away from the source/radio/SD card, then explicitly choose that file
+in **Review local artifact** while the intended catalog asset is still selected.
+Local selection is a new read-only action, not an automatic fallback or upload.
+Without a selected catalog asset, local provenance/release/target remain unknown.
+Renaming a file neither proves nor changes compatibility.
+
+Both paths detach opaque bytes in RAM, compute SHA-256 and compare selected
+catalog size and published GitHub SHA-256 when present. Size/hash mismatches
+block review. A missing published digest means **size-only, unverified
+integrity**; an unattributed file has unknown provenance. A matching GitHub
+digest is integrity against that metadata, **not a vendor signature,
+independent authenticity check, ZIP/content validation or hardware/RF proof**.
+Nothing is executed or extracted, and a reviewed file can still be unsuitable.
+
+Review these limits, acknowledge an offline save away from source/radio, then
+**Prepare unchanged artifact** and separately **Download reviewed artifact**.
+The browser controls destination/completion; no action confirms actual retention,
+installation or flashing. Changing catalog/release/target/asset or withdrawing
+an acknowledgement invalidates prepared output. Cancelled file selection keeps
+the previous review; an accepted failed replacement releases it. **Release
+artifact from RAM** drops the snapshot; reload drops all catalog/review state.
+This section does not write any source/radio files or change the R04 gates.
+
+Bounds are **20 releases/page, 50 manually requested pages, 2 MiB metadata per
+response, 128 assets/release, 256 SD target tuples and 64 MiB per artifact/local
+file**. Empty files are rejected. Network timeouts are **30 s metadata / 120 s
+artifact**. Actual received bytes are bounded even without Content-Length.
+Cancellation prevents publishing partial/stale results; a local snapshot or
+uncancellable SHA-256 operation may need to finish before busy is released.
+These are payload bounds, not a browser-heap guarantee: snapshots, network/read/
+hash buffers and any independently open workspace can coexist.
+
+```sh
+npm test -- tests/unit/DownloadCatalog.test.ts tests/unit/DownloadsUi.test.ts
+npm test -- tests/unit/DownloadCatalog.test.ts -t "distinguishes local catalog comparison"
+npm run test:smoke -- tests/smoke/downloads.spec.ts --workers=1
+```
+
+Ordinary tests use synthetic opaque bytes and mocked official requests, not live
+downloads or deployable firmware. This is the initial catalog/integrity slice,
+not full U01 per-target firmware compatibility. Extraction, additional targets,
+SD/sound installation and WebUSB/DFU flashing remain separate unqualified work.
 
 ### Native YAML scalar codec (F04)
 

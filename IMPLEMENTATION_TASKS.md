@@ -22,6 +22,9 @@ C02 has an initial existing-line Inputs RAM slice and test-only qualification
 candidates; native Inputs export and the full ordered-line/curve milestone remain pending.
 A01 provides protected speaker-volume RAM preferences and separate minimal
 app radio profiles with explicit opt-in browser retention; no settings write/export is enabled.
+U01 has an initial explicit official stable-release catalog, Pocket SD manifest
+mapping and opaque artifact integrity/download review; per-target firmware
+extraction and compatibility qualification remain deferred.
 Remaining items are planned work. The application foundation is
 covered by [SETUP_TASKS.md](SETUP_TASKS.md). This backlog turns the Companion/Buddy
 replacement goal into incremental feature milestones.
@@ -1062,6 +1065,37 @@ Validate CORS/API behavior before adding any minimal proxy/backend.
 are explicit. Never infer a board solely from a common STM32 USB ID or filename.
 Separate computed integrity checks from vendor authenticity claims. No automatic
 updates. This work can run alongside M2. [S12-S14]
+
+**Initial slice implemented, not the full compatibility milestone.** The
+standalone Downloads section makes no mount-time requests and shares no app
+profiles, configuration or radio identifiers. Explicit anonymous direct requests
+load fixed official firmware/SD release pages (20 rows/page, 50 manually requested
+pages, 2 MiB/response), exclude draft/prerelease/nonstable tags, validate bounded
+strict JSON and exact official links, and select no release/target/asset
+automatically. Only whole multi-target firmware ZIPs are offered. The selected
+stable SD tag's official manifest `targets` tuples `[name, target prefix, asset stem]` map Pocket
+to an existing release ZIP; missing/unknown targets have no static fallback.
+Release versions never extend the pinned configuration codec.
+
+Artifacts remain opaque RAM snapshots, capped at 64 MiB with actual response-byte
+bounds, network timeouts and cancellation. Explicit fetch or local selection
+compares catalog size and published GitHub SHA-256 when present. Missing digests
+remain unverified; unattributed local files retain unknown provenance. Computed
+hashes or matching GitHub metadata are not vendor signatures, board/RF
+identification or compatibility qualification. Separate acknowledgement,
+preparation and unchanged-byte download actions never imply saving/installation.
+Choice changes and accepted failed replacements release prior prepared bytes;
+cancelled file selection retains prior review.
+
+The isolated Chromium live probe read official release and SD metadata with CORS
+200, but an archive HEAD failed browser fetch. The app attempts real GET only on
+request, reports network/CORS/rate/unavailable/limit/integrity errors and offers
+the official external link plus separate local readback. No proxy/backend,
+credentials, hidden fallback, extraction, SD installation, USB/DFU or flashing.
+Synthetic unit/component and Chromium/Firefox/WebKit mocked-network workflows
+cover the initial slice; live endpoints are not ordinary CI dependencies.
+Per-target firmware manifest/binary extraction, hardware/RF compatibility and
+broader targets remain unqualified. U02/U03 and R04 write gates are unchanged.
 
 ### U02. Add reviewed SD-card and sound-pack updates
 
