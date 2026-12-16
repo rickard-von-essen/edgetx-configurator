@@ -7,6 +7,7 @@ import type { CatalogKind, CatalogRelease, SdTarget } from "./catalog";
 import { fetchArtifact, inspectLocalArtifact, prepareArtifactDownload } from "./artifact";
 import type { ArtifactReview, ArtifactSelection } from "./artifact";
 import { DOWNLOAD_LIMITS } from "./request";
+import FirmwareMemberPanel from "./FirmwareMemberPanel.vue";
 
 const kind = ref<CatalogKind>("firmware");
 const page = ref(1);
@@ -18,7 +19,9 @@ const assetId = ref("");
 const targetsLoaded = ref(false);
 const unsupportedTargets = ref(0);
 const loaded = ref(false);
-const busy = ref(false);
+const artifactBusy = ref(false);
+const firmwareBusy = ref(false);
+const busy = computed(() => artifactBusy.value || firmwareBusy.value);
 const cancellable = ref(false);
 const review = shallowRef<ArtifactReview>();
 const prepared = shallowRef<ArtifactReview>();
@@ -98,7 +101,7 @@ async function operation(message: string, action: (signal: AbortSignal) => Promi
     const current = ++generation;
     const capture = new AbortController();
     controller = capture;
-    busy.value = true;
+    artifactBusy.value = true;
     cancellable.value = canCancel;
     errorMessage.value = "";
     status.value = message;
@@ -119,7 +122,7 @@ async function operation(message: string, action: (signal: AbortSignal) => Promi
     } finally {
         if (current === generation) {
             controller = undefined;
-            busy.value = false;
+            artifactBusy.value = false;
             cancellable.value = false;
         }
     }
@@ -258,8 +261,7 @@ onBeforeUnmount(() => {
         <p>
             Explicit anonymous requests to public EdgeTX GitHub releases/raw metadata only; GitHub sees normal network
             details and selected catalog/tag/asset URLs. No credentials, referrer, profiles, configuration or radio
-            identifiers are sent. No automatic requests/retries/updates, proxy, archive extraction, installation or
-            flashing.
+            identifiers are sent. No automatic requests/retries/updates, proxy, installation or flashing.
         </p>
         <p>
             This catalog does not extend the Pocket ELRS/v2.12.4 configuration codec or identify a physical radio.
@@ -297,7 +299,8 @@ onBeforeUnmount(() => {
             >
             <p v-if="kind === 'firmware'">
                 Only the release's whole edgetx-firmware ZIP is offered. Embedded firmware manifests/binaries are not
-                inspected or extracted; no per-target, ELRS/CC2500 or hardware compatibility is qualified.
+                inspected or extracted by opaque review. A separate pinned v2.12.4 Pocket member action is available
+                only after a matching review; no ELRS/CC2500 or physical hardware compatibility is qualified.
                 {{ release.assets.length ? "" : "No supported whole firmware archive in this release." }}
             </p>
             <template v-else>
@@ -418,6 +421,7 @@ onBeforeUnmount(() => {
                 <UButton :disabled="busy" @click="clear">Release artifact from RAM</UButton>
             </div>
         </section>
+        <FirmwareMemberPanel :artifact="review" :busy="artifactBusy" @busy="firmwareBusy = $event" />
         <p role="status" aria-label="Official download status">{{ status }}</p>
         <p v-if="errorMessage" role="alert">{{ errorMessage }}</p>
     </section>

@@ -31,7 +31,8 @@
     "companion:compare": "node scripts/companion-etx-verification.mjs --compare",
     "lifecycle:fixtures": "node scripts/model-lifecycle-verification.mjs",
     "lifecycle:compare": "node scripts/model-lifecycle-verification.mjs --compare",
-    "inputs:fixtures": "node scripts/model-input-verification.mjs"
+    "inputs:fixtures": "node scripts/model-input-verification.mjs",
+    "firmware:verify": "node scripts/firmware-verification.mjs"
   },
   "dependencies": {
     "@nuxt/ui": "4.11.1",

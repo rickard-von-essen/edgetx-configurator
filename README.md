@@ -14,6 +14,7 @@ model/timer drafts, typed Pocket reference inspection and timer-trigger pickers,
 an initial existing-line Inputs RAM editor with native export still gated,
 protected speaker-volume RAM preferences and explicit opt-in app radio profiles,
 an initial explicit official stable-release catalog and opaque artifact review,
+a separately pinned Pocket firmware-member review/offline binary download,
 bounded plain-text notes editing, reviewed native model
 and model/notes bundle export, bounded existing Companion `.etx` inspection
 and reviewed native archive export qualified with matching Companion,
@@ -118,6 +119,9 @@ include required system libraries. Chromium-only checks remain available with
 | Radio preferences / app profile browser checks     | `npm run test:smoke -- tests/smoke/radio-profiles.spec.ts --workers=1`                                                   |
 | Official catalog / opaque artifact domain and UI   | `npm test -- tests/unit/DownloadCatalog.test.ts tests/unit/DownloadsUi.test.ts`                                          |
 | Official download browser workflows                | `npm run test:smoke -- tests/smoke/downloads.spec.ts --workers=1`                                                        |
+| Pinned firmware domain / member UI tests           | `npm test -- tests/unit/FirmwareBundle.test.ts tests/unit/FirmwareMemberUi.test.ts`                                      |
+| Pinned firmware browser workflows                  | `npm run test:smoke -- tests/smoke/firmware-member.spec.ts --workers=1`                                                  |
+| Verify an explicitly supplied reference ZIP        | `npm run firmware:verify -- "/absolute/path/to/edgetx-firmware-v2.12.4.zip"`                                             |
 
 Development serves `http://127.0.0.1:5173`; preview serves
 `http://127.0.0.1:4173`. Ports are strict: stop the process occupying the port
@@ -1450,8 +1454,9 @@ strict UTF-8 with duplicate-key/depth/node limits; unowned GitHub metadata is
 ignored, not rendered as HTML.
 
 - Firmware offers only each release's **whole multi-target firmware ZIP**.
-  Embedded `fw.json`/binaries are not inspected or extracted. No firmware target,
-  internal RF option, board revision or hardware compatibility is qualified.
+  Opaque review does not inspect/extract embedded `fw.json`/binaries; the separate
+  pinned Pocket member step below is an explicit exception. No internal RF
+  option, board revision or physical hardware compatibility is qualified.
 - For SD packs, select a release and use **Load selected release SD targets**.
   The selected stable tag's official `sdcard.json` supplies
   a `targets` array of `[name, target prefix, asset stem]` tuples. Only the exact RadioMaster Pocket /
@@ -1483,7 +1488,7 @@ block review. A missing published digest means **size-only, unverified
 integrity**; an unattributed file has unknown provenance. A matching GitHub
 digest is integrity against that metadata, **not a vendor signature,
 independent authenticity check, ZIP/content validation or hardware/RF proof**.
-Nothing is executed or extracted, and a reviewed file can still be unsuitable.
+Opaque review executes/extracts nothing; a reviewed file can still be unsuitable.
 
 Review these limits, acknowledge an offline save away from source/radio, then
 **Prepare unchanged artifact** and separately **Download reviewed artifact**.
@@ -1511,8 +1516,90 @@ npm run test:smoke -- tests/smoke/downloads.spec.ts --workers=1
 
 Ordinary tests use synthetic opaque bytes and mocked official requests, not live
 downloads or deployable firmware. This is the initial catalog/integrity slice,
-not full U01 per-target firmware compatibility. Extraction, additional targets,
-SD/sound installation and WebUSB/DFU flashing remain separate unqualified work.
+not full U01 per-target firmware compatibility. The pinned exception below does
+not qualify additional targets/releases, SD/sound installation or WebUSB/DFU flashing.
+
+### Pinned Pocket firmware-member review (next U01 slice)
+
+After an explicitly catalog-selected **official v2.12.4 whole firmware bundle**
+passes size/published GitHub SHA-256 review, the optional **Pinned Pocket firmware
+member (offline only)** section can inspect that exact retained reference.
+The locally computed whole-bundle hash must also match the recorded pin below.
+An unattributed file, missing digest, different release or changed reference
+stays opaque, even if its filename looks right. Local readback must retain the
+intended catalog selection; no new network/proxy path is added.
+
+1. **Inspect pinned firmware bundle manifest** checks all bounded central/local
+   ZIP headers and expands only the exact root `fw.json`. Its CRC and pinned
+   SHA-256 must match; strict JSON requires an unambiguous exact
+   `["RadioMaster Pocket", "pocket-"]` target pair. Nested/renamed manifests and
+   unsupported/duplicate claims have no guessed fallback. The pinned flat ZIP
+   must contain exactly one Pocket binary candidate with the expected name/size.
+2. Explicitly select the Pocket **manifest claim**, then **Extract selected
+   Pocket member for review**. Only `pocket-def35ad.bin` is expanded in RAM,
+   with actual byte bounds, CRC and pinned SHA-256 checks before publication.
+   Other binary payloads are not expanded or CRC-checked. No directory is
+   created, permissions restored, executable run or source/radio file written.
+3. Review the package/source and unknown compatibility limits, separately
+   acknowledge saving offline away from source/radio/SD card, then **Prepare
+   pinned firmware binary** and **Download reviewed Pocket binary**. These
+   acknowledgements are independent of whole-archive preparation. The browser
+   controls destination/completion; no action confirms actual retention,
+   installation or flashing.
+
+The reference was read from the official v2.12.4 asset, not a local radio:
+45 members / 59,836,910 aggregate declared expanded bytes. The upstream tag
+resolves to `def35ad324896b45d6607d4778536b1bc5360d20`. Its build maps
+Pocket to `PCB=X7` / `PCBREV=POCKET`, with default CROSSFIRE; this is a source/
+package claim, **not identification of your radio, ELRS/CC2500 option,
+compatible upgrade approval, reproducible-build proof or vendor signature**.
+The configuration codec remains pinned independently; R04 is unchanged.
+
+| Reference bytes                      | SHA-256                                                            |
+| ------------------------------------ | ------------------------------------------------------------------ |
+| Whole ZIP (31,530,699 bytes)         | `cea098f12ac2710b3611a5bd9eff2ef73a35396c1aba0b433aff1fa3d339875b` |
+| Root `fw.json` (1,762 bytes)         | `3b5425842084a0c3b7f476eb9672e0cfa8f86fb6ef35ea6628cd58a7235cef65` |
+| `pocket-def35ad.bin` (519,580 bytes) | `8e863307a61815588e2c6ffa68d2e0156b5481c9d2e03826afa65f9c47c357a4` |
+
+Firmware inspection caps the archive at **64 MiB**, manifest at **2 MiB**,
+central metadata at **4 MiB**, members at **512**, aggregate **declared**
+expanded size at **256 MiB**, and the selected binary at **8 MiB**.
+Only stored/raw-DEFLATE ZIP32 and validated standard timestamp (`0x5455`) /
+Unix UID-GID (`0x7875`) extra layouts are accepted. Unknown/duplicate/malformed
+extras, encryption, ZIP64, links, unsafe/case/Unicode aliases, parent conflicts,
+overlap, hidden local data, comments and inconsistent headers block inspection.
+Declared and actual selected expansion are bounded; these are payload bounds,
+not a total heap guarantee. The shared ZIP core retains Companion's stricter
+**no-extra-fields** policy and original limits.
+
+Target/artifact changes release member/prepared bytes and acknowledgements.
+Cancellation/unmounting cannot publish stale results; a native hash may need to
+finish before shared busy is released. Parent catalog/file/opaque-download
+controls cannot overlap member work. Cancelled file selection retains existing
+reviews; accepted failed replacement releases them. **Release firmware member
+review** drops only the member state, leaving the original opaque review intact.
+Reload loses all RAM-only review state.
+
+```sh
+npm test -- tests/unit/FirmwareBundle.test.ts tests/unit/FirmwareMemberUi.test.ts
+npm test -- tests/unit/FirmwareBundle.test.ts -t "checks synthetic structure"
+npm run test:smoke -- tests/smoke/firmware-member.spec.ts --workers=1
+npm run firmware:verify -- "/absolute/path/to/edgetx-firmware-v2.12.4.zip"
+```
+
+`firmware:verify` reads one explicitly supplied regular file with a finite byte
+cap, uses the production review/index/manifest/member engine with real SHA-256,
+prints a fingerprint result, and writes no firmware output. It does not download
+the ZIP or contact GitHub; its fixed catalog record is verification-only.
+The actual official reference passed this engine and Chromium/Firefox/WebKit
+inspection/extraction/preparation without hash mocks or firmware output writes.
+
+Ordinary CI commits no full ZIP/binary and needs no live release endpoint.
+Its synthetic, non-deployable fixtures use an explicitly test-only digest oracle
+for positive pinned UI paths; negative hashes remain negative. Those tests cover
+control flow/policy, not real package authenticity. The oracle is not in the app.
+Actual reference qualification above is separate. Broader firmware/target/RF
+compatibility, SD installation and WebUSB/DFU flashing remain unqualified.
 
 ### Native YAML scalar codec (F04)
 

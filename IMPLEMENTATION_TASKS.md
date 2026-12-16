@@ -23,8 +23,9 @@ candidates; native Inputs export and the full ordered-line/curve milestone remai
 A01 provides protected speaker-volume RAM preferences and separate minimal
 app radio profiles with explicit opt-in browser retention; no settings write/export is enabled.
 U01 has an initial explicit official stable-release catalog, Pocket SD manifest
-mapping and opaque artifact integrity/download review; per-target firmware
-extraction and compatibility qualification remain deferred.
+mapping and opaque artifact integrity/download review, plus a separately
+fingerprinted v2.12.4 Pocket member review/offline binary download; broader
+firmware/target/RF compatibility qualification remains deferred.
 Remaining items are planned work. The application foundation is
 covered by [SETUP_TASKS.md](SETUP_TASKS.md). This backlog turns the Companion/Buddy
 replacement goal into incremental feature milestones.
@@ -1094,8 +1095,40 @@ the official external link plus separate local readback. No proxy/backend,
 credentials, hidden fallback, extraction, SD installation, USB/DFU or flashing.
 Synthetic unit/component and Chromium/Firefox/WebKit mocked-network workflows
 cover the initial slice; live endpoints are not ordinary CI dependencies.
-Per-target firmware manifest/binary extraction, hardware/RF compatibility and
-broader targets remain unqualified. U02/U03 and R04 write gates are unchanged.
+The initial opaque slice does not qualify per-target firmware extraction;
+the separately bounded pinned exception follows. U02/U03 and R04 write gates
+are unchanged.
+
+**Next pinned-member slice implemented, still not full U01 compatibility.**
+Only a genuine catalog-reviewed, published SHA-matched v2.12.4 firmware archive
+matching the recorded whole-ZIP pin can enter explicit member inspection.
+The shared indexed ZIP32 core preflights every central/local header and portable
+path, then expands only root `fw.json` and the explicitly selected Pocket binary.
+The manifest's exact Pocket pair, CRC and recorded SHA plus the unambiguous
+`pocket-def35ad.bin` name/size/CRC/SHA bind the package/reference claim.
+Unknown/unattributed artifacts and other releases stay opaque. No selection,
+extraction or prepared binary is automatic; acknowledgements and browser download
+are separate and never establish actual retention, installation, physical-radio/
+RF compatibility or a vendor signature.
+
+The approved reference is 31,530,699 bytes / 45 members; the Pocket member is
+519,580 bytes, with recorded SHA fingerprints and upstream commit
+`def35ad324896b45d6607d4778536b1bc5360d20` in the implementation/README.
+Firmware bounds are 64 MiB archive, 2 MiB manifest, 4 MiB central metadata,
+512 members, 256 MiB aggregate declared expansion and 8 MiB selected binary.
+Only validated standard timestamp/Unix extras are allowed for this policy;
+Companion retains strict no-extras acceptance and B03 remains stored-only.
+Cancellation/stale/unmount/parent-child busy guards prevent obsolete publication.
+Other firmware payloads are not expanded or CRC-checked.
+
+The actual official reference passed the production engine and real
+Chromium/Firefox/WebKit inspection/extraction/preparation with genuine hashes,
+without firmware output writes. `firmware:verify` reproduces the engine check
+from an explicitly supplied reference file, not live metadata or a proxy.
+Ordinary CI uses synthetic non-deployable data with an explicit test-only digest
+oracle for positive pinned UI flow; it does not certify real package authenticity.
+No full ZIP/binary is committed. Broader firmware/target/RF compatibility,
+SD/sound installation, USB/DFU, flashing and R04 release remain unqualified.
 
 ### U02. Add reviewed SD-card and sound-pack updates
 

@@ -17,6 +17,9 @@ export interface ArtifactReview {
     readonly integrity: "published-sha256-match" | "size-only" | "unattributed";
 }
 const reviews = new WeakSet<ArtifactReview>();
+export function requireArtifactReview(result: ArtifactReview): void {
+    if (!reviews.has(result)) throw new Error("Complete a new artifact review before preparation.");
+}
 function checkSize(size: number) {
     if (!Number.isSafeInteger(size) || size < 1 || size > DOWNLOAD_LIMITS.artifactBytes)
         throw new Error("Artifact must be nonempty and at most 64 MiB. No partial artifact is retained.");
@@ -78,7 +81,7 @@ export function prepareArtifactDownload(
     result: ArtifactReview,
     acknowledgements: { reviewed: boolean; outsideSource: boolean },
 ): ArtifactReview {
-    if (!reviews.has(result)) throw new Error("Complete a new artifact review before preparation.");
+    requireArtifactReview(result);
     if (!acknowledgements.reviewed || !acknowledgements.outsideSource)
         throw new Error(
             "Acknowledge the integrity/unknown compatibility review and an offline save away from source/radio.",
