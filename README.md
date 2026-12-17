@@ -1354,22 +1354,41 @@ The rest of the model's fields, unknown data and container shapes must also
 remain semantically exact; YAML formatting and mapping-key order may differ.
 Missing/extra fields or rows, reordered lines, unsupported/malformed documents,
 unexpected normalization and changed unowned context fail explicitly with a
-case/field diagnostic and nonzero exit. No defaults or repairs are inferred.
+case/field diagnostic and nonzero exit.
+
+There is one **explicit comparison-only exception**, policy
+`pocket-2.12.4-inputs-paired-corpus-v1`. The two native-origin cases may match
+either their strict original expected form or the **complete corresponding
+reviewed Companion-origin form**. Both expected model byte fingerprints must
+match the policy's baseline/edited SHA-256 pins, regenerated through the actual
+RAM engine; private output and `expected.json` cannot choose a reference.
+The paired corpus differs only at ten non-Inputs paths: added empty
+`header.bitmap`/`header.labels`, four `mixData[0..3].curve` mappings
+(`type: 0`, `value: 0`), removed `view: 0`, and added exact `swashR`, `varioData`
+and `hatsMode` context. Those complete shapes come from the fingerprinted
+Companion fixture, not guessed defaults. Partial combinations, different values
+and unrelated changes still fail. The command reports whether each case used
+strict comparison or this named policy. No actual file or generated candidate
+is normalized, repaired or rewritten; the strict core comparator and app
+export ownership are unchanged.
 
 **A passing data comparison does not authenticate Companion origin.** Copied
 generated YAML can pass the same check and is not actual reexport evidence.
-Record the human opening/display checks separately; no actual reexports were
-supplied for this preparatory comparator slice. Actual matching-Companion
-qualification and a separate reviewed export-ownership change remain required.
+Record the human opening/display checks separately. The four cases have now
+passed operator-confirmed Companion **2.12.4** opening/display checks and actual
+private model reexport comparison: the two Companion-origin cases matched
+strictly, and both native-origin cases matched the exact reviewed paired form.
+A separate reviewed export-ownership change remains required.
 Generating cases, comparing synthetic data or passing CI does not enable native
 Inputs export or qualify a physical radio.
 
 Focused domain/UI and Chromium/Firefox/WebKit checks cover standalone Inputs
 commands, atomic failure, contextual sources, bounds/masks, byte/order
 preservation, notes/history/root guards, native/collection blocking and unchanged
-downloads. **The full C02 milestone remains pending** for actual matching-
-Companion qualification and broader ordered-line/curve operations. R04 hardware
-qualification and public radio writes remain blocked.
+downloads. **The full C02 milestone remains pending** for export-ownership
+review and broader ordered-line/curve operations. Repeat matching-Companion
+qualification when changing this boundary. R04 hardware qualification and
+public radio writes remain blocked.
 
 ### Radio preferences and separate app profiles (A01)
 

@@ -26,6 +26,19 @@ if (compare) {
 }
 const manifest = JSON.parse(await readFile(resolve(corpus, "manifest.json"), "utf8"));
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+const normalizationPolicy = {
+    id: "pocket-2.12.4-inputs-paired-corpus-v1",
+    expectedModelSha256: {
+        baseline: {
+            native: "41bb7010602d9331a15f348ac4cdb2f8ecb449d73777448c154e54ca3f813ae4",
+            companion: "957707a99c5156ab210cd0ee7ea9fa3b1105301481fef39ee20eb89f74da9899",
+        },
+        edited: {
+            native: "df8419d5c0bc05b552827eb032e0150f08ce8fadca33bedbe6d8db8a7b584f1b",
+            companion: "1e1c85df75c323add854f7f258c4c88761d42186578a24faa9997a1b3c72c810",
+        },
+    },
+};
 async function fixture(path) {
     const bytes = await readFile(resolve(corpus, path));
     const record = manifest.files.find((item) => item.path === path);
@@ -159,21 +172,48 @@ try {
         const { compareModelInputQualification } = await server.ssrLoadModule(
             "/src/features/models/modelInputQualification.ts",
         );
+        const { NativeCodecError } = await server.ssrLoadModule("/src/domain/edgetx/fields.ts");
         const { NATIVE_YAML_LIMITS } = await server.ssrLoadModule("/src/domain/edgetx/nativeYaml.ts");
         for (const { candidate, record } of cases) {
             const name = record.actualCompanionReexportRequired;
             const bytes = await readReexport(name, NATIVE_YAML_LIMITS.bytes);
+            let comparison = "strict";
             try {
-                compareModelInputQualification(candidate, bytes);
+                try {
+                    compareModelInputQualification(candidate, bytes);
+                } catch (error) {
+                    if (
+                        record.origin !== "native" ||
+                        !(error instanceof NativeCodecError) ||
+                        error.code !== "inputs-qualification-mismatch"
+                    )
+                        throw error;
+                    const reference = cases.find(
+                        (item) => item.record.origin === "companion" && item.record.edited === record.edited,
+                    );
+                    const pins = normalizationPolicy.expectedModelSha256[record.edited ? "edited" : "baseline"];
+                    if (
+                        !reference ||
+                        sha256(candidate) !== pins.native ||
+                        sha256(reference.candidate) !== pins.companion
+                    )
+                        throw new Error(
+                            "The paired-corpus normalization reference needs a separate fingerprint review.",
+                            { cause: error },
+                        );
+                    // This is a second complete expected form, never per-field default insertion or repair.
+                    compareModelInputQualification(reference.candidate, bytes);
+                    comparison = normalizationPolicy.id;
+                }
             } catch (error) {
                 if (!(error instanceof Error)) throw error;
                 const path = "path" in error ? JSON.stringify(error.path).slice(0, 256) : "[]";
                 throw new Error(`${name} at ${path}: ${error.message}`, { cause: error });
             }
-            console.log(`Inputs data comparison passed: ${name}`);
+            console.log(`Inputs data comparison passed: ${name} (${comparison})`);
         }
         console.log(
-            "DATA COMPARISON ONLY. Companion origin is UNVERIFIED. Actual Companion 2.12.4 opening/display and separate export-ownership review remain required. Inputs exports and radio writes remain blocked.",
+            "DATA COMPARISON ONLY. Companion origin is UNVERIFIED. Companion 2.12.4 opening/display must be confirmed separately; export-ownership review remains required. Inputs exports and radio writes remain blocked.",
         );
     } else {
         await mkdir(outputDirectory, { recursive: true });
@@ -190,7 +230,8 @@ try {
                     warning: "TEST ONLY. Synthetic calibration and identifiers. Never deploy onto a radio.",
                     status: "Generated candidate expectations only; not actual Companion or hardware qualification.",
                     publicInputsExport:
-                        "BLOCKED pending matching Companion 2.12.4 opening/display and actual private reexport comparison.",
+                        "BLOCKED. Human/comparison checks never enable export; a separate export-ownership review is required.",
+                    comparisonNormalizationPolicy: normalizationPolicy,
                     instructions:
                         "Open each .etx in Companion 2.12.4 without writing to a radio. Record original ordered channels and preserved mode/curve/trim/scale. Check edited source/75 percent/-10 offset/SB0/FM2-disabled/gv(0) weight. Retain the named actual model reexports privately outside this repository; generated .yml files are not reexports. Run npm run inputs:compare -- /absolute/path/to/private-exports. A data pass does not authenticate Companion origin or enable export.",
                     cases: cases.map(({ record }) => record),

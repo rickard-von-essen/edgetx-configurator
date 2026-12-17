@@ -19,7 +19,9 @@ C01's qualified Pocket source/switch foundation, read-only reference inspection
 and timer-trigger picker are implemented; curve/telemetry mappings and broader
 editors remain deferred.
 C02 has an initial existing-line Inputs RAM slice and test-only qualification
-candidates; native Inputs export and the full ordered-line/curve milestone remain pending.
+candidates; all four cases passed matching-Companion opening/display and actual
+reexport checks with an explicit paired-corpus comparison policy. Native Inputs
+export and the full ordered-line/curve milestone remain pending.
 A01 provides protected speaker-volume RAM preferences and separate minimal
 app radio profiles with explicit opt-in browser retention; no settings write/export is enabled.
 U01 has an initial explicit official stable-release catalog, Pocket SD manifest
@@ -905,11 +907,17 @@ ordered Inputs/sequences and preserved scalar/container context, rejecting
 missing/extra/reordered/unqualified data without guessed defaults or repairs.
 Comparison does not write either side or use a network.
 
-No actual Companion reexports were supplied for this comparator preparation.
-A synthetic-data pass does not authenticate Companion origin or replace human
-opening/display checks. Matching Companion 2.12.4 opening/display, actual
-private reexport comparison and a separate ownership review are still required
-before enabling Inputs export.
+The four cases have passed operator-confirmed Companion 2.12.4 opening/display
+and actual private model reexport comparison. Both Companion-origin models
+matched strictly. Both native-origin models matched the complete corresponding
+fingerprinted Companion-origin form under the explicit
+`pocket-2.12.4-inputs-paired-corpus-v1` comparison-only policy. Its baseline/edited
+expected model SHA-256 pins bind the exact ten non-Inputs metadata differences;
+partial combinations, changed Inputs or other unowned data still fail. No file
+is repaired or normalized, and the generic strict comparator is unchanged.
+A synthetic-data pass cannot authenticate Companion origin or replace human
+checks; repeat actual qualification when changing the boundary. A separate
+ownership review is still required before enabling Inputs export.
 Copy/insert/move/delete, channel/reference changes and curve editing remain
 deferred to further C02 work; R04 public writes remain blocked. See README for
 commands, qualification candidate location and exact scope.

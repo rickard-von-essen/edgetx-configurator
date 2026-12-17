@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { parseDocument } from "yaml";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const output = resolve(root, "test-results/c02-inputs");
@@ -17,6 +18,12 @@ const names = [
 ];
 const files = names.flatMap((name) => [`${name}.yml`, `${name}.etx`]).concat("expected.json");
 const fingerprint = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+function changed(candidate: Buffer, path: (string | number)[], value: string | undefined) {
+    const document = parseDocument(candidate.toString(), { schema: "failsafe", version: "1.2", stringKeys: true });
+    if (value === undefined) document.deleteIn(path);
+    else document.setIn(path, value);
+    return Buffer.from(document.toString());
+}
 const run = (...args: string[]) => {
     const result = spawnSync(process.execPath, ["scripts/model-input-verification.mjs", ...args], {
         cwd: root,
@@ -45,6 +52,48 @@ afterAll(async () => {
 });
 
 describe("bounded explicit Inputs comparison CLI", () => {
+    it("accepts only the complete reviewed native normalization as an explicit alternative to strict data", async () => {
+        const paths = names.slice(0, 2).map((name) => resolve(privateExports, `${name}-companion-export.yml`));
+        try {
+            for (const [index, path] of paths.entries()) await writeFile(path, candidates[index + 2]!);
+            const result = run("--compare", privateExports);
+            expect(result.status, result.text).toBe(0);
+            expect(result.text.match(/pocket-2.12.4-inputs-paired-corpus-v1/g)).toHaveLength(2);
+            expect(result.text.match(/\(strict\)/g)).toHaveLength(2);
+            for (const [index, path] of paths.entries())
+                expect(fingerprint(await readFile(path))).toBe(fingerprint(candidates[index + 2]!));
+        } finally {
+            for (const [index, path] of paths.entries()) await writeFile(path, candidates[index]!);
+        }
+        const strict = run("--compare", privateExports);
+        expect(strict.status, strict.text).toBe(0);
+        expect(strict.text.match(/\(strict\)/g)).toHaveLength(4);
+    }, 30_000);
+
+    it("rejects partial normalization, changed metadata and changed or omitted Inputs in the paired form", async () => {
+        const path = resolve(privateExports, "native-inputs-baseline-companion-export.yml");
+        try {
+            for (const returned of [
+                changed(candidates[0]!, ["header", "bitmap"], ""),
+                changed(candidates[2]!, ["header", "bitmap"], "Changed"),
+                changed(candidates[2]!, ["mixData", 0, "curve", "value"], "1"),
+                changed(candidates[2]!, ["varioData", "centerMax"], "1"),
+                changed(candidates[2]!, ["view"], "0"),
+                changed(candidates[2]!, ["expoData", 0, "weight"], "74"),
+                changed(candidates[2]!, ["expoData", 0, "trimSource"], undefined),
+                changed(candidates[2]!, ["unreviewed"], "0"),
+            ]) {
+                await writeFile(path, returned);
+                const result = run("--compare", privateExports);
+                expect(result.status).not.toBe(0);
+                expect(result.text).toContain("native-inputs-baseline-companion-export.yml");
+                expect(result.text).not.toContain("Inputs data comparison passed:");
+            }
+        } finally {
+            await writeFile(path, candidates[0]!);
+        }
+    }, 30_000);
+
     it("compares synthetic data without trusting expected.json or rewriting either side", async () => {
         const before = await Promise.all(files.map((file) => readFile(resolve(output, file))));
         try {
