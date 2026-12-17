@@ -115,6 +115,7 @@ include required system libraries. Chromium-only checks remain available with
 | Reference inspection and timer integration tests   | `npm test -- tests/unit/ModelBrowser.test.ts tests/unit/TimerNotesUi.test.ts`                                            |
 | Existing Inputs RAM domain and UI tests            | `npm test -- tests/unit/ModelInputs.test.ts tests/unit/ModelInputsUi.test.ts`                                            |
 | Generate test-only Inputs qualification candidates | `npm run inputs:fixtures`                                                                                                |
+| Compare named private Inputs reexports (data only) | `npm run inputs:compare -- "/absolute/path/to/private-exports"`                                                          |
 | Protected radio preferences and app profile tests  | `npm test -- tests/unit/RadioPreferences.test.ts tests/unit/AppRadioProfiles.test.ts tests/unit/RadioProfilesUi.test.ts` |
 | Radio preferences / app profile browser checks     | `npm run test:smoke -- tests/smoke/radio-profiles.spec.ts --workers=1`                                                   |
 | Official catalog / opaque artifact domain and UI   | `npm test -- tests/unit/DownloadCatalog.test.ts tests/unit/DownloadsUi.test.ts`                                          |
@@ -1313,6 +1314,9 @@ npm test -- tests/unit/ModelInputs.test.ts tests/unit/ModelInputsUi.test.ts
 npm test -- tests/unit/ModelInputs.test.ts -t "patches only selected existing scalars"
 npm run test:smoke -- tests/smoke/models.spec.ts --workers=1
 npm run inputs:fixtures
+npm run inputs:compare -- "/absolute/path/to/private-exports"
+npm test -- tests/unit/ModelInputQualification.test.ts tests/unit/ModelInputVerificationCli.test.ts
+npm test -- tests/unit/ModelInputQualification.test.ts -t "rejects same-channel reorderings"
 ```
 
 Run `inputs:fixtures` **after browser tests**, which clear ignored `test-results`.
@@ -1325,12 +1329,40 @@ and line-1 `gv(0)` weight reference. These are **generated candidates, not
 actual Companion reexports or proof of compatibility**.
 
 Never deploy these files: radio settings contain synthetic calibration and
-cleared identities. Future qualification requires actual Companion **2.12.4**
+cleared identities. Qualification still requires actual Companion **2.12.4**
 opening without warnings, matching ordered channel/source/rate/activation and
 preserved metadata display, and real model reexports retained privately outside
-the repository under the names in `expected.json`. Actual comparison and a
-separate reviewed export-ownership change are still required; generating cases
-or passing CI does not enable native Inputs export.
+the repository. Save each actual model reexport under its corresponding name:
+
+| Candidate opened in Companion   | Private model reexport filename                  |
+| ------------------------------- | ------------------------------------------------ |
+| `native-inputs-baseline.etx`    | `native-inputs-baseline-companion-export.yml`    |
+| `native-inputs-edited.etx`      | `native-inputs-edited-companion-export.yml`      |
+| `companion-inputs-baseline.etx` | `companion-inputs-baseline-companion-export.yml` |
+| `companion-inputs-edited.etx`   | `companion-inputs-edited-companion-export.yml`   |
+
+`inputs:compare` accepts one **absolute directory outside the repository**,
+including resolved symlink targets. It reads only these four named regular
+files, at most **1 MiB each**, with changed-file detection; it does not scan
+other files, modify either side, upload data or use a network. Expected bytes
+are regenerated from fingerprint-checked fixtures and the actual RAM engine,
+never trusted from `expected.json` or existing generated candidates.
+
+Comparison checks ordered Inputs/line counts, existing qualified typed values,
+exact flight-mode masks and preserved channel/mode/curve/trim/scale/name context.
+The rest of the model's fields, unknown data and container shapes must also
+remain semantically exact; YAML formatting and mapping-key order may differ.
+Missing/extra fields or rows, reordered lines, unsupported/malformed documents,
+unexpected normalization and changed unowned context fail explicitly with a
+case/field diagnostic and nonzero exit. No defaults or repairs are inferred.
+
+**A passing data comparison does not authenticate Companion origin.** Copied
+generated YAML can pass the same check and is not actual reexport evidence.
+Record the human opening/display checks separately; no actual reexports were
+supplied for this preparatory comparator slice. Actual matching-Companion
+qualification and a separate reviewed export-ownership change remain required.
+Generating cases, comparing synthetic data or passing CI does not enable native
+Inputs export or qualify a physical radio.
 
 Focused domain/UI and Chromium/Firefox/WebKit checks cover standalone Inputs
 commands, atomic failure, contextual sources, bounds/masks, byte/order

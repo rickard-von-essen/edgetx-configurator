@@ -896,8 +896,20 @@ three-browser workflows cover these boundaries.
 `inputs:fixtures` generates four fingerprinted native/Companion baseline/edited
 cases through the actual RAM engine after smoke tests. They contain synthetic
 calibration, must never be deployed, and are not actual Companion reexports.
-Matching Companion 2.12.4 opening/display, real private reexport comparison and
-a separate ownership review are still required before enabling Inputs export.
+The preparatory `inputs:compare` command regenerates expectations from those
+fingerprinted fixtures and the actual RAM engine, not generated metadata. It
+reads only four named regular model reexports from an explicit absolute private
+outside-repository directory, with 1 MiB actual-read bounds, changed-file and
+resolved symlink containment checks. It compares qualified typed values,
+ordered Inputs/sequences and preserved scalar/container context, rejecting
+missing/extra/reordered/unqualified data without guessed defaults or repairs.
+Comparison does not write either side or use a network.
+
+No actual Companion reexports were supplied for this comparator preparation.
+A synthetic-data pass does not authenticate Companion origin or replace human
+opening/display checks. Matching Companion 2.12.4 opening/display, actual
+private reexport comparison and a separate ownership review are still required
+before enabling Inputs export.
 Copy/insert/move/delete, channel/reference changes and curve editing remain
 deferred to further C02 work; R04 public writes remain blocked. See README for
 commands, qualification candidate location and exact scope.
