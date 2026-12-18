@@ -35,6 +35,7 @@
     "inputs:compare": "node scripts/model-input-verification.mjs --compare",
     "inputs:lines:fixtures": "node scripts/model-input-lines-verification.mjs",
     "inputs:lines:compare": "node scripts/model-input-lines-verification.mjs --compare",
+    "inputs:channels:fixtures": "node scripts/model-input-channel-verification.mjs",
     "firmware:verify": "node scripts/firmware-verification.mjs"
   },
   "dependencies": {

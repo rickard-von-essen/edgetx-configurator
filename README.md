@@ -14,6 +14,7 @@ model/timer drafts, typed Pocket reference inspection and timer-trigger pickers,
 an existing-line Inputs RAM editor with scoped reviewed offline export,
 a separate same-channel Inputs-line draft with reviewed YAML/Companion output
 and reversible RAM collection commits,
+guarded captured-channel reassignment experiments in RAM only,
 protected speaker-volume RAM preferences and explicit opt-in app radio profiles,
 an initial explicit official stable-release catalog and opaque artifact review,
 a separately pinned Pocket firmware-member review/offline binary download,
@@ -1516,6 +1517,40 @@ same-channel projection output and proves public native model bytes equal all
 eight qualified RAM cases. Broader ordered/reference/curve coverage and hardware
 release remain pending. `inputs:compare` continues to
 handle only the original four scalar cases; the full C02 milestone is unfinished.
+
+### Captured-channel Inputs reassignment (RAM-only preparation)
+
+The Inputs line draft also offers **RAM-only move to another captured channel**.
+Choose a line whose current channel retains another line, choose an explicit
+already captured target, independently review and apply. The selected line is
+appended to the target group; only its existing `chn` token and position change.
+Every originally captured channel remains represented. No new channel, channel-ID/
+reference renumbering, defaults, curve editing or radio/source write is added.
+
+**Channel-changing drafts cannot prepare/download model or Companion output or
+commit to collections.** They cannot supply a qualified origin plan, so no
+partial output can silently omit the reassignment. Pending target/review changes
+invalidate prepared bytes. Undo/reset, deletion of the changed fragment or return
+to its exact original channel token restores existing qualified same-channel
+output only when every retained fragment again matches its captured origin.
+History, source certificates, immutable originals and root discard/busy/stale
+guards remain authoritative. This is not firmware simulation or hardware evidence.
+
+```sh
+npm test -- tests/unit/ModelInputChannels.test.ts tests/unit/ModelInputLinesUi.test.ts
+npm test -- tests/unit/ModelInputChannels.test.ts -t "changes only the selected channel token"
+npm run test:smoke -- tests/smoke/input-lines.spec.ts --workers=1
+npm run inputs:channels:fixtures
+```
+
+Generate cases after browser tests. Eight fingerprinted native/Companion
+baseline/duplicate/moved/restored snapshots and expectations are written under
+ignored `test-results/c02-input-channels/`. They contain synthetic calibration
+and must never be deployed. The moved case has channels I1, I2, I2, I3, I4:
+the copied Ail line follows the existing Ele line in I2. Returning it to I1
+restores the exact duplicate snapshot. Actual matching-Companion opening/display,
+private reexport comparison and separate channel-output ownership remain pending.
+The existing scalar/line comparators and 24 qualified payloads are unchanged.
 
 ### Radio preferences and separate app profiles (A01)
 

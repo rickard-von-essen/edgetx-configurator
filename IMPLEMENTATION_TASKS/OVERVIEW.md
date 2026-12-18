@@ -28,6 +28,8 @@ A separate same-channel Inputs-line RAM experiment supports bounded duplicate/
 up-down/delete preparation; all eight cases passed matching-Companion checks,
 and separately reviewed source-bound YAML/Companion output and RAM collection
 commits are implemented. Broader structural coverage and full C02 remain pending.
+Captured-channel reassignment has a guarded RAM-only preparation slice;
+channel-changing output/collection and its actual qualification remain pending.
 A01 provides protected speaker-volume RAM preferences and separate minimal
 app radio profiles with explicit opt-in browser retention; no settings write/export is enabled.
 U01 has an initial explicit official stable-release catalog, Pocket SD manifest

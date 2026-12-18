@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { webcrypto } from "node:crypto";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import type { VueWrapper } from "@vue/test-utils";
 import ModelInputLinesPanel from "../../src/features/models/ModelInputLinesPanel.vue";
@@ -9,7 +10,10 @@ import { memoryFile } from "./helpers/memoryStorage";
 import { blobText } from "./helpers/recoveryStorage";
 
 enableAutoUnmount(afterEach);
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+});
 const row = (source: string, channel: number) =>
     `  - mode: 3\n    chn: ${channel}\n    srcRaw: ${source}\n    weight: 100\n    offset: 0\n    swtch: NONE\n    flightModes: 000000000\n    curve: {type: 1, value: 0}\n`;
 const original =
@@ -48,6 +52,44 @@ async function command(wrapper: VueWrapper, id: string, operation: string) {
 }
 
 describe("exclusive RAM-only Inputs line UI", () => {
+    it("requires an explicit captured target, invalidates prepared output and blocks every channel-changing output/commit", async () => {
+        vi.stubGlobal("crypto", webcrypto);
+        const { wrapper, file } = await panel();
+        const output = wrapper.get('[aria-label="Reviewed Inputs line output"]');
+        for (const box of output.findAll('input[type="checkbox"]')) await box.setValue(true);
+        await button(wrapper, "Prepare Inputs line output").trigger("click");
+        await vi.waitFor(() => expect(wrapper.find('[aria-label="Prepared Inputs line output"]').exists()).toBe(true));
+        await wrapper.get("#input-line-source").setValue("0");
+        await wrapper.get("#input-line-operation").setValue("channel");
+        expect(wrapper.get<HTMLSelectElement>("#input-line-target-channel").element.value).toBe("");
+        expect(wrapper.find('[aria-label="Prepared Inputs line output"]').exists()).toBe(false);
+        await wrapper.get("#input-line-reviewed").setValue(true);
+        await button(wrapper, "Apply reviewed Inputs line command to RAM").trigger("click");
+        expect(wrapper.text()).toContain("explicit captured target");
+        await wrapper.get("#input-line-target-channel").setValue("1");
+        await wrapper.get("#input-line-reviewed").setValue(true);
+        await button(wrapper, "Apply reviewed Inputs line command to RAM").trigger("click");
+        expect(wrapper.find('[aria-label="Reviewed Inputs line output"]').exists()).toBe(false);
+        expect(wrapper.get('[aria-label="Inputs line export qualification gate"]').text()).toContain(
+            "no partial output",
+        );
+        expect(wrapper.emitted("guard")?.at(-1)).toMatchObject([{ dirty: true }]);
+        await button(wrapper, "Undo Inputs line command").trigger("click");
+        expect(wrapper.find('[aria-label="Reviewed Inputs line output"]').exists()).toBe(true);
+        const collection = await panel(true);
+        await collection.wrapper.get("#input-line-source").setValue("0");
+        await collection.wrapper.get("#input-line-operation").setValue("channel");
+        await collection.wrapper.get("#input-line-target-channel").setValue("1");
+        await collection.wrapper.get("#input-line-reviewed").setValue(true);
+        await button(collection.wrapper, "Apply reviewed Inputs line command to RAM").trigger("click");
+        const commit = button(collection.wrapper, "Apply reviewed Inputs lines to collection");
+        commit.element.removeAttribute("disabled");
+        await commit.trigger("click");
+        expect(collection.wrapper.emitted("commit")).toBeUndefined();
+        expect(collection.wrapper.text()).toContain("no partial output");
+        expect(await blobText(file.data!)).toBe(original);
+    });
+
     it("requires a separate idle/pending-free collection review and emits only a complete source-bound plan", async () => {
         const { wrapper } = await panel(true);
         expect(wrapper.find('[aria-label="Reviewed Inputs line output"]').exists()).toBe(false);

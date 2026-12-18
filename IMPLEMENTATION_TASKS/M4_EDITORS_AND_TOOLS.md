@@ -143,7 +143,24 @@ Public source-reconstructed model payloads now exactly match all eight qualified
 RAM cases under the separate ownership review. Genuine ETX no-op and unedited
 members remain exact; structural collection commands are reversible and retain
 earlier applied frames. Source/radio writes and R04 release remain disabled.
-Broader insertion/cross-channel/reference/curve coverage and
+**Captured-channel RAM preparation added, not channel-output qualification.**
+The line draft can move an existing line to another already captured input
+channel, append it into that group and patch only its existing channel token.
+Its old channel must retain another line; no new channel, channel-ID/reference
+renumbering, defaults or curve editing. Every candidate is reinspected and
+preserves unrelated fields/bytes, conditions and unknown metadata.
+
+Any final changed-channel fragment blocks the qualified origin plan, model/
+Companion output and collection commits; partial output cannot omit it. Explicit
+target/review, pending/busy/root guards, immutable/history/no-op/redo/reset
+behavior and exact original-token restoration are covered by tests. Undo or
+return to exact captured fragments restores only the existing qualified output.
+`inputs:channels:fixtures` generates eight baseline/duplicate/moved/restored
+test-only cases from reviewed fingerprints and the actual RAM engine. They are
+not actual Companion/hardware evidence and must never be deployed. Channel
+opening/display/reexport qualification and output ownership remain pending.
+
+Broader insertion/channel-reference/curve coverage and
 full C02 remain unfinished; R04 public writes remain blocked. See README for
 commands, qualification candidate locations and exact scope.
 

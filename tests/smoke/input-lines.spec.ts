@@ -3,6 +3,50 @@ import { readFileSync } from "node:fs";
 import { createInputLineDraft } from "../../src/features/models/modelInputLines";
 import { createModelDraft } from "../../src/features/models/modelDraft";
 
+test("keeps captured-channel reassignment RAM-only and restores qualified output through undo without changing originals", async ({
+    page,
+}) => {
+    const original = readFileSync(new URL("../fixtures/pocket-2.12.4/native/MODELS/model07.yml", import.meta.url));
+    await page.goto("/");
+    await page
+        .getByLabel("Select files or archives")
+        .setInputFiles({ name: "model07.yml", mimeType: "application/yaml", buffer: original });
+    await page.getByRole("button", { name: "Models", exact: true }).click();
+    await page.getByLabel("Model format context").selectOption("pocket-elrs-2.12.4");
+    await page.getByRole("button", { name: "Inspect model file model07.yml" }).click();
+    await page.getByRole("button", { name: "Start RAM-only Inputs line draft", exact: true }).click();
+    const source = page.getByLabel("Captured line for RAM operation", { exact: true });
+    const operation = page.getByLabel("Inputs line RAM command", { exact: true });
+    await source.selectOption("0");
+    await operation.selectOption("duplicate");
+    await page.locator("#input-line-reviewed").check();
+    await page.getByRole("button", { name: "Apply reviewed Inputs line command to RAM", exact: true }).click();
+    await source.selectOption("4");
+    await operation.selectOption("channel");
+    const target = page.getByLabel("Captured target input channel (RAM only)", { exact: true });
+    await expect(target).toHaveValue("");
+    await target.selectOption("1");
+    await page.locator("#input-line-reviewed").check();
+    await page.getByRole("button", { name: "Apply reviewed Inputs line command to RAM", exact: true }).click();
+    await expect(page.getByLabel("Inputs line export qualification gate")).toContainText("no partial output");
+    await expect(page.getByRole("button", { name: "Prepare Inputs line output", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Inventory", exact: true }).click();
+    await page.getByRole("button", { name: "Keep model draft", exact: true }).click();
+    await expect(page.getByLabel("Inputs line draft state")).toContainText("Unsaved");
+    await page.getByRole("button", { name: "Undo Inputs line command", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Prepare Inputs line output", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Reset Inputs lines to original", exact: true }).click();
+    await page.getByRole("button", { name: "Close Inputs line draft", exact: true }).click();
+    await page.getByRole("button", { name: "Inventory", exact: true }).click();
+    const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("button", { name: "Download model07.yml", exact: true }).click(),
+    ]);
+    const path = await download.path();
+    if (!path) throw new Error("Missing unchanged channel source download");
+    expect(readFileSync(path)).toEqual(original);
+});
+
 test("keeps same-channel drafts exclusive and reversible with reviewed source-bound output, pending/root guards and unchanged originals", async ({
     page,
 }) => {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import UButton from "@nuxt/ui/components/Button.vue";
-import { createInputLineDraft, INPUT_LINE_EXPORT_GATE } from "./modelInputLines";
+import { createInputLineDraft, INPUT_LINE_EXPORT_GATE, INPUT_CHANNEL_EXPORT_GATE } from "./modelInputLines";
 import type { InputLineDraft, InputLineState } from "./modelInputLines";
 import type { InputLinePlan } from "./modelInputLines";
 import InputLineExportPanel from "./InputLineExportPanel.vue";
@@ -28,6 +28,7 @@ const draft = shallowRef<InputLineDraft>();
 const state = shallowRef<InputLineState>();
 const selected = ref("");
 const operation = ref("");
+const targetChannel = ref("");
 const reviewed = ref(false);
 const loading = ref(false);
 const exportBusy = ref(false);
@@ -39,7 +40,8 @@ let generation = 0;
 const pending = computed(() => Boolean(operation.value));
 const selectedRow = computed(() => state.value?.rows.find((row) => String(row.id) === selected.value));
 const disabled = computed(() => props.busy || loading.value || exportBusy.value);
-const plan = computed(() => (draft.value && state.value ? draft.value.plan() : undefined));
+const plan = computed(() => (draft.value && state.value?.outputQualified ? draft.value.plan() : undefined));
+const channels = computed(() => [...new Set(state.value?.rows.map((row) => row.channel) ?? [])]);
 watch([loading, exportBusy], () => emit("busy", loading.value || exportBusy.value), { flush: "sync" });
 watch(
     [state, pending],
@@ -49,7 +51,7 @@ watch(
     { flush: "sync" },
 );
 watch(
-    [selected, operation],
+    [selected, operation, targetChannel],
     () => {
         reviewed.value = false;
     },
@@ -78,6 +80,7 @@ watch(
         state.value = undefined;
         selected.value = "";
         operation.value = "";
+        targetChannel.value = "";
         reviewed.value = false;
         errorMessage.value = "";
         loading.value = true;
@@ -123,6 +126,7 @@ function sync(message: string) {
     state.value = draft.value!.state();
     if (!state.value.rows.some((row) => String(row.id) === selected.value)) selected.value = "";
     operation.value = "";
+    targetChannel.value = "";
     reviewed.value = false;
     errorMessage.value = "";
     status.value = message;
@@ -139,10 +143,16 @@ function apply() {
         else if (operation.value === "up" || operation.value === "down")
             changed = draft.value.move(id, operation.value);
         else if (operation.value === "delete") changed = draft.value.remove(id);
-        else throw new Error("Only duplicate, up/down and delete commands are supported.");
+        else if (operation.value === "channel") {
+            if (!/^(0|[1-9]\d*)$/u.test(targetChannel.value))
+                throw new Error("Choose an explicit captured target channel.");
+            changed = draft.value.moveToChannel(id, Number(targetChannel.value));
+        } else throw new Error("Only duplicate, up/down and delete commands are supported.");
         sync(
             changed
-                ? "Applied one reviewed RAM-only line command. Captured channels and all other model bytes are retained."
+                ? draft.value.state().outputQualified
+                    ? "Applied one reviewed RAM-only line command. Captured channels and all other model bytes are retained."
+                    : "Applied a reviewed RAM-only channel change. Output and collection commits remain blocked; channel IDs/references and unrelated data are retained."
                 : "No bytes changed; history and the redo branch are unchanged.",
         );
     } catch (error) {
@@ -177,7 +187,10 @@ function display(raw: string | undefined) {
 }
 function commitCollection() {
     if (disabled.value || pending.value || !plan.value || !collectionReviewed.value) {
-        errorMessage.value = "Resolve pending commands, review the complete line plan and wait for idle state.";
+        errorMessage.value =
+            state.value && !state.value.outputQualified
+                ? INPUT_CHANNEL_EXPORT_GATE
+                : "Resolve pending commands, review the complete line plan and wait for idle state.";
         return;
     }
     emit("commit", { plan: plan.value });
@@ -192,7 +205,14 @@ function commitCollection() {
             if that channel retains another line. No blank/default insertion, channel/reference remapping, curve editing
             or firmware simulation.
         </p>
-        <p role="status" aria-label="Inputs line export qualification gate">{{ INPUT_LINE_EXPORT_GATE }}</p>
+        <p role="status" aria-label="Inputs line export qualification gate">
+            {{ state && !state.outputQualified ? INPUT_CHANNEL_EXPORT_GATE : INPUT_LINE_EXPORT_GATE }}
+        </p>
+        <p>
+            Moving to a different already captured channel is a separate RAM-only experiment. Keep every original
+            channel represented, append into the target group and never renumber references. Channel-changing
+            output/collection commits remain blocked.
+        </p>
         <p v-if="loading" role="status">Preparing bounded captured line fragments.</p>
         <UButton v-if="loading" @click="controller?.abort()">Cancel Inputs line draft preparation</UButton>
         <template v-if="state">
@@ -227,14 +247,37 @@ function commitCollection() {
                 <option value="delete" :disabled="!selectedRow?.canDelete">
                     Delete (retain a line for this channel)
                 </option>
+                <option value="channel" :disabled="!selectedRow?.canDelete">
+                    RAM-only move to another captured channel
+                </option>
             </select>
+            <template v-if="operation === 'channel'">
+                <label for="input-line-target-channel" class="block">Captured target input channel (RAM only)</label>
+                <select
+                    id="input-line-target-channel"
+                    v-model="targetChannel"
+                    :disabled="disabled || !selectedRow"
+                    class="rounded-md border border-default p-2"
+                >
+                    <option value="">Choose a captured target</option>
+                    <option
+                        v-for="channel in channels"
+                        :key="channel"
+                        :value="channel"
+                        :disabled="channel === selectedRow?.channel"
+                    >
+                        Native channel {{ channel }} (I{{ Number(channel) + 1 }})
+                    </option>
+                </select>
+            </template>
             <label class="block"
                 ><input
                     id="input-line-reviewed"
                     v-model="reviewed"
                     type="checkbox"
                     :disabled="disabled || !selectedRow || !operation"
-                />I reviewed the selected line/order change; keep captured channels and references unchanged.</label
+                />I reviewed the line/order and explicit target assignment; keep channel IDs and references
+                unchanged.</label
             >
             <UButton :disabled="disabled || !selectedRow || !operation || !reviewed" @click="apply"
                 >Apply reviewed Inputs line command to RAM</UButton
@@ -306,10 +349,10 @@ function commitCollection() {
                         id="collection-lines-reviewed"
                         v-model="collectionReviewed"
                         type="checkbox"
-                        :disabled="disabled || pending"
+                        :disabled="disabled || pending || !plan"
                     />I reviewed the complete captured line order/counts and unchanged channels, names and notes.</label
                 >
-                <UButton :disabled="disabled || pending || !collectionReviewed" @click="commitCollection"
+                <UButton :disabled="disabled || pending || !plan || !collectionReviewed" @click="commitCollection"
                     >Apply reviewed Inputs lines to collection</UButton
                 >
             </section>

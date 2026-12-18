@@ -1,5 +1,5 @@
-import { CST, isSeq, parseDocument } from "yaml";
-import { NativeCodecError } from "../../domain/edgetx/fields";
+import { CST, isMap, isScalar, isSeq, parseDocument } from "yaml";
+import { encodeField, fieldRule, NativeCodecError } from "../../domain/edgetx/fields";
 import { inspectNativeYaml, NATIVE_YAML_LIMITS } from "../../domain/edgetx/nativeYaml";
 import { POCKET_2_12_4 } from "../../domain/edgetx/profile";
 import { inspectModelInputs } from "./modelInputs";
@@ -8,6 +8,8 @@ import type { ModelInputLine } from "./modelInputs";
 export const INPUT_LINE_HISTORY_LIMIT = 100;
 export const INPUT_LINE_EXPORT_GATE =
     "Only validated same-channel line changes have separately reviewed offline model/Companion output and RAM collection ownership. Names, radio settings and notes remain unchanged. Broader editing and source/radio writes remain disabled.";
+export const INPUT_CHANNEL_EXPORT_GATE =
+    "Channel-changing line drafts are RAM-only pending separate matching-Companion qualification. Model/Companion output and collection commits are blocked; no partial output may omit the channel change. Source/radio writes remain disabled.";
 
 export interface InputLinePlan {
     readonly originalBytes: Uint8Array;
@@ -17,6 +19,7 @@ export interface InputLinePlan {
 export interface InputLineState {
     readonly revision: number;
     readonly dirty: boolean;
+    readonly outputQualified: boolean;
     readonly undoSteps: number;
     readonly redoSteps: number;
     readonly discardedUndoSteps: number;
@@ -39,6 +42,7 @@ export interface InputLineDraft {
     project(plan: InputLinePlan): Uint8Array<ArrayBuffer>;
     duplicate(id: number): boolean;
     move(id: number, direction: "up" | "down"): boolean;
+    moveToChannel(id: number, channel: number): boolean;
     remove(id: number): boolean;
     undo(): boolean;
     redo(): boolean;
@@ -50,6 +54,8 @@ interface Line {
     readonly channel: string;
     readonly fragment: string;
     readonly bytes: number;
+    readonly channelStart: number;
+    readonly channelEnd: number;
 }
 interface Frame {
     readonly lines: readonly Line[];
@@ -119,12 +125,29 @@ export function createInputLineDraft(bytes: Uint8Array, options: { readonly prof
                     "Each line requires a consistently indented block mapping with a terminating newline; ambiguous leading trivia remains read-only.",
                     ["expoData", index],
                 );
+            const node = sequence.items[index];
+            const channel = isMap(node) ? node.get("chn", true) : undefined;
+            const fragmentStart = index === 0 ? start : item.start[0]?.offset;
+            if (
+                !isScalar(channel) ||
+                !channel.range ||
+                fragmentStart === undefined ||
+                channel.range[0] < fragmentStart ||
+                channel.range[1] > fragmentStart + fragment.length
+            )
+                throw new NativeCodecError("input-lines-shape", "The captured channel scalar range is unavailable.", [
+                    "expoData",
+                    index,
+                    "chn",
+                ]);
             return Object.freeze({
                 id: index,
                 originIndex: index,
                 channel: context.rows[index]!.channel!,
                 fragment,
                 bytes: encoder.encode(fragment).length,
+                channelStart: channel.range[0] - fragmentStart,
+                channelEnd: channel.range[1] - fragmentStart,
             });
         }),
     );
@@ -170,6 +193,7 @@ export function createInputLineDraft(bytes: Uint8Array, options: { readonly prof
         return Object.freeze({
             revision,
             dirty: !sameBytes(original, currentBytes),
+            outputQualified: lines.every((line) => line.fragment === initialLines[line.originIndex]!.fragment),
             undoSteps: cursor,
             redoSteps: frames.length - 1 - cursor,
             discardedUndoSteps,
@@ -229,11 +253,14 @@ export function createInputLineDraft(bytes: Uint8Array, options: { readonly prof
         state: () => state,
         originalBytes: () => new Uint8Array(original),
         draftBytes: () => new Uint8Array(currentBytes),
-        plan: () =>
-            Object.freeze({
+        plan() {
+            if (!state.outputQualified)
+                throw new NativeCodecError("input-channel-export-gate", INPUT_CHANNEL_EXPORT_GATE);
+            return Object.freeze({
                 originalBytes: new Uint8Array(original),
                 origins: Object.freeze(current().lines.map((line) => line.originIndex)),
-            }),
+            });
+        },
         project(plan: InputLinePlan) {
             if (
                 !plan ||
@@ -283,6 +310,45 @@ export function createInputLineDraft(bytes: Uint8Array, options: { readonly prof
                 throw new NativeCodecError("input-lines-channel", "Moves cannot cross captured channel boundaries.");
             [lines[index], lines[target]] = [lines[target]!, lines[index]!];
             return commit(lines, `Move line ${index} ${direction} within captured channel ${lines[index]!.channel}`);
+        },
+        moveToChannel(id: number, channel: number) {
+            const index = selected(id);
+            const rule = fieldRule("model", ["expoData", index, "chn"]);
+            if (!rule) throw new NativeCodecError("input-channel-rule", "The pinned channel codec is unavailable.");
+            const encoded = encodeField(rule, channel, ["expoData", index, "chn"]).token;
+            const target = String(channel);
+            if (!initialLines.some((line) => line.channel === target))
+                throw new NativeCodecError(
+                    "input-channel-target",
+                    "Choose an already captured input channel; no new channel or reference is inferred.",
+                );
+            const line = current().lines[index]!;
+            if (line.channel === target) return false;
+            if (current().lines.filter((item) => item.channel === line.channel).length < 2)
+                throw new NativeCodecError(
+                    "input-lines-last-channel",
+                    "The original channel must retain a line; references are not remapped.",
+                );
+            const originalLine = initialLines[line.originIndex]!;
+            const scalar =
+                target === originalLine.channel
+                    ? originalLine.fragment.slice(originalLine.channelStart, originalLine.channelEnd)
+                    : encoded;
+            const fragment = line.fragment.slice(0, line.channelStart) + scalar + line.fragment.slice(line.channelEnd);
+            const moved = Object.freeze({
+                ...line,
+                channel: target,
+                fragment,
+                bytes: encoder.encode(fragment).length,
+                channelEnd: line.channelStart + scalar.length,
+            });
+            const lines = current().lines.filter((item) => item.id !== id);
+            const after = lines.findLastIndex((item) => item.channel === target);
+            if (after < 0)
+                throw new NativeCodecError("input-channel-target", "The captured target channel is unavailable.");
+            const next = [...lines];
+            next.splice(after + 1, 0, moved);
+            return commit(next, `RAM-only move line ${index} to captured channel ${channel}; keep existing references`);
         },
         remove(id: number) {
             const index = selected(id);
