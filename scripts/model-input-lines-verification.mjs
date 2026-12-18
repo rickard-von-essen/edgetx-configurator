@@ -1,31 +1,49 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
+import { dirname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { zipSync } from "fflate";
+import { resolvePrivateReexportDirectory, readPrivateModelReexport } from "./model-verification-io.mjs";
 
-if (process.argv.length !== 2) throw new Error("Usage: npm run inputs:lines:fixtures");
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const args = process.argv.slice(2);
+const compare = args[0] === "--compare" && args.length === 2 && isAbsolute(args[1]);
+if (args.length && !compare)
+    throw new Error(
+        "Usage: npm run inputs:lines:fixtures OR npm run inputs:lines:compare -- /absolute/path/to/private-exports",
+    );
+const root = await realpath(resolve(dirname(fileURLToPath(import.meta.url)), ".."));
 const corpus = resolve(root, "tests/fixtures/pocket-2.12.4");
 const output = resolve(root, "test-results/c02-input-lines");
 const manifest = JSON.parse(await readFile(resolve(corpus, "manifest.json"), "utf8"));
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+const compareDirectory = compare ? await resolvePrivateReexportDirectory(root, args[1]) : undefined;
+const baselinePins = {
+    native: "41bb7010602d9331a15f348ac4cdb2f8ecb449d73777448c154e54ca3f813ae4",
+    companion: "957707a99c5156ab210cd0ee7ea9fa3b1105301481fef39ee20eb89f74da9899",
+};
+const normalizationPolicy = {
+    id: "pocket-2.12.4-input-lines-paired-corpus-v1",
+    expectedModelSha256: {
+        baseline: baselinePins,
+        delete: baselinePins,
+        duplicate: {
+            native: "b8f8f54e57362a87c31a96c3168a9e018ab11d0d65a53c43c3024808f8d77abc",
+            companion: "85124fc0229074291ceec3d7a85bfab412cc01d1c460fc858b61c7f4940189c0",
+        },
+        move: {
+            native: "b08e2389a6515db28d4c8fc6c3972149ff7716af7131fb3816956559b1b9c78f",
+            companion: "6527f8bdc8b6fa8fe9d5827a8c265ee27138a6426ed46e58c03e86c845d29603",
+        },
+    },
+};
 async function fixture(path) {
     const bytes = await readFile(resolve(corpus, path));
     if (bytes.length > 1024 * 1024 || manifest.files.find((item) => item.path === path)?.sha256 !== sha256(bytes))
         throw new Error(`Reviewed fixture fingerprint/size mismatch: ${path}`);
     return bytes;
 }
-const server = await createServer({
-    root,
-    configFile: false,
-    appType: "custom",
-    logLevel: "error",
-    optimizeDeps: { noDiscovery: true, include: [], entries: [] },
-    server: { middlewareMode: true, hmr: false, watch: null },
-});
-try {
+async function buildCases(server) {
     const { createInputLineDraft, INPUT_LINE_EXPORT_GATE } = await server.ssrLoadModule(
         "/src/features/models/modelInputLines.ts",
     );
@@ -122,30 +140,96 @@ try {
             });
         }
     }
-    await mkdir(output, { recursive: true });
-    for (const item of cases) {
-        await writeFile(resolve(output, `${item.name}.yml`), item.bytes);
-        await writeFile(resolve(output, `${item.name}.etx`), item.archive);
+    return { cases, profile, INPUT_LINE_EXPORT_GATE };
+}
+const server = await createServer({
+    root,
+    configFile: false,
+    appType: "custom",
+    logLevel: "error",
+    optimizeDeps: { noDiscovery: true, include: [], entries: [] },
+    server: { middlewareMode: true, hmr: false, watch: null },
+});
+try {
+    const { cases, profile, INPUT_LINE_EXPORT_GATE } = await buildCases(server);
+    if (compareDirectory) {
+        const { compareModelInputQualification } = await server.ssrLoadModule(
+            "/src/features/models/modelInputQualification.ts",
+        );
+        const { NativeCodecError } = await server.ssrLoadModule("/src/domain/edgetx/fields.ts");
+        const { NATIVE_YAML_LIMITS } = await server.ssrLoadModule("/src/domain/edgetx/nativeYaml.ts");
+        for (const item of cases) {
+            const name = item.record.actualCompanionReexportRequired;
+            const bytes = await readPrivateModelReexport(compareDirectory, root, name, NATIVE_YAML_LIMITS.bytes);
+            let comparison = "strict";
+            try {
+                try {
+                    compareModelInputQualification(item.bytes, bytes);
+                } catch (error) {
+                    if (
+                        item.record.origin !== "native" ||
+                        !(error instanceof NativeCodecError) ||
+                        error.code !== "inputs-qualification-mismatch"
+                    )
+                        throw error;
+                    const reference = cases.find(
+                        (entry) => entry.record.origin === "companion" && entry.record.kind === item.record.kind,
+                    );
+                    const pins = normalizationPolicy.expectedModelSha256[item.record.kind];
+                    if (
+                        !reference ||
+                        !pins ||
+                        sha256(item.bytes) !== pins.native ||
+                        sha256(reference.bytes) !== pins.companion
+                    )
+                        throw new Error(
+                            "The paired line-case normalization reference needs a separate fingerprint review.",
+                            { cause: error },
+                        );
+                    compareModelInputQualification(reference.bytes, bytes);
+                    comparison = normalizationPolicy.id;
+                }
+            } catch (error) {
+                if (!(error instanceof Error)) throw error;
+                const path = "path" in error ? JSON.stringify(error.path).slice(0, 256) : "[]";
+                throw new Error(`${name} at ${path}: ${error.message}`, { cause: error });
+            }
+            console.log(`Inputs line data comparison passed: ${name} (${comparison})`);
+        }
+        console.log(
+            "DATA COMPARISON ONLY. Companion origin is UNVERIFIED; confirm Companion 2.12.4 opening/display separately. Structural export/collection and source/radio writes remain blocked.",
+        );
+    } else {
+        await mkdir(output, { recursive: true });
+        for (const item of cases) {
+            await writeFile(resolve(output, `${item.name}.yml`), item.bytes);
+            await writeFile(resolve(output, `${item.name}.etx`), item.archive);
+        }
+        await writeFile(
+            resolve(output, "expected.json"),
+            JSON.stringify(
+                {
+                    profileId: profile.id,
+                    sourceCommit: profile.sourceCommit,
+                    warning: "TEST ONLY. Synthetic calibration and identifiers. Never deploy onto a radio.",
+                    status: "Generated RAM line experiments, not actual Companion or hardware qualification.",
+                    structuralExportGate: INPUT_LINE_EXPORT_GATE,
+                    comparisonNormalizationPolicy: normalizationPolicy,
+                    instructions:
+                        "Open each case in Companion 2.12.4 without writing to a radio. Confirm opening without warnings, captured channels, line counts/order, copied/deleted data, all preserved metadata and unrelated model fields. Retain the named actual model reexports privately outside the repository; compare with npm run inputs:lines:compare -- /absolute/path/to/private-exports. The move source is an explicit test-only scalar derivation, not a combined app editor workflow. Data comparison cannot authenticate Companion origin or grant structural export ownership/hardware release.",
+                    cases: cases.map(({ record }) => record),
+                },
+                null,
+                2,
+            ) + "\n",
+        );
+        console.log(`Created eight test-only RAM Inputs line cases in ${output}`);
+        console.log(INPUT_LINE_EXPORT_GATE);
     }
-    await writeFile(
-        resolve(output, "expected.json"),
-        JSON.stringify(
-            {
-                profileId: profile.id,
-                sourceCommit: profile.sourceCommit,
-                warning: "TEST ONLY. Synthetic calibration and identifiers. Never deploy onto a radio.",
-                status: "Generated RAM line experiments, not actual Companion or hardware qualification.",
-                structuralExportGate: INPUT_LINE_EXPORT_GATE,
-                instructions:
-                    "Open each case in Companion 2.12.4 without writing to a radio. Confirm opening without warnings, captured channels, line counts/order, copied/deleted data, all preserved metadata and unrelated model fields. Retain the named actual model reexports privately outside the repository. The move source is an explicit test-only scalar derivation, not a combined app editor workflow. No structural export ownership or hardware release is granted.",
-                cases: cases.map(({ record }) => record),
-            },
-            null,
-            2,
-        ) + "\n",
-    );
-    console.log(`Created eight test-only RAM Inputs line cases in ${output}`);
-    console.log(INPUT_LINE_EXPORT_GATE);
+} catch (error) {
+    if (!(error instanceof Error)) throw error;
+    console.error(error.message);
+    process.exitCode = 1;
 } finally {
     await server.close();
 }

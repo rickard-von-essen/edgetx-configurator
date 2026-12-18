@@ -119,6 +119,7 @@ include required system libraries. Chromium-only checks remain available with
 | Compare named private Inputs reexports (data only) | `npm run inputs:compare -- "/absolute/path/to/private-exports"`                                                          |
 | Same-channel Inputs line RAM domain/UI tests       | `npm test -- tests/unit/ModelInputLines.test.ts tests/unit/ModelInputLinesUi.test.ts`                                    |
 | Generate test-only Inputs line qualification cases | `npm run inputs:lines:fixtures`                                                                                          |
+| Compare named private Inputs line reexports        | `npm run inputs:lines:compare -- "/absolute/path/to/private-exports"`                                                    |
 | Protected radio preferences and app profile tests  | `npm test -- tests/unit/RadioPreferences.test.ts tests/unit/AppRadioProfiles.test.ts tests/unit/RadioProfilesUi.test.ts` |
 | Radio preferences / app profile browser checks     | `npm run test:smoke -- tests/smoke/radio-profiles.spec.ts --workers=1`                                                   |
 | Official catalog / opaque artifact domain and UI   | `npm test -- tests/unit/DownloadCatalog.test.ts tests/unit/DownloadsUi.test.ts`                                          |
@@ -1452,6 +1453,8 @@ npm test -- tests/unit/ModelInputLines.test.ts tests/unit/ModelInputLinesUi.test
 npm test -- tests/unit/ModelInputLines.test.ts -t "moves distinct same-channel lines"
 npm run test:smoke -- tests/smoke/input-lines.spec.ts --workers=1
 npm run inputs:lines:fixtures
+npm run inputs:lines:compare -- "/absolute/path/to/private-exports"
+npm test -- tests/unit/ModelInputLinesVerificationCli.test.ts tests/unit/ModelInputVerificationCli.test.ts
 ```
 
 Generate cases **after browser tests**. The command verifies the reviewed
@@ -1464,12 +1467,30 @@ prove exact duplicate/delete recovery. The prior eight scalar-case payloads
 remain unchanged.
 
 These contain synthetic calibration/identifiers: **never deploy them**.
-No actual Companion opening/display or private structural reexport comparison
-has been supplied for these new cases. The named actual reexports in
-`expected.json`, matching Companion 2.12.4 human checks and a separate ownership
-review remain required before structural export. `inputs:compare` still handles
-only the four previously qualified scalar cases, not these line experiments.
-The full ordered/curve C02 milestone remains pending.
+All eight cases have passed operator-confirmed Companion **2.12.4**
+opening/display checks and actual private model reexport comparison. The four
+Companion-origin models matched strictly. The four native-origin models matched
+the complete corresponding reviewed Companion forms under the explicit
+`pocket-2.12.4-input-lines-paired-corpus-v1` policy. Independent baseline/
+duplicate/move/delete expected model SHA-256 pins bind exactly the same ten
+non-Inputs metadata differences described above; partial combinations, changed
+Inputs, reordered/dropped lines and other unexpected data still fail.
+
+`inputs:lines:compare` regenerates all eight expectations from the fingerprinted
+corpus and actual RAM engines, never trusting generated files or `expected.json`
+as authority. It shares the scalar command's read-only private I/O: only the eight
+named regular YAML files in an absolute outside-repository directory, **1 MiB
+each**, contained symlink targets and actual file/namespace-change checks.
+It does not scan, upload, use a network, rewrite either side or infer defaults.
+Each case reports strict or the named complete paired form; failures return
+nonzero with bounded case/field diagnostics, not private model values.
+
+**Data comparison cannot authenticate Companion origin.** Copied generated
+YAML can pass; the operator's actual opening/display and reexport evidence
+remains separate. No structural exporter, collection commit or hardware release
+is enabled by this qualification. A separate ownership review and broader
+ordered/reference/curve coverage remain pending. `inputs:compare` continues to
+handle only the original four scalar cases; the full C02 milestone is unfinished.
 
 ### Radio preferences and separate app profiles (A01)
 

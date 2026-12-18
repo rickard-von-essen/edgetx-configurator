@@ -25,7 +25,8 @@ reviewed boundary admits the five existing Inputs scalars in offline model/
 bundle/Companion output and reversible RAM collection commits; the full
 ordered-line/curve milestone remains pending.
 A separate same-channel Inputs-line RAM experiment supports bounded duplicate/
-up-down/delete preparation; structural export and its qualification remain pending.
+up-down/delete preparation; all eight cases passed matching-Companion checks,
+but structural export and full qualification remain pending.
 A01 provides protected speaker-volume RAM preferences and separate minimal
 app radio profiles with explicit opt-in browser retention; no settings write/export is enabled.
 U01 has an initial explicit official stable-release catalog, Pocket SD manifest
@@ -950,9 +951,21 @@ drop structural changes into the qualified scalar workflow.
 move/delete RAM cases in a separate ignored directory after browser tests.
 Meaningful movement uses an explicit duplicate-plus-scalar test-only source
 derivation; no channel remap or combined app workflow is implied. Generated
-cases are not actual Companion evidence and must never be deployed. Matching
-Companion human/actual reexport checks and separate structural ownership review
-remain pending. Broader insertion/cross-channel/reference/curve coverage and
+cases are not actual Companion evidence and must never be deployed.
+
+All eight cases separately passed operator-confirmed Companion 2.12.4
+opening/display and actual private model reexport comparison. The new
+`inputs:lines:compare` regenerates trusted expectations from the fingerprinted
+corpus and actual RAM engines. Companion-origin cases match strictly; native
+cases may additionally match only the complete corresponding pinned Companion
+form under `pocket-2.12.4-input-lines-paired-corpus-v1`, accounting for exactly
+the reviewed ten non-Inputs metadata differences. No partial defaults, changed
+Inputs or dropped/reordered data is accepted. Shared scalar/line private I/O
+reads only named outside-repository regular YAMLs, capped at 1 MiB with file/
+namespace-change and symlink containment checks; no scans/network/output writes.
+Data pass cannot authenticate origin or replace the separate human checks.
+Structural ownership/export/collection review remains pending, not enabled.
+Broader insertion/cross-channel/reference/curve coverage and
 full C02 remain unfinished; R04 public writes remain blocked. See README for
 commands, qualification candidate locations and exact scope.
 

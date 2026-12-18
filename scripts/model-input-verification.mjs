@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
-import { constants } from "node:fs";
-import { mkdir, open, readFile, realpath, stat, writeFile } from "node:fs/promises";
-import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
+import { dirname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { zipSync } from "fflate";
+import { resolvePrivateReexportDirectory, readPrivateModelReexport } from "./model-verification-io.mjs";
 
 const args = process.argv.slice(2);
 const compare = args[0] === "--compare" && args.length === 2 && isAbsolute(args[1]);
@@ -13,17 +13,7 @@ if (args.length && !compare)
 const root = await realpath(resolve(dirname(fileURLToPath(import.meta.url)), ".."));
 const corpus = resolve(root, "tests/fixtures/pocket-2.12.4");
 const outputDirectory = resolve(root, "test-results/c02-inputs");
-function inside(directory, path) {
-    const location = relative(directory, path);
-    return !location || (!isAbsolute(location) && location !== ".." && !location.startsWith(`..${sep}`));
-}
-let compareDirectory;
-if (compare) {
-    compareDirectory = await realpath(args[1]);
-    if (inside(root, compareDirectory))
-        throw new Error("Private reexports must be retained outside the repository, including symlink targets.");
-    if (!(await stat(compareDirectory)).isDirectory()) throw new Error("The reexport path must be a directory.");
-}
+const compareDirectory = compare ? await resolvePrivateReexportDirectory(root, args[1]) : undefined;
 const manifest = JSON.parse(await readFile(resolve(corpus, "manifest.json"), "utf8"));
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const normalizationPolicy = {
@@ -45,46 +35,6 @@ async function fixture(path) {
     if (!record || bytes.length > 1024 * 1024 || sha256(bytes) !== record.sha256)
         throw new Error(`Reviewed fixture fingerprint/size mismatch: ${path}.`);
     return bytes;
-}
-async function readReexport(name, maximum) {
-    let handle;
-    try {
-        const path = resolve(compareDirectory, name);
-        const target = await realpath(path);
-        if (!inside(compareDirectory, target) || inside(root, target))
-            throw new Error("File symlink targets must stay inside the private directory and outside the repository.");
-        const before = await stat(target);
-        if (!before.isFile() || before.size > maximum)
-            throw new Error("Reexport must be a regular native model file of at most 1 MiB.");
-        handle = await open(target, constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW);
-        const info = await handle.stat();
-        if (!info.isFile() || info.size > maximum || before.ino !== info.ino || before.dev !== info.dev)
-            throw new Error("Reexport changed before reading; keep the file unchanged and retry.");
-        const bytes = Buffer.alloc(maximum + 1);
-        let length = 0;
-        while (length < bytes.length) {
-            const { bytesRead } = await handle.read(bytes, length, bytes.length - length, length);
-            if (!bytesRead) break;
-            length += bytesRead;
-        }
-        const after = await handle.stat();
-        if (
-            length > maximum ||
-            length !== info.size ||
-            after.size !== info.size ||
-            after.mtimeMs !== info.mtimeMs ||
-            after.ctimeMs !== info.ctimeMs ||
-            (await realpath(path)) !== target
-        )
-            throw new Error("Reexport changed while reading; keep the file unchanged and retry.");
-        return bytes.subarray(0, length);
-    } catch (error) {
-        if (!(error instanceof Error)) throw error;
-        const reason = "code" in error ? `File read failed (${error.code}).` : error.message;
-        throw new Error(`${name}: ${reason}`, { cause: error });
-    } finally {
-        await handle?.close();
-    }
 }
 async function buildCases(server) {
     const { createModelDraft } = await server.ssrLoadModule("/src/features/models/modelDraft.ts");
@@ -184,7 +134,7 @@ try {
         const { NATIVE_YAML_LIMITS } = await server.ssrLoadModule("/src/domain/edgetx/nativeYaml.ts");
         for (const { candidate, record } of cases) {
             const name = record.actualCompanionReexportRequired;
-            const bytes = await readReexport(name, NATIVE_YAML_LIMITS.bytes);
+            const bytes = await readPrivateModelReexport(compareDirectory, root, name, NATIVE_YAML_LIMITS.bytes);
             let comparison = "strict";
             try {
                 try {
