@@ -12,6 +12,7 @@ import { inspectNativeYaml } from "../../src/domain/edgetx/nativeYaml";
 import { inspectRadioChecksum, replaceRadioChecksum } from "../../src/domain/edgetx/checksum";
 import { POCKET_2_12_4 } from "../../src/domain/edgetx/profile";
 import { modelExportSha256 } from "../../src/features/models/modelNameExport";
+import { createModelDraft } from "../../src/features/models/modelDraft";
 
 beforeEach(() => vi.stubGlobal("crypto", webcrypto));
 afterEach(() => vi.unstubAllGlobals());
@@ -71,6 +72,43 @@ describe("qualified Pocket default", () => {
 });
 
 describe("immutable native collection lifecycle", () => {
+    it("commits name/timer/Inputs and notes atomically with reversible collection history and unchanged other members", async () => {
+        const originalModel = encode(
+            decode(fixture("MODELS/model07.yml")) + "\ntimers:\n  0:\n    start: 30\n    value: -7\n",
+        );
+        const { draft, workspace } = await setup({ "MODELS/model07.yml": originalModel });
+        const id = draft.state().activeId;
+        const sourceId = workspace.entries.find((entry) => entry.path === "MODELS/trainer.txt")!.id;
+        const edits = [
+            { path: ["expoData", 0, "srcRaw"], value: "Ele" },
+            { path: ["expoData", 0, "weight"], value: 75 },
+            { path: ["expoData", 0, "flightModes"], value: "001000000" },
+            { path: ["timers", 0, "start"], value: 90 },
+        ];
+        const options = { ...review, name: "InputTest", edits, notes: { sourceId, text: "Updated\n" } };
+        await expect(
+            draft.edit(id, { ...options, edits: [{ path: ["expoData", 0, "weight"], value: 101 }] }),
+        ).rejects.toThrow("within +/-100");
+        expect(draft.state().undoSteps).toBe(0);
+        const expected = createModelDraft(originalModel, { profileId, historyLimit: 100 });
+        expected.apply([{ path: ["header", "name"], value: options.name }, ...edits]);
+        await draft.edit(id, options);
+        expect(draft.state().undoSteps).toBe(1);
+        expect(draft.state().activeId).toBe(id);
+        const members = unzipSync(await read((await draft.prepareExport(exportReview)).blob));
+        expect(members["MODELS/model07.yml"]).toEqual(expected.draftBytes());
+        expect(decode(members["MODELS/inputtest.txt"]!)).toBe("Updated\r\n");
+        const original = unzipSync(await read(originalEtx(workspace).original));
+        for (const [path, bytes] of Object.entries(original))
+            if (path !== "MODELS/model07.yml") expect(members[path]).toEqual(bytes);
+        expect(draft.undo()).toBe(true);
+        expect((await draft.prepareExport(exportReview)).blob).toBe(originalEtx(workspace).original);
+        expect(draft.redo()).toBe(true);
+        expect(unzipSync(await read((await draft.prepareExport(exportReview)).blob))["MODELS/model07.yml"]).toEqual(
+            expected.draftBytes(),
+        );
+    });
+
     it("requires genuine archive provenance, valid initial active membership and sixty-slot organization", async () => {
         const { workspace } = await setup();
         await expect(createModelLifecycle({ ...workspace }, profileId)).rejects.toThrow("verified");

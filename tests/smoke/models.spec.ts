@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { unzipSync } from "fflate";
 
-test("edits existing Inputs only in RAM with atomic notes/history and native export qualification gates", async ({
+test("exports reviewed existing Inputs with atomic notes/history, pending-text guards and unchanged originals", async ({
     page,
 }) => {
     const original =
@@ -32,10 +32,13 @@ test("edits existing Inputs only in RAM with atomic notes/history and native exp
     await page.getByLabel("Draft model name", { exact: true }).fill("InputTest");
     await page.getByLabel("Input line 0: source choices", { exact: true }).selectOption("Ele");
     await page.locator("#draft-input-0-weight").fill("75");
+    await page.locator("#draft-input-0-offset").fill("-10");
+    await page.getByLabel("Input line 0: switch choices", { exact: true }).selectOption("SB0");
     await page.locator("#draft-input-0-flightModes").fill("001000000");
+    await page.locator("#draft-input-1-weight").fill("gv(0)");
     await page.locator("#draft-timer-0-start").fill("");
-    await expect(page.getByLabel("Inputs export qualification gate")).toContainText("no partial output");
-    await expect(page.getByRole("button", { name: "Prepare native model file" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Prepare native model file" })).toBeDisabled();
+    await expect(page.getByLabel("Prepared native model file")).toHaveCount(0);
     await page.getByRole("button", { name: "Apply Inputs to RAM draft", exact: true }).click();
     await expect(page.getByRole("alert")).toContainText("enter an integer");
     await expect(page.getByRole("table", { name: "Draft semantic changes" })).not.toContainText("InputTest");
@@ -46,12 +49,40 @@ test("edits existing Inputs only in RAM with atomic notes/history and native exp
     await expect(page.getByRole("button", { name: "Download native model file" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Undo draft command" })).toBeDisabled();
     await page.getByRole("button", { name: "Apply notes to RAM draft" }).click();
+    await page.getByLabel("Native output").selectOption("bundle");
+    await page.getByRole("checkbox", { name: /I reviewed the selected notes/ }).check();
+    await page.getByRole("checkbox", { name: /I will save into a new empty offline folder/ }).check();
+    await page.getByRole("button", { name: "Prepare model and notes bundle" }).click();
+    const [edited] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("button", { name: "Download model and notes bundle", exact: true }).click(),
+    ]);
+    const editedPath = await edited.path();
+    if (!editedPath) throw new Error("Missing reviewed Inputs bundle download");
+    const members = unzipSync(readFileSync(editedPath));
+    expect(Object.keys(members)).toEqual(["MODELS/model07.yml", "MODELS/InputTest.txt"]);
+    const start = original.indexOf("expoData:");
+    expect(new TextDecoder().decode(members["MODELS/model07.yml"])).toBe(
+        original.slice(0, start).replace('name: "Trainer"', 'name: "InputTest"') +
+            original
+                .slice(start)
+                .replace('srcRaw: "Ail"', 'srcRaw: "Ele"')
+                .replace("weight: 100", "weight: 75")
+                .replace("weight: 100", 'weight: "gv(0)"')
+                .replace("offset: 0", "offset: -10")
+                .replace('swtch: "NONE"', 'swtch: "SB0"')
+                .replace("flightModes: 000000000", 'flightModes: "001000000"')
+                .replace("start: 0030", "start: 90"),
+    );
+    expect(new TextDecoder().decode(members["MODELS/InputTest.txt"])).toBe("Pending notes");
+    await expect(page.getByLabel("Model draft state")).toContainText("Unsaved");
     await page.getByRole("button", { name: "Undo draft command" }).click();
     await expect(page.locator("#draft-input-0-srcRaw")).toHaveValue("Ail");
     await expect(page.locator("#draft-input-0-weight")).toHaveValue("100");
-    await expect(page.getByRole("button", { name: "Prepare native model file" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Prepare model and notes bundle" })).toBeVisible();
     await page.getByRole("button", { name: "Redo draft command" }).click();
-    await expect(page.getByRole("button", { name: "Prepare native model file" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Prepare model and notes bundle" })).toBeDisabled();
+    await expect(page.getByLabel("Prepared native model file")).toHaveCount(0);
     await page.getByRole("button", { name: "Inventory", exact: true }).click();
     await page.getByRole("button", { name: "Keep model draft" }).click();
     await expect(page.locator("#draft-input-0-weight")).toHaveValue("75");

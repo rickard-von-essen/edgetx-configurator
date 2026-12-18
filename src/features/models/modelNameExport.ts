@@ -1,7 +1,7 @@
 import { inspectNativeYaml, NATIVE_YAML_LIMITS } from "../../domain/edgetx/nativeYaml";
 import type { NativeEdit } from "../../domain/edgetx/nativeYaml";
 import { NativeCodecError } from "../../domain/edgetx/fields";
-import { validateModelEditorEdits } from "./modelTimers";
+import { validateModelDraftEditorEdits } from "./modelInputs";
 import type { WorkspaceFile } from "../workspaces/workspace";
 import { checkCaptureCancellation, readBlobBytes } from "../../services/storage/snapshot";
 import { sha256Bytes as modelExportSha256 } from "../../services/storage/digest";
@@ -49,7 +49,7 @@ export function createModelNameExportBytes(
     if (index === undefined) {
         throw new NativeCodecError(
             "unsupported-model-filename",
-            "Name export preserves an existing numbered model00.yml through model99.yml filename; it never invents or changes a slot.",
+            "Native model export preserves an existing numbered model00.yml through model99.yml filename; it never invents or changes a slot.",
         );
     }
     if (bytes.byteLength > NATIVE_YAML_LIMITS.bytes) {
@@ -59,14 +59,14 @@ export function createModelNameExportBytes(
     if (original.kind !== "model" || original.mode !== "verification-only") {
         throw new NativeCodecError(
             "model-export-unqualified",
-            `Only explicitly qualified pinned model documents can prepare name exports. ${original.diagnostics.map((issue) => issue.message).join(" ")}`.trim(),
+            `Only explicitly qualified pinned model documents can prepare native model exports. ${original.diagnostics.map((issue) => issue.message).join(" ")}`.trim(),
         );
     }
     const field = original.field(["header", "name"]);
     if (field.kind !== "text") {
         throw new NativeCodecError("model-export-name", "The model name is not a qualified text scalar.");
     }
-    validateModelEditorEdits(original, options.edits ?? []);
+    validateModelDraftEditorEdits(original, options.edits ?? [], options.profileId);
     const nameEdit = options.edits?.find(
         (edit) => edit.path.length === 2 && edit.path[0] === "header" && edit.path[1] === "name",
     );
@@ -79,7 +79,7 @@ export function createModelNameExportBytes(
             (edit) => !(edit.path.length === 2 && edit.path[0] === "header" && edit.path[1] === "name"),
         ),
     ];
-    validateModelEditorEdits(original, edits);
+    validateModelDraftEditorEdits(original, edits, options.profileId);
     const candidate = original.companionVerificationCandidate(edits);
     return Object.freeze({
         filename: options.filename,

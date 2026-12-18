@@ -4,8 +4,6 @@ import { nativeReferenceView } from "../../domain/edgetx/referenceOptions";
 import type { NativeDocument, NativeEdit } from "../../domain/edgetx/nativeYaml";
 import { isModelEditorPath, validateModelEditorEdits } from "./modelTimers";
 
-export const INPUT_EXPORT_GATE_REASON =
-    "Inputs edits are RAM-only pending matching Companion 2.12.4 qualification. Native model/bundle/Companion export and collection commits are disabled; no partial output may omit Inputs edits.";
 export const INPUT_FIELDS = Object.freeze([
     { key: "srcRaw", label: "Source (pinned Inputs context)", editor: "source" },
     { key: "weight", label: "Weight (-100..100 percent or qualified native source)", editor: "percent" },
@@ -171,7 +169,7 @@ export function validateModelDraftEditorEdits(
         if (!isInputEditorPath(edit.path) && !isModelEditorPath(edit.path))
             throw new NativeCodecError(
                 "model-draft-unowned",
-                "Only existing name/timer/Inputs editor paths can change in this RAM UI.",
+                "Only existing name/timer/Inputs editor paths can change; never runtime, mixes, RF or other unowned data.",
                 edit.path,
             );
     const seen = new Set<string>();

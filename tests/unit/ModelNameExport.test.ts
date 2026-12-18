@@ -65,6 +65,42 @@ describe("restricted native model-name export core", () => {
         }
     });
 
+    it("exports one atomic name/timer/Inputs command while preserving every other captured byte", () => {
+        const original = Buffer.from(
+            fixture("native/MODELS/model07.yml").toString() +
+                "\r\ntimers:\r\n  0:\r\n    start: 0030\r\n    value: -7\r\n",
+        );
+        const edits = [
+            { path: ["timers", 0, "start"], value: 90 },
+            { path: ["expoData", 0, "srcRaw"], value: "Ele" },
+            { path: ["expoData", 0, "weight"], value: 75 },
+            { path: ["expoData", 0, "offset"], value: -10 },
+            { path: ["expoData", 0, "swtch"], value: "SB0" },
+            { path: ["expoData", 0, "flightModes"], value: "001000000" },
+        ];
+        const output = createModelNameExportBytes(original, { ...options, edits });
+        const text = original.toString();
+        const start = text.indexOf("expoData:");
+        const expected =
+            text.slice(0, start).replace('name: "Trainer"', 'name: "NameTest"') +
+            text
+                .slice(start)
+                .replace('srcRaw: "Ail"', 'srcRaw: "Ele"')
+                .replace("weight: 100", "weight: 75")
+                .replace("offset: 0", "offset: -10")
+                .replace('swtch: "NONE"', 'swtch: "SB0"')
+                .replace("flightModes: 000000000", 'flightModes: "001000000"')
+                .replace("start: 0030", "start: 90");
+        equalBytes(output.bytes, new TextEncoder().encode(expected));
+        expect(original.toString()).toBe(text);
+        expect(() =>
+            createModelNameExportBytes(original, {
+                ...options,
+                edits: [...edits, { path: ["expoData", 1, "weight"], value: 101 }],
+            }),
+        ).toThrow("within +/-100");
+    });
+
     it.each(["model7.yml", "model100.yml", "model07.yaml", "../model07.yml", "RADIO/radio.yml"])(
         "refuses unsupported native identity %s without renaming or inventing a slot",
         (filename) =>

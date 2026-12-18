@@ -59,6 +59,13 @@ describe("existing ordered Inputs RAM fields", () => {
                 .replace('swtch: "NONE"', 'swtch: "!SB0"')
                 .replace("flightModes: 000000000", 'flightModes: "100000000"');
         expect(Array.from(draft.draftBytes())).toEqual(Array.from(new TextEncoder().encode(expected)));
+        const exported = createModelNameExportBytes(original, {
+            filename: "model07.yml",
+            profileId,
+            name: "Trainer",
+            edits,
+        });
+        expect(Array.from(exported.bytes)).toEqual(Array.from(new TextEncoder().encode(expected)));
         expect(inspectModelInputs(draft, profileId).rows.map((line) => line.channel)).toEqual(["0", "1", "2", "3"]);
         draft.undo();
         expect(draft.draftBytes()).toEqual(original);
@@ -73,6 +80,14 @@ describe("existing ordered Inputs RAM fields", () => {
         validateModelDraftEditorEdits(native, noOp, profileId);
         expect(draft.apply(noOp)).toBe(false);
         expect(draft.draftBytes()).toEqual(original);
+        const exported = createModelNameExportBytes(original, {
+            filename: "model07.yml",
+            profileId,
+            name: "Trainer",
+            edits: noOp,
+        });
+        expect(exported.noOp).toBe(true);
+        expect(exported.bytes).toEqual(original);
         const state = draft.state();
         expect(() =>
             validateModelDraftEditorEdits(
@@ -83,6 +98,14 @@ describe("existing ordered Inputs RAM fields", () => {
                 ],
                 profileId,
             ),
+        ).toThrow("within +/-100");
+        expect(() =>
+            createModelNameExportBytes(original, {
+                filename: "model07.yml",
+                profileId,
+                name: "InputTest",
+                edits: [{ path: ["expoData", 0, "weight"], value: 101 }],
+            }),
         ).toThrow("within +/-100");
         expect(draft.state()).toBe(state);
         expect(draft.draftBytes()).toEqual(original);
@@ -124,6 +147,14 @@ describe("existing ordered Inputs RAM fields", () => {
             const original = document(text);
             expect(inspectModelInputs(original, profileId).editable).toBe(false);
             expect(() => validateInputEditorEdits(original, [edits[1]!], profileId)).toThrow();
+            expect(() =>
+                createModelNameExportBytes(original.originalBytes(), {
+                    filename: "model07.yml",
+                    profileId,
+                    name: "Trainer",
+                    edits: [edits[1]!],
+                }),
+            ).toThrow();
             expect(new TextDecoder().decode(original.originalBytes())).toBe(text);
         }
     });
@@ -136,8 +167,17 @@ describe("existing ordered Inputs RAM fields", () => {
             { path: ["expoData", 0, "curve", "value"], value: 1 },
             { path: ["expoData", 64, "weight"], value: 75 },
             { path: ["mixData", 0, "weight"], value: 75 },
-        ])
+        ]) {
             expect(() => validateModelDraftEditorEdits(original, [edit], profileId)).toThrow("Only existing");
+            expect(() =>
+                createModelNameExportBytes(original.originalBytes(), {
+                    filename: "model07.yml",
+                    profileId,
+                    name: "Trainer",
+                    edits: [edit],
+                }),
+            ).toThrow("Only existing");
+        }
         const missing = document(head + "expoData:\n" + row().replace("   offset: 0\n", ""));
         expect(
             inspectModelInputs(missing, profileId).rows[0]!.fields.find((field) => field.key === "offset")?.raw,
@@ -145,8 +185,16 @@ describe("existing ordered Inputs RAM fields", () => {
         expect(() =>
             validateInputEditorEdits(missing, [{ path: ["expoData", 0, "offset"], value: 1 }], profileId),
         ).toThrow("Absent input fields");
+        expect(() =>
+            createModelNameExportBytes(missing.originalBytes(), {
+                filename: "model07.yml",
+                profileId,
+                name: "Trainer",
+                edits: [{ path: ["expoData", 0, "offset"], value: 1 }],
+            }),
+        ).toThrow("Absent input fields");
     });
-    it("rejects duplicate aliases and keeps Inputs edits out of the public native export whitelist", () => {
+    it("rejects duplicate aliases in both RAM commands and the scoped public export whitelist", () => {
         const original = inspectNativeYaml(bytes(), { profileId });
         expect(() =>
             validateModelDraftEditorEdits(
@@ -160,8 +208,8 @@ describe("existing ordered Inputs RAM fields", () => {
                 filename: "model07.yml",
                 profileId,
                 name: "Trainer",
-                edits,
+                edits: [edits[1]!, { path: ["expoData", "0", "weight"], value: 80 }],
             }),
-        ).toThrow("Native export accepts only");
+        ).toThrow("Each field");
     });
 });

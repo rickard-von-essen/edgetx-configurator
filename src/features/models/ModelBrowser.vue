@@ -155,7 +155,7 @@ function selectModel(id: number) {
         <p>
             Native YAML candidates in MODELS/ (or individually selected YAML files) are listed read-only. The dedicated
             Companion selector inspects native ETX members; ordinary file selection keeps archives opaque. Qualified
-            models can open separate RAM-only name/timer/notes drafts. Originals remain available in Inventory.
+            models can open separate RAM-only name/timer/Inputs/notes drafts. Originals remain available in Inventory.
         </p>
         <label for="model-profile" class="block font-medium">Model format context</label>
         <select

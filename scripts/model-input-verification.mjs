@@ -88,6 +88,7 @@ async function readReexport(name, maximum) {
 }
 async function buildCases(server) {
     const { createModelDraft } = await server.ssrLoadModule("/src/features/models/modelDraft.ts");
+    const { createModelNameExportBytes } = await server.ssrLoadModule("/src/features/models/modelNameExport.ts");
     const { inspectModelInputs, validateModelDraftEditorEdits } = await server.ssrLoadModule(
         "/src/features/models/modelInputs.ts",
     );
@@ -116,7 +117,14 @@ async function buildCases(server) {
             const draft = createModelDraft(original, { profileId: profile.id, historyLimit: 100 });
             validateModelDraftEditorEdits(baseline, edited ? edits : [], profile.id);
             draft.apply(edited ? edits : []);
-            const candidate = draft.draftBytes();
+            const candidate = createModelNameExportBytes(original, {
+                filename: "model07.yml",
+                profileId: profile.id,
+                name: nameField.value,
+                edits: edited ? edits : [],
+            }).bytes;
+            if (!Buffer.from(candidate).equals(draft.draftBytes()))
+                throw new Error("Public native export differs from the already-qualified RAM candidate payload.");
             if (candidate.length > 1024 * 1024 || (!edited && !Buffer.from(candidate).equals(original)))
                 throw new Error("Candidate exceeds native bounds or changes a baseline no-op.");
             const after = inspectModelInputs(inspectNativeYaml(candidate, { profileId: profile.id }), profile.id);
@@ -213,7 +221,7 @@ try {
             console.log(`Inputs data comparison passed: ${name} (${comparison})`);
         }
         console.log(
-            "DATA COMPARISON ONLY. Companion origin is UNVERIFIED. Companion 2.12.4 opening/display must be confirmed separately; export-ownership review remains required. Inputs exports and radio writes remain blocked.",
+            "DATA COMPARISON ONLY. Companion origin is UNVERIFIED. Companion 2.12.4 opening/display must be confirmed separately. Only supported existing Inputs scalars have offline export ownership; radio writes and broader ordered-line/curve operations remain blocked.",
         );
     } else {
         await mkdir(outputDirectory, { recursive: true });
@@ -230,7 +238,7 @@ try {
                     warning: "TEST ONLY. Synthetic calibration and identifiers. Never deploy onto a radio.",
                     status: "Generated candidate expectations only; not actual Companion or hardware qualification.",
                     publicInputsExport:
-                        "BLOCKED. Human/comparison checks never enable export; a separate export-ownership review is required.",
+                        "Only existing qualified Inputs scalars. Public native export bytes are checked against the RAM candidate; source/radio writes and broader ordered-line/curve operations remain blocked.",
                     comparisonNormalizationPolicy: normalizationPolicy,
                     instructions:
                         "Open each .etx in Companion 2.12.4 without writing to a radio. Record original ordered channels and preserved mode/curve/trim/scale. Check edited source/75 percent/-10 offset/SB0/FM2-disabled/gv(0) weight. Retain the named actual model reexports privately outside this repository; generated .yml files are not reexports. Run npm run inputs:compare -- /absolute/path/to/private-exports. A data pass does not authenticate Companion origin or enable export.",
@@ -242,7 +250,7 @@ try {
         );
         console.log(`Created four test-only Inputs cases in ${outputDirectory}`);
         console.log(
-            "Inputs native export/collection commits remain blocked. Actual Companion checks are still required.",
+            "Public native output matches the RAM candidates. These test-only files are not actual Companion reexports; never deploy them. Source/radio writes and broader ordered Inputs/curve operations remain blocked.",
         );
     }
 } catch (error) {

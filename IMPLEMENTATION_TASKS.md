@@ -20,8 +20,10 @@ and timer-trigger picker are implemented; curve/telemetry mappings and broader
 editors remain deferred.
 C02 has an initial existing-line Inputs RAM slice and test-only qualification
 candidates; all four cases passed matching-Companion opening/display and actual
-reexport checks with an explicit paired-corpus comparison policy. Native Inputs
-export and the full ordered-line/curve milestone remain pending.
+reexport checks with an explicit paired-corpus comparison policy. A separate
+reviewed boundary admits the five existing Inputs scalars in offline model/
+bundle/Companion output and reversible RAM collection commits; the full
+ordered-line/curve milestone remains pending.
 A01 provides protected speaker-volume RAM preferences and separate minimal
 app radio profiles with explicit opt-in browser retention; no settings write/export is enabled.
 U01 has an initial explicit official stable-release catalog, Pocket SD manifest
@@ -570,7 +572,7 @@ their 1 MiB/2048-byte caps. ZIP64, extra fields, unsafe paths, aliases, links,
 overlaps and hidden data remain unsupported. B03's stricter stored-only
 manifest/payload reader is unchanged.
 
-Native export reconstructs only existing E04 name/timer commands and reviewed
+Native export reconstructs only existing E04 name/timer and qualified C02 Inputs commands and reviewed
 notes from verified original members. A no-op retains the complete original
 archive; edited stored output may change ZIP metadata/compression but preserves
 all unedited member bytes. Notes copy-out uses Companion's lowercase lookup,
@@ -626,7 +628,7 @@ existing replacement and last-model deletion is blocked. Only numeric
 `currModel` and its CRC are patched in radio bytes; all other radio data stays
 exact. Notes/opaque assets are retained, optional reviewed notes copies are
 collision-safe, and deletion infers no notes ownership. Existing E04 editors
-commit name/timers/notes as one collection command without independent export.
+commit name/timers/qualified Inputs/notes as one collection command without independent export.
 100-step history, rejected/no-op branch retention, baseline reset, pending-text
 root guards and scoped leaf discard keep collection changes reversible.
 Separate reviewed native generation/download retains exact final inventory
@@ -874,8 +876,8 @@ activation conditions and copy/insert/move/delete.
 Reference updates and ordered multiline behavior match pinned firmware/Companion
 fixtures; preview graphs are labeled with their supported scope. [S4, S9]
 
-**Initial existing-line RAM slice implemented; full C02 and native export remain
-pending.** Existing ordered `expoData` sequences of 1..64 lines are inspected
+**Existing-line RAM editing and scoped offline export implemented; full C02
+remains pending.** Existing ordered `expoData` sequences of 1..64 lines are inspected
 under explicit Pocket context, with captured active-mode/channel/source bounds
 and no assumed AETR order. Only existing source, weight/offset, switch and
 flight-mode scalars can change. Channels, order, modes, curves, trim, scale,
@@ -889,14 +891,20 @@ All pending name/timer/Inputs fields join a strict atomic RAM command while
 preserving notes, history, root guards and originals. No implicit source-change
 trim/scale reset or firmware simulation is included.
 
-Pending/applied Inputs edits explicitly block native model/bundle/Companion
-output and collection commits. The original public export whitelist remains
-unchanged; no partial export silently omits Inputs. Existing output returns
-only after those changes are undone/reset/discarded. Focused tests and real
-three-browser workflows cover these boundaries.
+The separately reviewed public output boundary uses the same strict atomic
+name/timer/Inputs validator, including supported existing Inputs context.
+Applied valid Inputs changes are included in native model/bundle/Companion
+output and reversible RAM collection commits. Pending/invalid model/notes text
+still invalidates/blocks output and collection review; a partial export must
+never omit Inputs. Explicit notes/offline acknowledgements, separate prepare/
+download, source reconstruction, no-op/history, root/busy/cancel/stale guards
+and unowned byte/member preservation remain authoritative. No source/radio
+write is enabled.
 
 `inputs:fixtures` generates four fingerprinted native/Companion baseline/edited
-cases through the actual RAM engine after smoke tests. They contain synthetic
+cases through the actual RAM engine and public native export engine after smoke
+tests; their complete model bytes must match before any output is emitted.
+All eight qualified YAML/ETX payloads remain unchanged. They contain synthetic
 calibration, must never be deployed, and are not actual Companion reexports.
 The preparatory `inputs:compare` command regenerates expectations from those
 fingerprinted fixtures and the actual RAM engine, not generated metadata. It
@@ -916,8 +924,10 @@ expected model SHA-256 pins bind the exact ten non-Inputs metadata differences;
 partial combinations, changed Inputs or other unowned data still fail. No file
 is repaired or normalized, and the generic strict comparator is unchanged.
 A synthetic-data pass cannot authenticate Companion origin or replace human
-checks; repeat actual qualification when changing the boundary. A separate
-ownership review is still required before enabling Inputs export.
+checks; repeat actual qualification when changing the boundary. The separate
+ownership review enables only these five existing Inputs fields. Focused domain/
+UI and all three browser engines cover complete model/bundle/Companion output,
+reversible collection commands and pending-text/invalid-context rejection.
 Copy/insert/move/delete, channel/reference changes and curve editing remain
 deferred to further C02 work; R04 public writes remain blocked. See README for
 commands, qualification candidate location and exact scope.

@@ -83,7 +83,7 @@ function navigate(next: typeof view.value) {
         </p>
         <p v-else-if="workspace.source.kind === 'companion'" class="text-muted">
             Actual archive membership only, not a physical SD tree, radio identity or a Configurator backup. Models
-            provides qualified name/timer/notes drafts and separately reviewed native ETX export.
+            provides qualified name/timer/Inputs/notes drafts and separately reviewed native ETX export.
         </p>
         <p v-else class="text-muted">
             Snapshot complete for the enumerated source. Capture is file-by-file, not an atomic filesystem transaction

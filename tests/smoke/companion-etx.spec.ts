@@ -18,7 +18,7 @@ function captured() {
     };
 }
 
-test("opens stored/deflated native ETX and downloads exact no-op then reviewed model/timer/notes edits", async ({
+test("opens stored/deflated native ETX and downloads exact no-op then reviewed model/timer/Inputs/notes edits", async ({
     page,
 }) => {
     const members = captured();
@@ -58,6 +58,13 @@ test("opens stored/deflated native ETX and downloads exact no-op then reviewed m
     await name.fill("New Plane");
     await page.getByLabel("Name (3 characters)", { exact: true }).fill("A01");
     await page.getByLabel("Start (seconds; Pocket editor 0..32399)", { exact: true }).fill("240");
+    await page.getByLabel("Input line 0: source choices", { exact: true }).selectOption("Ele");
+    await page.locator("#draft-input-0-weight").fill("75");
+    await page.locator("#draft-input-0-offset").fill("-10");
+    await page.getByLabel("Input line 0: switch choices", { exact: true }).selectOption("SB0");
+    await page.locator("#draft-input-0-flightModes").fill("001000000");
+    await page.locator("#draft-input-1-weight").fill("gv(0)");
+    await expect(page.getByRole("button", { name: "Prepare native Companion archive" })).toBeDisabled();
     await page.getByRole("button", { name: "Apply timers to RAM draft", exact: true }).click();
     await expect(page.getByRole("button", { name: "Download native Companion archive", exact: true })).toHaveCount(0);
     await page.getByLabel("Notes source").selectOption({ label: "MODELS/trainer.txt" });
@@ -81,10 +88,21 @@ test("opens stored/deflated native ETX and downloads exact no-op then reviewed m
     for (const [path, data] of Object.entries(members)) {
         if (path !== "MODELS/model07.yml") expect(Buffer.from(output[path]!)).toEqual(Buffer.from(data));
     }
-    expect(new TextDecoder().decode(output["MODELS/model07.yml"])).toContain('name: "New Plane"');
-    expect(new TextDecoder().decode(output["MODELS/model07.yml"])).toContain('name: "A01"');
-    expect(new TextDecoder().decode(output["MODELS/model07.yml"])).toContain("start: 240");
-    expect(new TextDecoder().decode(output["MODELS/model07.yml"])).toContain("value: -7");
+    const originalModel = new TextDecoder().decode(members["MODELS/model07.yml"]);
+    const start = originalModel.indexOf("expoData:");
+    expect(new TextDecoder().decode(output["MODELS/model07.yml"])).toBe(
+        originalModel.slice(0, start).replace("name: Trainer", 'name: "New Plane"') +
+            originalModel
+                .slice(start)
+                .replace("srcRaw: Ail", 'srcRaw: "Ele"')
+                .replace("weight: 100", "weight: 75")
+                .replace("weight: 100", 'weight: "gv(0)"')
+                .replace("offset: 0", "offset: -10")
+                .replace("swtch: NONE", 'swtch: "SB0"')
+                .replace("flightModes: 000000000", 'flightModes: "001000000"')
+                .replace("name: T01", 'name: "A01"')
+                .replace("start: 120", "start: 240"),
+    );
     expect(new TextDecoder().decode(output["MODELS/new_plane.txt"])).toBe("After flight\r\nCheck controls\r\n");
     await expect(page.getByLabel("Model draft state")).toContainText("Unsaved");
     await page.getByRole("button", { name: "Inventory", exact: true }).click();

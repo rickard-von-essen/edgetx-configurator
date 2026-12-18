@@ -15,13 +15,7 @@ import type { NotesSelection } from "./notesDraft";
 import { POCKET_TIMER_EDITOR_MAX_SECONDS, TIMER_FIELDS } from "./modelTimers";
 import NativeReferenceSelect from "../../components/NativeReferenceSelect.vue";
 import ModelInputsEditor from "./ModelInputsEditor.vue";
-import {
-    INPUT_EXPORT_GATE_REASON,
-    inputEditorValue,
-    inspectModelInputs,
-    isInputEditorPath,
-    validateModelDraftEditorEdits,
-} from "./modelInputs";
+import { inputEditorValue, inspectModelInputs, validateModelDraftEditorEdits } from "./modelInputs";
 
 const props = defineProps<{
     workspace: RawWorkspace;
@@ -100,9 +94,6 @@ const reviewToken = computed(() =>
     JSON.stringify([input.value, timerInputs.value, inputValues.value, notes.value?.revision]),
 );
 const modelEdits = computed(() => (state.value && draft.value ? draft.value.edits() : []));
-const inputsExportBlocked = computed(
-    () => inputsPending.value || modelEdits.value.some((edit) => isInputEditorPath(edit.path)),
-);
 watch(
     reviewToken,
     () => {
@@ -264,10 +255,8 @@ function reset() {
     );
 }
 function commitCollection() {
-    if (props.busy || pendingInput.value || !collectionReviewed.value || inputsExportBlocked.value) {
-        errorMessage.value = inputsExportBlocked.value
-            ? INPUT_EXPORT_GATE_REASON
-            : "Apply pending text and review the collection command before committing.";
+    if (props.busy || pendingInput.value || !collectionReviewed.value) {
+        errorMessage.value = "Apply pending text and review the collection command before committing.";
         return;
     }
     emit("commit", { name: currentName.value, edits: modelEdits.value, notes: notes.value?.selection });
@@ -279,9 +268,9 @@ function commitCollection() {
         <h6 id="model-draft-heading" class="font-semibold">RAM-only model and notes draft</h6>
         <p>
             One draft, explicit Pocket context, {{ POCKET_2_12_4.modelNameLength }} supported monochrome characters
-            maximum. Invalid input is rejected, never truncated. Only the existing name, supported timer and initial
-            Inputs scalars can change here. Inputs remain RAM-only pending qualification. Reviewed native export is
-            separate. Source writes, backup replacement and radio apply remain disabled.
+            maximum. Invalid input is rejected, never truncated. Only the existing name, supported timer and qualified
+            existing Inputs scalars can change here. Reviewed native export and RAM collection commits are separate.
+            Source writes, backup replacement and radio apply remain disabled.
         </p>
         <p v-if="loading" role="status">Preparing a verification-only draft from captured bytes.</p>
         <template v-if="draft && state">
@@ -430,7 +419,7 @@ function commitCollection() {
                 @busy="notesBusy = $event"
             />
             <ModelNameExport
-                v-if="!collectionMode && !inputsExportBlocked"
+                v-if="!collectionMode"
                 :workspace="workspace"
                 :file="file"
                 :profile-id="profileId"
@@ -444,27 +433,17 @@ function commitCollection() {
                 :busy="busy"
                 @busy="exportBusy = $event"
             />
-            <p v-if="inputsExportBlocked" role="status" aria-label="Inputs export qualification gate">
-                {{ INPUT_EXPORT_GATE_REASON }} Undo/reset Inputs or discard pending Inputs text to regain existing
-                qualified name/timer output; Inputs are never silently omitted.
-            </p>
             <section v-if="collectionMode" aria-label="Collection model commit" class="space-y-2">
                 <p>
-                    Apply pending inputs first. This commits only the reviewed name/timers and selected notes into one
-                    reversible collection command. RF, receiver IDs and unknown fields stay unchanged. Native export is
-                    separate in Model lifecycle.
+                    Apply pending text first. This commits only the reviewed existing name/timers/Inputs and selected
+                    notes into one reversible RAM collection command. RF, receiver IDs and unknown fields stay
+                    unchanged. Native export is separate in Model lifecycle.
                 </p>
                 <label class="block">
-                    <input
-                        v-model="collectionReviewed"
-                        type="checkbox"
-                        :disabled="busy || pendingInput || inputsExportBlocked"
-                    />
+                    <input v-model="collectionReviewed" type="checkbox" :disabled="busy || pendingInput" />
                     I reviewed model changes and notes association; keep original notes and RF identities.
                 </label>
-                <UButton
-                    :disabled="busy || pendingInput || !collectionReviewed || inputsExportBlocked"
-                    @click="commitCollection"
+                <UButton :disabled="busy || pendingInput || !collectionReviewed" @click="commitCollection"
                     >Apply reviewed model edits to collection</UButton
                 >
             </section>

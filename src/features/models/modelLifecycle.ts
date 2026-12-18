@@ -429,7 +429,7 @@ export async function createModelLifecycle(workspace: RawWorkspace, profileId: s
             });
         },
         async edit(id: number, options: LifecycleEdit) {
-            return command("Apply reviewed name/timers/notes edits", options, async () => {
+            return command("Apply reviewed name/timers/Inputs/notes edits", options, async () => {
                 const model = selected(id);
                 const prepared = await prepareModelNameExport(model.file, { profileId, ...options });
                 const file = prepared.noOp ? model.file : fileWith(model.file, model.file.path, prepared.blob);

@@ -11,7 +11,7 @@ and directory access, RAM-only raw workspaces, backup scope/inventory review,
 ZIP export, verified read-only restore previews, new-folder offline restoration
 and manual-extraction output, read-only model browsing, reversible RAM-only
 model/timer drafts, typed Pocket reference inspection and timer-trigger pickers,
-an initial existing-line Inputs RAM editor with native export still gated,
+an existing-line Inputs RAM editor with scoped reviewed offline export,
 protected speaker-volume RAM preferences and explicit opt-in app radio profiles,
 an initial explicit official stable-release catalog and opaque artifact review,
 a separately pinned Pocket firmware-member review/offline binary download,
@@ -496,7 +496,7 @@ This is verification-only experimentation, not a native-file export or a radio w
    filename, byte sizes, enclosing changed byte offsets and original/draft scalar
    tokens in **Draft file review**. Offsets are zero-based and end-exclusive.
    A general enclosing span can contain unchanged bytes between separate edits;
-   E04 adds existing timers/notes; the initial C02 slice adds supported existing Inputs scalars in RAM only.
+   E04 adds existing timers/notes; C02 adds supported existing Inputs scalars to the RAM draft.
 3. Use **Undo draft command** / **Redo draft command**. One applied name/timer/Inputs batch is one
    command. At most **100 undo steps** are retained, with a visible discarded-step
    count when full; the immutable original is never dropped. A valid new command
@@ -552,7 +552,7 @@ bytes or exports saved timer runtime, mixes or radio settings.
   (therefore at most ten UTF-8 bytes). Invalid/unapplied text blocks preparation
   and download. No-op exports retain exact original bytes; changed exports retain
   RF declarations, unknown fields, comments and line endings outside the existing
-  name/timer scalar tokens. The source remains unchanged.
+  name/timer/qualified Inputs scalar tokens. The source remains unchanged.
 - Review **Model notes association review**, including old/new-name matches,
   empty versus uncaptured files, directories and possible new-name ownership
   conflicts. Only captured paths are checked. Individually selected files provide
@@ -561,7 +561,7 @@ bytes or exports saved timer runtime, mixes or radio settings.
   from source/radio/SD card, retaining the original filename and rejecting
   overwrite prompts. Neither acknowledgement proves the browser's final location.
 - Choose **Prepare native model file**. The app rechecks captured-byte completeness,
-  filename, explicit profile, native qualification and name/timer limits, then hashes
+  filename, explicit profile, native qualification and name/timer/Inputs limits, then hashes
   original/output bytes. Prepared bytes and SHA-256 values are RAM-only; digests
   provide integrity, not authenticity or safe radio deployment.
 - Choose **Download native model file** separately. Saving, destination and final
@@ -737,8 +737,8 @@ model/notes bundles.
    YAML must qualify; malformed, mixed-version, oversized, ambiguous or unsupported
    organization blocks editing/export, not access to captured original bytes.
    Radio checksum/profile declarations are checked, not physical identity.
-3. **Start RAM-only model draft** reuses the existing name/timer/notes editors.
-   Only supported existing name/timer scalars and explicitly reviewed notes
+3. **Start RAM-only model draft** reuses the existing name/timer/Inputs/notes editors.
+   Only supported existing name/timer/Inputs scalars and explicitly reviewed notes
    can change. This single-model view does not create/delete/reorder models or change
    active slots; use the separate **Model lifecycle** view below. No label,
    color/legacy conversion, general radio-settings edit or source/radio write.
@@ -839,7 +839,7 @@ malformed/mixed-version archives cannot start this collection.
   may change. Calibration, registration, `currModelFilename` and all other
   radio bytes stay untouched; no general radio editor is enabled.
 - Select a model and use **Edit selected collection model** to reuse the
-  existing name/timer/notes editor. Apply pending model/notes inputs, review,
+  existing name/timer/Inputs/notes editor. Apply pending model/notes inputs, review,
   then **Apply reviewed model edits to collection** for one collection command.
   This editor exports nothing independently. Original notes/assets stay;
   optional notes association copies are explicit and collision-safe.
@@ -1239,9 +1239,9 @@ The retained raw input still supports explicit entry and normal validation.
 Every model Apply button validates all pending name/timer/Inputs inputs
 atomically. Timer selections preserve notes input, undo/redo history, dirty
 source/profile/view guards and reviewed export invalidation. No-op keeps exact
-original spelling/bytes. Native exports still accept only the existing
-name/timer whitelist and require the same notes/offline review. The initial
-C02 RAM slice below does not widen exports. Broader Inputs/Mixes/Outputs editing
+original spelling/bytes. Native exports accept only the existing
+name/timer/qualified Inputs whitelist and require the same notes/offline review.
+The C02 slice below separately qualifies those existing Inputs fields. Broader Inputs/Mixes/Outputs editing
 and curve/telemetry mapping remain future milestones; hardware
 R04 qualification and public writes remain blocked.
 
@@ -1259,11 +1259,11 @@ unchanged originals. Chromium, Firefox and WebKit exercise typed timer choices,
 exact reviewed exports and read-only reference/download workflows; unrelated
 native-picker/beforeunload limitations remain explicit skips.
 
-### Initial existing-line Inputs RAM editor (C02)
+### Existing-line Inputs editing and offline export (C02)
 
-This is a **first C02 slice**, not the complete ordered Inputs milestone or a
-qualified native Inputs exporter. In a qualified Pocket ELRS/v2.12.4 model draft,
-**Existing Inputs (RAM only)** reviews the captured `expoData` sequence.
+This is a **bounded existing-line C02 slice**, not the complete ordered Inputs
+milestone or a general model exporter. In a qualified Pocket ELRS/v2.12.4 model draft,
+**Existing Inputs (RAM draft)** reviews the captured `expoData` sequence.
 Only existing `srcRaw`, `weight`, `offset`, `swtch` and `flightModes` scalars
 can change. Curves, channel assignments, line order, modes, trim, scale, names
 and all unowned bytes remain exact. No insertion, copy/move/delete, renumbering,
@@ -1301,13 +1301,22 @@ all pending name/timer/Inputs fields atomically. They preserve notes input,
 downloads. Undo/reset/discard restores the last validated values or original
 bytes; no filesystem or radio write occurs.
 
-**Pending or applied Inputs changes block native model/bundle/Companion export
-and collection commits.** Prepared output is released, not exported without
-the Inputs changes. The public name/timer export whitelist remains unchanged
-and rejects Inputs paths independently of UI gates. A forced collection click
-also cannot commit them. Undo/reset Inputs, or explicitly discard pending
-Inputs text, to regain existing qualified output once no Inputs changes remain.
-This is not permission to omit changed Inputs from a partial export.
+**Applied, qualified existing Inputs edits are included in reviewed native
+model/model-notes/Companion output and reversible RAM collection commits.**
+The shared source-based export boundary uses the same strict atomic
+name/timer/Inputs validator as the RAM editor. Only existing supported
+`srcRaw`, `weight`, `offset`, `swtch` and `flightModes` paths are admitted;
+channels, order, modes, curves, trim, scale, line names and other fields remain
+unowned and unchanged. No arbitrary replacement model bytes are trusted.
+
+**Pending or invalid model/notes text still blocks preparation, download and
+collection commits.** Any model/notes/context/review change releases prepared
+output and acknowledgements. Apply all valid text or explicitly discard it,
+then review notes and the new empty offline destination before preparing and
+separately downloading. Collection commits require their own review and idle
+state, preserve existing collection commands, and remain reversible in RAM.
+No partial output may silently omit Inputs edits; no source/radio write is
+enabled, and downloading never clears dirty state or confirms saving.
 
 ```sh
 npm test -- tests/unit/ModelInputs.test.ts tests/unit/ModelInputsUi.test.ts
@@ -1317,13 +1326,17 @@ npm run inputs:fixtures
 npm run inputs:compare -- "/absolute/path/to/private-exports"
 npm test -- tests/unit/ModelInputQualification.test.ts tests/unit/ModelInputVerificationCli.test.ts
 npm test -- tests/unit/ModelInputQualification.test.ts -t "rejects same-channel reorderings"
+npm test -- tests/unit/ModelNameExport.test.ts tests/unit/ModelBundle.test.ts tests/unit/CompanionEtx.test.ts tests/unit/ModelLifecycle.test.ts
+npm run test:smoke -- tests/smoke/models.spec.ts tests/smoke/companion-etx.spec.ts tests/smoke/model-lifecycle.spec.ts --workers=1
 ```
 
 Run `inputs:fixtures` **after browser tests**, which clear ignored `test-results`.
 The script verifies curated fingerprints, exercises the actual RAM engine and
 creates four baseline/edited native/Companion-origin `.etx` candidates plus
 model YAML and `expected.json` under `test-results/c02-inputs/`.
-Channel/order/curve/trim/scale metadata stays exact. Edited cases include line-0
+The public native export engine must produce exactly the already-qualified RAM
+candidate bytes before any case is emitted. Channel/order/curve/trim/scale metadata
+stays exact. Edited cases include line-0
 source Ele, 75 percent weight, -10 offset, SB0 activation, FM2-disabled mask,
 and line-1 `gv(0)` weight reference. These are **generated candidates, not
 actual Companion reexports or proof of compatibility**.
@@ -1378,15 +1391,17 @@ Record the human opening/display checks separately. The four cases have now
 passed operator-confirmed Companion **2.12.4** opening/display checks and actual
 private model reexport comparison: the two Companion-origin cases matched
 strictly, and both native-origin cases matched the exact reviewed paired form.
-A separate reviewed export-ownership change remains required.
-Generating cases, comparing synthetic data or passing CI does not enable native
-Inputs export or qualify a physical radio.
+The separate export-ownership review now admits only the five supported existing
+Inputs fields and proves the public output engine retains all four qualified
+case payloads exactly. Generating cases, comparing synthetic data or passing CI
+alone cannot widen this ownership or qualify a physical radio.
 
 Focused domain/UI and Chromium/Firefox/WebKit checks cover standalone Inputs
 commands, atomic failure, contextual sources, bounds/masks, byte/order
-preservation, notes/history/root guards, native/collection blocking and unchanged
-downloads. **The full C02 milestone remains pending** for export-ownership
-review and broader ordered-line/curve operations. Repeat matching-Companion
+preservation, notes/history/root guards, complete reviewed native/bundle/Companion
+output, reversible collection commits, pending/invalid-text blocking and unchanged
+original downloads. **The full C02 milestone remains pending** for broader
+ordered-line/curve operations. Repeat matching-Companion
 qualification when changing this boundary. R04 hardware qualification and
 public radio writes remain blocked.
 
@@ -1483,7 +1498,7 @@ readback errors, UI/root dirty guards and profile/no-conversion/default separati
 Chromium/Firefox/WebKit verify actual origin-local save/reload/withdraw/delete,
 only minimal retained fields, unchanged archives and independent model contexts.
 Only this supported preference/profile subset is implemented; broader settings,
-Inputs qualification and R04 hardware release remain gated.
+broader Inputs operations and R04 hardware release remain gated.
 
 ### Official catalog and opaque artifact review (initial U01)
 
@@ -1655,7 +1670,7 @@ compatibility, SD installation and WebUSB/DFU flashing remain unqualified.
 ### Native YAML scalar codec (F04)
 
 `src/domain/edgetx/` contains a **verification-only** codec used by the RAM draft
-UI and wrapped by E03/E04's restricted name/timer export boundary, not a general model-export or
+UI and wrapped by E03/E04/C02's restricted existing name/timer/Inputs export boundary, not a general model-export or
 radio-write codec. The raw workspace still reports content validation as
 not run. The codec requires an explicitly selected Pocket ELRS/v2.12.4 target;
 it never infers a model's board from the filename or current project target.

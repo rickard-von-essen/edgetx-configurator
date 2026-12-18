@@ -88,7 +88,7 @@ test("downloads exact native no-op and a qualified reversible lifecycle with opa
     await expect(page.getByRole("table", { name: "Collection models" })).toContainText("Default");
 });
 
-test("guards pending model text, commits model/notes once and preserves earlier collection changes", async ({
+test("guards pending model text, commits model/Inputs/notes once and preserves earlier collection changes", async ({
     page,
 }) => {
     await open(page, Buffer.from(zipSync(captured(), { level: 0 })));
@@ -112,6 +112,12 @@ test("guards pending model text, commits model/notes once and preserves earlier 
     await page.getByRole("button", { name: "Select collection slot 7", exact: true }).click();
     await page.getByRole("button", { name: "Edit selected collection model", exact: true }).click();
     await page.getByLabel("Draft model name", { exact: true }).fill("Edited");
+    await page.getByLabel("Input line 0: source choices", { exact: true }).selectOption("Ele");
+    await page.locator("#draft-input-0-weight").fill("75");
+    await page.locator("#draft-input-0-flightModes").fill("001000000");
+    await expect(
+        page.getByRole("button", { name: "Apply reviewed model edits to collection", exact: true }),
+    ).toBeDisabled();
     await page.getByRole("button", { name: "Apply name to RAM draft", exact: true }).click();
     await page.getByLabel("Notes source").selectOption({ label: "MODELS/trainer.txt" });
     await page.getByLabel("Notes text (2048 UTF-8 bytes maximum)", { exact: true }).fill("Reviewed\n");
@@ -121,6 +127,10 @@ test("guards pending model text, commits model/notes once and preserves earlier 
     await expect(page.getByLabel("Draft model name", { exact: true })).toHaveCount(0);
     const members = unzipSync(await download(page));
     expect(decode(members["MODELS/model07.yml"]!)).toContain('name: "Edited"');
+    const editedModel = inspectNativeYaml(members["MODELS/model07.yml"]!, { profileId });
+    expect(editedModel.scalarText(["expoData", 0, "srcRaw"])).toBe("Ele");
+    expect(editedModel.field(["expoData", 0, "weight"]).value).toBe(75);
+    expect(editedModel.scalarText(["expoData", 0, "flightModes"])).toBe("001000000");
     expect(decode(members["MODELS/edited.txt"]!)).toBe("Reviewed\r\n");
     expect(decode(members["MODELS/trainer.txt"]!)).toBe("Checklist\r\n");
     expect(decode(members["MODELS/copied.txt"]!)).toBe("Copied checklist\r\n");
@@ -128,6 +138,10 @@ test("guards pending model text, commits model/notes once and preserves earlier 
     await expect(page.getByRole("table", { name: "Collection models" })).toContainText("Trainer");
     await expect(page.getByRole("table", { name: "Collection models" })).toContainText("Default");
     await expect(page.locator("#lifecycle-offline")).not.toBeChecked();
+    await page.getByRole("button", { name: "Select collection slot 7", exact: true }).click();
+    await page.getByRole("button", { name: "Edit selected collection model", exact: true }).click();
+    await expect(page.locator("#draft-input-0-weight")).toHaveValue("100");
+    await expect(page.locator("#draft-input-0-srcRaw")).toHaveValue("Ail");
 });
 
 test("previews native import and rejects occupied slots without overwrites or consumed history", async ({ page }) => {

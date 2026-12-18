@@ -230,14 +230,14 @@ async function download() {
             {{ companion ? "Native Companion archive export" : "Native model and notes export" }}
         </h6>
         <p v-if="companion">
-            Export the existing captured ETX document, changing only this model's applied name/timer scalars and
-            optionally reviewed notes. All other members, including radio settings and opaque assets, retain their
-            original bytes. A no-op retains the entire archive exactly. Edited archives use stored ZIP32: compression,
-            timestamps and other ZIP metadata may change. No Configurator manifest, SD backup, radio apply or model
-            lifecycle operation.
+            Export the existing captured ETX document, changing only this model's applied name/timer/qualified Inputs
+            scalars and optionally reviewed notes. All other members, including radio settings and opaque assets, retain
+            their original bytes. A no-op retains the entire archive exactly. Edited archives use stored ZIP32:
+            compression, timestamps and other ZIP metadata may change. No Configurator manifest, SD backup, radio apply
+            or model lifecycle operation.
         </p>
         <p v-else>
-            Export only the applied name and supported timer scalars into the original
+            Export only the applied name, supported timer and qualified existing Inputs scalars into the original
             <strong>{{ file.name }}</strong> filename. Filename/numbering, RF settings, unknown fields and unrelated
             bytes are preserved. This is one native YAML model, optionally accompanied by selected notes in a two-file
             ZIP; not a full SD backup, Configurator backup or Companion .etx document. It is not radio apply, hardware
@@ -357,7 +357,7 @@ async function download() {
                 {{
                     output.noOp
                         ? "No-op: exact original bytes retained."
-                        : "Only supported existing name/timer scalar tokens changed."
+                        : "Only supported existing name/timer/Inputs scalar tokens changed."
                 }}
             </p>
             <p>Original SHA-256: {{ output.originalSha256 }}</p>

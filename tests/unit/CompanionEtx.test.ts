@@ -10,6 +10,7 @@ import { inspectBackup } from "../../src/features/backups/inspection";
 import { readBlobBytes } from "../../src/services/storage/snapshot";
 import { POCKET_2_12_4 } from "../../src/domain/edgetx/profile";
 import type { RawWorkspace } from "../../src/features/workspaces/workspace";
+import { createModelDraft } from "../../src/features/models/modelDraft";
 
 beforeEach(() => vi.stubGlobal("crypto", webcrypto));
 afterEach(() => {
@@ -186,6 +187,53 @@ describe("bounded native Companion ZIP32", () => {
 });
 
 describe("source-qualified native ETX document interchange", () => {
+    it.each([
+        { origin: "native", level: 0 },
+        { origin: "native", level: 6 },
+        { origin: "companion", level: 0 },
+        { origin: "companion", level: 6 },
+    ] as const)(
+        "exports existing Inputs from $origin at level $level without dropping edits or changing any other member",
+        async ({ origin, level }) => {
+            const originals: Record<string, Uint8Array> = {
+                ...files(),
+                "RADIO/radio.yml": fixture(`${origin}/RADIO/radio.yml`),
+                "MODELS/model07.yml": fixture(`${origin}/MODELS/model07.yml`),
+            };
+            const workspace = await document(originals, level);
+            const file = model(workspace);
+            const edits = [
+                { path: ["expoData", 0, "srcRaw"], value: "Ele" },
+                { path: ["expoData", 0, "weight"], value: 75 },
+                { path: ["expoData", 0, "offset"], value: -10 },
+                { path: ["expoData", 0, "swtch"], value: "SB0" },
+                { path: ["expoData", 0, "flightModes"], value: "001000000" },
+                { path: ["expoData", 1, "weight"], value: "gv(0)" },
+            ];
+            const noOp = await prepareEtxExport(workspace, file, {
+                profileId,
+                name: "Trainer",
+                edits: [{ path: ["expoData", 0, "weight"], value: 100 }],
+            });
+            expect(noOp.blob).toBe(originalEtx(workspace).original);
+            const expected = createModelDraft(originals[file.path]!, { profileId, historyLimit: 100 });
+            expected.apply(edits);
+            const output = await prepareEtxExport(workspace, file, { profileId, name: "Trainer", edits });
+            const members = unzipSync(await bytes(output.blob));
+            equalBytes(members[file.path]!, expected.draftBytes());
+            for (const [path, original] of Object.entries(originals))
+                if (path !== file.path) equalBytes(members[path]!, original);
+            await expect(
+                prepareEtxExport(workspace, file, {
+                    profileId,
+                    name: "Trainer",
+                    edits: [{ path: ["expoData", 0, "srcRaw"], value: "NONE" }],
+                }),
+            ).rejects.toThrow("Source is outside");
+            equalBytes(await bytes(file.data!), originals[file.path]!);
+        },
+    );
+
     it("retains the entire original archive exactly on no-op, never adds a Configurator namespace", async () => {
         const input = fixture("companion/pocket.etx");
         const workspace = await openEtxDocument(toBlob(input), "pocket.etx");

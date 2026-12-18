@@ -103,7 +103,8 @@ describe("bounded explicit Inputs comparison CLI", () => {
             expect(result.status, result.text).toBe(0);
             expect(result.text.match(/Inputs data comparison passed:/g)).toHaveLength(4);
             expect(result.text).toContain("Companion origin is UNVERIFIED");
-            expect(result.text).toContain("Inputs exports and radio writes remain blocked");
+            expect(result.text).toContain("Only supported existing Inputs scalars have offline export ownership");
+            expect(result.text).toContain("radio writes and broader ordered-line/curve operations remain blocked");
             expect(await readFile(resolve(output, "expected.json"), "utf8")).toContain("notAnAuthority");
             for (const [index, name] of names.entries())
                 expect(fingerprint(await readFile(resolve(privateExports, `${name}-companion-export.yml`)))).toBe(

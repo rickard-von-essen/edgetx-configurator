@@ -9,6 +9,7 @@ import { POCKET_2_12_4 } from "../../src/domain/edgetx/profile";
 import { modelApplyFixtureBytes } from "./helpers/modelApplyFixtures";
 import { memoryFile } from "./helpers/memoryStorage";
 import { blobText } from "./helpers/recoveryStorage";
+import * as browser from "../../src/services/storage/browser";
 
 enableAutoUnmount(afterEach);
 beforeEach(() => vi.stubGlobal("crypto", webcrypto));
@@ -42,7 +43,7 @@ async function panel(collectionMode = false, text?: string) {
     await vi.waitFor(() => expect(wrapper.find("#draft-model-name").exists()).toBe(true));
     return { wrapper, workspace, file, original };
 }
-describe("existing Inputs RAM UI and qualification gate", () => {
+describe("existing Inputs RAM draft, scoped offline export and collection review", () => {
     it("shows captured channels/readonly metadata, selects no new values and preserves clean no-op choices", async () => {
         const { wrapper } = await panel();
         expect(wrapper.get('[aria-label="Existing Inputs RAM editor"]').text()).toContain(
@@ -57,8 +58,17 @@ describe("existing Inputs RAM UI and qualification gate", () => {
         expect(wrapper.find('[aria-label="Inputs export qualification gate"]').exists()).toBe(false);
         expect(wrapper.findComponent(ModelNameExport).exists()).toBe(true);
     });
-    it("validates name/timer/Inputs atomically, keeps notes input and gates all output until undo/reset", async () => {
+    it("validates name/timer/Inputs atomically and blocks pending text without dropping applied Inputs from output", async () => {
         const { wrapper, file, original } = await panel();
+        let downloaded: string | undefined;
+        vi.spyOn(browser, "downloadOriginal").mockImplementation(async (request) => {
+            expect(request.name).toBe("model07.yml");
+            downloaded = await blobText(await request.getBlob());
+        });
+        const exportPanel = wrapper.getComponent(ModelNameExport);
+        for (const box of exportPanel.findAll('input[type="checkbox"]')) await box.setValue(true);
+        await button(wrapper, "Prepare native model file").trigger("click");
+        await vi.waitFor(() => expect(wrapper.find('[aria-label="Prepared native model file"]').exists()).toBe(true));
         await wrapper.get("#notes-source").setValue("1");
         await vi.waitFor(() => expect(wrapper.find("#draft-model-notes").exists()).toBe(true));
         await wrapper.get("#draft-model-notes").setValue("Pending notes");
@@ -66,7 +76,15 @@ describe("existing Inputs RAM UI and qualification gate", () => {
         await wrapper.get("#draft-input-0-srcRaw-picker").setValue("Ele");
         await wrapper.get("#draft-input-0-weight").setValue("75");
         await wrapper.get("#draft-timer-0-start").setValue("");
-        expect(wrapper.findComponent(ModelNameExport).exists()).toBe(false);
+        expect(wrapper.findComponent(ModelNameExport).exists()).toBe(true);
+        expect(wrapper.find('[aria-label="Prepared native model file"]').exists()).toBe(false);
+        expect(button(wrapper, "Prepare native model file").attributes("disabled")).toBeDefined();
+        for (const box of exportPanel.findAll('input[type="checkbox"]')) await box.setValue(true);
+        const pendingExport = button(wrapper, "Prepare native model file");
+        pendingExport.element.removeAttribute("disabled");
+        await pendingExport.trigger("click");
+        expect(wrapper.find('[aria-label="Prepared native model file"]').exists()).toBe(false);
+        pendingExport.element.setAttribute("disabled", "");
         await button(wrapper, "Apply Inputs to RAM draft").trigger("click");
         expect(wrapper.text()).toContain("enter an integer");
         expect(wrapper.get('[aria-label="Draft semantic changes"]').findAll("tbody tr")).toHaveLength(0);
@@ -75,16 +93,32 @@ describe("existing Inputs RAM UI and qualification gate", () => {
         expect(wrapper.get('[aria-label="Draft semantic changes"]').text()).toContain("expoData");
         expect(wrapper.get('[aria-label="Draft semantic changes"]').text()).toContain("InputTest");
         expect(wrapper.get<HTMLTextAreaElement>("#draft-model-notes").element.value).toBe("Pending notes");
-        expect(wrapper.get('[aria-label="Inputs export qualification gate"]').text()).toContain("no partial output");
-        expect(wrapper.findComponent(ModelNameExport).exists()).toBe(false);
+        expect(wrapper.findComponent(ModelNameExport).exists()).toBe(true);
+        expect(button(wrapper, "Prepare native model file").attributes("disabled")).toBeDefined();
         expect(button(wrapper, "Undo draft command").attributes("disabled")).toBeDefined();
         await button(wrapper, "Apply notes to RAM draft").trigger("click");
+        for (const box of exportPanel.findAll('input[type="checkbox"]')) await box.setValue(true);
+        await button(wrapper, "Prepare native model file").trigger("click");
+        await vi.waitFor(() => expect(wrapper.find('[aria-label="Prepared native model file"]').exists()).toBe(true));
+        await button(wrapper, "Download native model file").trigger("click");
+        await vi.waitFor(() => expect(downloaded).toBeDefined());
+        const start = original.indexOf("expoData:");
+        expect(downloaded).toBe(
+            original.slice(0, start).replace('name: "Trainer"', 'name: "InputTest"') +
+                original
+                    .slice(start)
+                    .replace('srcRaw: "Ail"', 'srcRaw: "Ele"')
+                    .replace("weight: 100", "weight: 75")
+                    .replace("start: 0030", "start: 90"),
+        );
+        expect(wrapper.emitted("guard")?.at(-1)).toMatchObject([{ dirty: true }]);
         await button(wrapper, "Undo draft command").trigger("click");
         expect(wrapper.get<HTMLInputElement>("#draft-input-0-srcRaw").element.value).toBe("Ail");
         expect(wrapper.get<HTMLInputElement>("#draft-input-0-weight").element.value).toBe("100");
         expect(wrapper.findComponent(ModelNameExport).exists()).toBe(true);
         await button(wrapper, "Redo draft command").trigger("click");
-        expect(wrapper.findComponent(ModelNameExport).exists()).toBe(false);
+        expect(wrapper.findComponent(ModelNameExport).exists()).toBe(true);
+        expect(wrapper.find('[aria-label="Prepared native model file"]').exists()).toBe(false);
         await button(wrapper, "Reset draft to original").trigger("click");
         expect(wrapper.get<HTMLInputElement>("#draft-input-0-weight").element.value).toBe("100");
         expect(wrapper.findComponent(ModelNameExport).exists()).toBe(true);
@@ -107,16 +141,30 @@ describe("existing Inputs RAM UI and qualification gate", () => {
         expect(wrapper.text()).toContain("9 ordered binary");
         expect(wrapper.get('[aria-label="Draft semantic changes"]').findAll("tbody tr")).toHaveLength(0);
     });
-    it("blocks a forced collection commit after Inputs edits even if disabled DOM attributes change", async () => {
+    it("requires applied text, independent review and idle state before emitting a complete Inputs collection command", async () => {
         const { wrapper } = await panel(true);
         await wrapper.get("#draft-input-0-weight").setValue("75");
+        const pending = button(wrapper, "Apply reviewed model edits to collection");
+        expect(pending.attributes("disabled")).toBeDefined();
+        pending.element.removeAttribute("disabled");
+        await pending.trigger("click");
+        expect(wrapper.emitted("commit")).toBeUndefined();
         await button(wrapper, "Apply Inputs to RAM draft").trigger("click");
         const commit = button(wrapper, "Apply reviewed model edits to collection");
-        expect(commit.attributes("disabled")).toBeDefined();
         commit.element.removeAttribute("disabled");
         await commit.trigger("click");
         expect(wrapper.emitted("commit")).toBeUndefined();
-        expect(wrapper.text()).toContain("Inputs edits are RAM-only");
+        expect(wrapper.text()).toContain("review the collection command");
+        await wrapper.get('[aria-label="Collection model commit"] input[type="checkbox"]').setValue(true);
+        await button(wrapper, "Apply reviewed model edits to collection").trigger("click");
+        expect(wrapper.emitted("commit")).toEqual([
+            [{ name: "Trainer", edits: [{ path: ["expoData", "0", "weight"], value: 75 }], notes: undefined }],
+        ]);
+        await wrapper.setProps({ busy: true });
+        const busy = button(wrapper, "Apply reviewed model edits to collection");
+        busy.element.removeAttribute("disabled");
+        await busy.trigger("click");
+        expect(wrapper.emitted("commit")).toHaveLength(1);
     });
     it("leaves unsupported/missing collections and absent fields readonly without interfering with name/timer drafts", async () => {
         const row = (channel: number) => ` -\n   mode: 3\n   chn: ${channel}\n   srcRaw: Ail\n   weight: 100\n`;

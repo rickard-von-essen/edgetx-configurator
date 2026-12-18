@@ -7,6 +7,7 @@ import { captureWorkspace } from "../../src/features/workspaces/workspace";
 import { POCKET_2_12_4 } from "../../src/domain/edgetx/profile";
 import { readBlobBytes } from "../../src/services/storage/snapshot";
 import { memoryDirectory, memoryFile } from "./helpers/memoryStorage";
+import { modelApplyFixtureBytes } from "./helpers/modelApplyFixtures";
 
 beforeEach(() => vi.stubGlobal("crypto", webcrypto));
 afterEach(() => {
@@ -17,14 +18,14 @@ const model =
     "semver: 2.12.4\r\nheader:\r\n  name: Old Plane\r\ntimers:\r\n  0:\r\n    start: 0030\r\n    value: -7\r\nfuture: 00100\r\n";
 const notes = "Original\r\n\\up <b>literal</b>\r\n";
 const profileId = POCKET_2_12_4.id;
-async function captured(extra: string[] = []) {
+async function captured(extra: string[] = [], sourceModel = model) {
     const workspace = await captureWorkspace({
         kind: "directory",
         directory: memoryDirectory("SD", [
             {
                 kind: "directory",
                 directory: memoryDirectory("MODELS", [
-                    { kind: "file", file: memoryFile("model07.yml", [model]) },
+                    { kind: "file", file: memoryFile("model07.yml", [sourceModel]) },
                     { kind: "file", file: memoryFile("Old_Plane.txt", [notes]) },
                     ...extra.map((name) => ({ kind: "file" as const, file: memoryFile(name, ["other"]) })),
                 ]),
@@ -39,6 +40,38 @@ async function captured(extra: string[] = []) {
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
 describe("reviewed two-file model/notes bundle", () => {
+    it("includes applied existing Inputs and selected notes together, never a partial model output", async () => {
+        const original = new TextDecoder()
+            .decode(modelApplyFixtureBytes("MODELS/model07.yml"))
+            .replace('name: "Trainer"', 'name: "Old Plane"');
+        const { workspace, file, source } = await captured([], original);
+        const options = {
+            profileId,
+            name: "New Plane",
+            edits: [
+                { path: ["expoData", 0, "srcRaw"], value: "Ele" },
+                { path: ["expoData", 0, "weight"], value: 75 },
+            ],
+            notes: { sourceId: source.id, text: "Changed\nnotes\n" },
+        };
+        const result = await prepareModelBundle(workspace, file, options);
+        const members = unzipSync(new Uint8Array(await readBlobBytes(result.blob)));
+        const start = original.indexOf("expoData:");
+        expect(new TextDecoder().decode(members["MODELS/model07.yml"])).toBe(
+            original.slice(0, start).replace('name: "Old Plane"', 'name: "New Plane"') +
+                original.slice(start).replace('srcRaw: "Ail"', 'srcRaw: "Ele"').replace("weight: 100", "weight: 75"),
+        );
+        expect(new TextDecoder().decode(members["MODELS/New_Plane.txt"])).toBe("Changed\r\nnotes\r\n");
+        await expect(
+            prepareModelBundle(workspace, file, {
+                ...options,
+                edits: [{ path: ["expoData", 0, "weight"], value: 101 }],
+            }),
+        ).rejects.toThrow("within +/-100");
+        expect(new TextDecoder().decode(await readBlobBytes(file.data!))).toBe(original);
+        expect(new TextDecoder().decode(await readBlobBytes(source.data!))).toBe(notes);
+    });
+
     it("reconstructs only permitted commands and selected text with exact paths, digests and no original mutation", async () => {
         const { workspace, file, source } = await captured();
         const result = await prepareModelBundle(workspace, file, {

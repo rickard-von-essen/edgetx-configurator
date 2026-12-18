@@ -43,7 +43,7 @@ function channelLabel(raw: string | undefined) {
 
 <template>
     <section aria-label="Existing Inputs RAM editor" class="space-y-3 rounded-md border border-default p-3">
-        <h6 class="font-semibold">Existing Inputs (RAM only)</h6>
+        <h6 class="font-semibold">Existing Inputs (RAM draft)</h6>
         <p>
             Only existing source, weight/offset, switch and flight-mode scalars can change. Captured line/channel order,
             modes, curves, trim, scale, names and every unowned byte are retained. No insert/copy/move/delete, channel

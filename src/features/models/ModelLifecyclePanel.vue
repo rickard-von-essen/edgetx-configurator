@@ -611,9 +611,10 @@ async function download() {
             <section aria-label="Collection native export" class="space-y-2">
                 <h5 class="font-semibold">Reviewed native collection export</h5>
                 <p>
-                    Changed model membership/name/timers and optional notes are rebuilt from immutable captured bytes.
-                    Unknown member bytes and empty directories are retained; ZIP metadata/compression may change. No-op
-                    returns the exact original archive. Generation/download never clears the draft or confirms a save.
+                    Changed model membership/name/timers/qualified Inputs and optional notes are rebuilt from immutable
+                    captured bytes. Unknown member bytes and empty directories are retained; ZIP metadata/compression
+                    may change. No-op returns the exact original archive. Generation/download never clears the draft or
+                    confirms a save.
                 </p>
                 <ol aria-label="Collection command review">
                     <li v-for="(command, index) in state.operations" :key="index">{{ command }}</li>
