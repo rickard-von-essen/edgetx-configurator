@@ -37,6 +37,12 @@ bounded native YAML/genuine ETX output and reversible RAM collection commits;
 all eight channel model payloads equal the qualified RAM cases exactly.
 Broader insertion/reference/curve coverage and hardware qualification remain
 pending; source/radio writes remain blocked.
+An exclusive source-backed Inputs curve RAM draft now edits only existing literal
+Diff/Expo -100..100 or built-in function 0..6 pairs, preserving all other bytes
+and unsupported forms without defaults. Eight fingerprint-derived test-only
+curve snapshots are generated; actual Companion curve opening/display/reexport
+qualification is unperformed. Curve output/collection, custom points/graphs,
+reference renumbering and source/radio writes remain blocked; full C02 is pending.
 A01 provides protected speaker-volume RAM preferences and separate minimal
 app radio profiles with explicit opt-in browser retention; no settings write/export is enabled.
 U01 has an initial explicit official stable-release catalog, Pocket SD manifest

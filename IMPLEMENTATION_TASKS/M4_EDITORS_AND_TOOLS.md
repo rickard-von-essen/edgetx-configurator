@@ -181,7 +181,35 @@ is limited to bounded captured-origin/target offline output and reversible RAM
 collection commands; source/radio writes, new channels/defaults, reference
 renumbering, curve editing and hardware qualification remain blocked.
 
-Broader insertion/channel-reference/curve coverage and
+**Separate existing Inputs curve parameters in RAM implemented.**
+Pinned source `def35ad324896b45d6607d4778536b1bc5360d20` agrees across
+Companion `curvereference.h/.cpp`, `yaml_mixdata.cpp` and firmware
+`myeeprom.h`, `curves.h/.cpp`: types 0 Diff, 1 Expo, 2 function, 3 custom.
+Pocket's Companion board classification supports Inputs Diff/Expo.
+This slice admits only existing literal Diff/Expo -100..100 and built-in
+functions 0 identity, 1 x>0, 2 x<0, 3 |x|, 4 f>0, 5 f<0, 6 |f|.
+Missing/source/GVar/custom/unknown/multiline pairs stay per-row read-only.
+
+The separate exclusive browser draft requires explicit line/type/value and
+independent review, with no automatic choices or type-change defaults.
+It patches only captured type/value scalar spans from the immutable original;
+block/flow mappings, unknown metadata, comments, UTF-8/CRLF and all unrelated
+bytes stay exact. Native/ordered Inputs context, count/channels and actual 1 MiB
+candidate size are rechecked before bounded 100-step atomic history changes.
+No-op/rejected redo, exact original-token restoration, undo/redo/reset and
+pending/root/profile/source/busy/cancel/stale guards remain authoritative.
+Do not widen NativeEdit/scalar/line output ownership or add a curve collection API.
+
+`inputs:curves:fixtures` generates eight fingerprint-derived native/Companion
+baseline/Expo25/Diff-30/function3 test-only YAML/ETX cases after browser tests.
+Exact two-scalar model changes and unchanged radio members are checked. These
+are not actual Companion reexports or hardware evidence; never deploy them.
+Curve opening/display and actual private reexport qualification are unperformed;
+a comparator, curve output and collection ownership require a separate task.
+Custom points/graphs, simulation, reference renumbering and source/radio writes
+remain blocked. Prior 40 scalar/line/channel YAML/ETX payloads remain unchanged.
+
+Broader insertion/channel-reference/custom-curve coverage and
 full C02 remain unfinished; R04 public writes remain blocked. See README for
 commands, qualification candidate locations and exact scope.
 

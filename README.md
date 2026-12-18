@@ -126,6 +126,10 @@ include required system libraries. Chromium-only checks remain available with
 | Generate test-only Inputs channel cases            | `npm run inputs:channels:fixtures`                                                                                       |
 | Compare eight private Inputs channel reexports     | `npm run inputs:channels:compare -- "/absolute/path/to/private-exports"`                                                 |
 | Inputs channel comparison CLI tests                | `npm test -- tests/unit/ModelInputChannelsVerificationCli.test.ts`                                                       |
+| Inputs curve RAM domain/UI tests                   | `npm test -- tests/unit/ModelInputCurves.test.ts tests/unit/ModelInputCurvesUi.test.ts`                                  |
+| Single curve byte-preservation test                | `npm test -- tests/unit/ModelInputCurves.test.ts -t "patches only two captured scalar tokens"`                           |
+| Inputs curve RAM browser workflow                  | `npm run test:smoke -- tests/smoke/input-curves.spec.ts --workers=1`                                                     |
+| Generate test-only Inputs curve cases              | `npm run inputs:curves:fixtures`                                                                                         |
 | Protected radio preferences and app profile tests  | `npm test -- tests/unit/RadioPreferences.test.ts tests/unit/AppRadioProfiles.test.ts tests/unit/RadioProfilesUi.test.ts` |
 | Radio preferences / app profile browser checks     | `npm run test:smoke -- tests/smoke/radio-profiles.spec.ts --workers=1`                                                   |
 | Official catalog / opaque artifact domain and UI   | `npm test -- tests/unit/DownloadCatalog.test.ts tests/unit/DownloadsUi.test.ts`                                          |
@@ -1597,6 +1601,50 @@ acceptance. Only bounded captured-origin/target projection has offline output
 and RAM collection ownership. Source/radio writes, channel-ID/reference
 renumbering, new channels/default insertion, curve mapping and hardware
 qualification remain blocked. Broader C02 coverage remains pending.
+
+### Existing Inputs curve parameters in RAM (C02)
+
+Under **Models**, explicitly select Pocket ELRS / v2.12.4, inspect a qualified
+model and choose **Start RAM-only Inputs curve draft**. This separate mode cannot
+coexist with scalar or line drafts and has **no curve export or collection commit**.
+The existing scalar/line output APIs remain unchanged; no partial output may
+silently omit curve changes.
+
+At pinned EdgeTX source commit `def35ad324896b45d6607d4778536b1bc5360d20`,
+Companion `curvereference.h/.cpp`, `yaml_mixdata.cpp` and firmware
+`myeeprom.h`, `curves.h/.cpp` agree on native types: **0 Diff**, **1 Expo**,
+**2 built-in function**, **3 custom**. Pocket belongs to Companion's Inputs
+Diff/Expo-capable family (`boards.h`, `opentxinterface.cpp`).
+Only existing literal Diff/Expo values **-100..100** and function codes
+**0 none/identity, 1 x>0, 2 x<0, 3 |x|, 4 f>0, 5 f<0, 6 |f|** are editable here.
+Source/GVar references, custom/unknown types, missing pairs and multiline scalar
+forms remain visibly read-only, without inferred defaults or reference mapping.
+
+Choose a captured editable line, type and value explicitly and review the pair
+before applying to RAM. Nothing is selected automatically. Changing type clears
+pending value rather than applying Companion's implicit default. The engine
+patches only the two original scalar spans in block/flow mappings, retaining
+comments, formatting, CRLF/UTF-8, unknown curve metadata, sources/rates/conditions,
+channels/order and every other model byte. Returning to original values restores
+their exact token spelling. Candidates stay within **1 MiB** and are reinspected
+against native and ordered Inputs context before changing 100-step bounded history.
+Rejected/no-op commands preserve redo; undo/redo/reset and pending/root/profile/
+busy/cancel/stale/read guards preserve immutable originals.
+
+After browser tests, `npm run inputs:curves:fixtures` generates eight **TEST-ONLY**
+native/Companion baseline, Expo 25, Diff -30 and function 3 YAML/ETX snapshots in
+ignored `test-results/c02-input-curves/`. Their model changes equal exactly the
+two original scalar patches and their saved radio member is unchanged.
+`expected.json` lists later private reexport names:
+`{native|companion}-curves-{baseline|expo25|diff-minus30|function3}-companion-export.yml`.
+These snapshots contain synthetic calibration/identifiers: **never deploy them**.
+Open/display checks and actual matching-Companion reexport comparison have **not**
+been performed for this curve slice; no curve comparator is supplied.
+
+Curve output/collection ownership requires separate actual qualification and
+review. Custom points/graphs, firmware simulation, insertion/defaults, reference
+renumbering, source/radio writes and R04 release remain blocked. Full C02 is
+unfinished; prior qualified scalar/line/channel output remains unchanged.
 
 ### Radio preferences and separate app profiles (A01)
 
