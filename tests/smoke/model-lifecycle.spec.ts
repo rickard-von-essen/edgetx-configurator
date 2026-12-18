@@ -4,12 +4,13 @@ import { readFileSync } from "node:fs";
 import { zipSync, unzipSync } from "fflate";
 import { inspectNativeYaml } from "../../src/domain/edgetx/nativeYaml";
 import { inspectRadioChecksum } from "../../src/domain/edgetx/checksum";
+import { createInputLineDraft } from "../../src/features/models/modelInputLines";
 
 const original = readFileSync(new URL("../fixtures/pocket-2.12.4/companion/pocket.etx", import.meta.url));
 const baseline = unzipSync(original);
 const profileId = "pocket-elrs-2.12.4";
 const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
-const captured = () => ({
+const captured = (): Record<string, Uint8Array> => ({
     ...baseline,
     "MODELS/trainer.txt": new TextEncoder().encode("Checklist\r\n"),
     "OPAQUE/test.bin": new Uint8Array([0, 255, 128]),
@@ -47,6 +48,38 @@ async function download(page: Page) {
     expect(output.suggestedFilename()).toBe("lifecycle.etx");
     return readFileSync(path);
 }
+
+test("commits source-bound same-channel lines through an independently reviewed reversible collection command", async ({
+    page,
+}) => {
+    const input = captured();
+    await open(page, Buffer.from(zipSync(input, { level: 6 })));
+    await command(page, "create", "0", "Default");
+    await page.getByRole("button", { name: "Select collection slot 7", exact: true }).click();
+    await page.getByRole("button", { name: "Edit selected collection Inputs lines", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Prepare Inputs line output", exact: true })).toHaveCount(0);
+    await page.getByLabel("Captured line for RAM operation", { exact: true }).selectOption("0");
+    await page.getByLabel("Inputs line RAM command", { exact: true }).selectOption("duplicate");
+    await expect(
+        page.getByRole("button", { name: "Apply reviewed Inputs lines to collection", exact: true }),
+    ).toBeDisabled();
+    await page.locator("#input-line-reviewed").check();
+    await page.getByRole("button", { name: "Apply reviewed Inputs line command to RAM", exact: true }).click();
+    await page.locator("#collection-lines-reviewed").check();
+    await page.getByRole("button", { name: "Apply reviewed Inputs lines to collection", exact: true }).click();
+    await expect(page.getByLabel("RAM Inputs line draft")).toHaveCount(0);
+    const result = unzipSync(await download(page));
+    const expected = createInputLineDraft(input["MODELS/model07.yml"]!, { profileId });
+    expected.duplicate(0);
+    expect(Buffer.from(result["MODELS/model07.yml"]!)).toEqual(Buffer.from(expected.draftBytes()));
+    expect(result["MODELS/model00.yml"]).toBeDefined();
+    expect(Buffer.from(result["RADIO/radio.yml"]!)).toEqual(Buffer.from(input["RADIO/radio.yml"]!));
+    expect(Buffer.from(result["MODELS/trainer.txt"]!)).toEqual(Buffer.from(input["MODELS/trainer.txt"]!));
+    await page.getByRole("button", { name: "Undo collection command", exact: true }).click();
+    const undone = unzipSync(await download(page));
+    expect(Buffer.from(undone["MODELS/model07.yml"]!)).toEqual(Buffer.from(input["MODELS/model07.yml"]!));
+    expect(undone["MODELS/model00.yml"]).toBeDefined();
+});
 
 test("downloads exact native no-op and a qualified reversible lifecycle with opaque assets preserved", async ({
     page,

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { createInputLineDraft } from "../../src/features/models/modelInputLines";
 import { createModelDraft } from "../../src/features/models/modelDraft";
 
-test("keeps same-channel line experiments exclusive, reversible and RAM-only with pending/root guards and unchanged scalar output", async ({
+test("keeps same-channel drafts exclusive and reversible with reviewed source-bound output, pending/root guards and unchanged originals", async ({
     page,
 }) => {
     const profileId = "pocket-elrs-2.12.4";
@@ -27,7 +27,8 @@ test("keeps same-channel line experiments exclusive, reversible and RAM-only wit
     await expect(page.getByLabel("Captured line for RAM operation", { exact: true })).toHaveValue("");
     await expect(page.getByRole("button", { name: "Start RAM-only model draft", exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Prepare native model file", exact: true })).toHaveCount(0);
-    await expect(page.getByLabel("Inputs line export qualification gate")).toContainText("remain disabled");
+    await expect(page.getByLabel("Inputs line export qualification gate")).toContainText("separately reviewed offline");
+    await expect(page.getByRole("button", { name: "Prepare Inputs line output", exact: true })).toBeDisabled();
     const source = page.getByLabel("Captured line for RAM operation", { exact: true });
     const operation = page.getByLabel("Inputs line RAM command", { exact: true });
     async function command(id: string, op: string) {
@@ -52,7 +53,22 @@ test("keeps same-channel line experiments exclusive, reversible and RAM-only wit
     await expect(
         page.getByRole("table", { name: "RAM ordered Inputs lines" }).locator("tbody tr").nth(1),
     ).toContainText("weight: 75");
+    await page.getByRole("checkbox", { name: /I reviewed final line order/ }).check();
+    await page.getByRole("checkbox", { name: /I will save line output/ }).check();
+    await page.getByRole("button", { name: "Prepare Inputs line output", exact: true }).click();
+    const [lineOutput] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("button", { name: "Download Inputs line output", exact: true }).click(),
+    ]);
+    const linePath = await lineOutput.path();
+    if (!linePath) throw new Error("Missing reviewed structural model download");
+    const expected = createInputLineDraft(original, { profileId });
+    expected.duplicate(0);
+    expected.move(1, "up");
+    expect(readFileSync(linePath)).toEqual(Buffer.from(expected.draftBytes()));
+    await expect(page.getByLabel("Inputs line draft state")).toContainText("Unsaved");
     await command("5", "delete");
+    await expect(page.getByLabel("Prepared Inputs line output")).toHaveCount(0);
     await expect(page.getByLabel("Inputs line draft state")).toContainText("Clean RAM line draft");
     await page.getByRole("button", { name: "Undo Inputs line command", exact: true }).click();
     await expect(page.getByRole("table", { name: "RAM ordered Inputs lines" }).locator("tbody tr")).toHaveCount(6);

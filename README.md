@@ -12,7 +12,8 @@ ZIP export, verified read-only restore previews, new-folder offline restoration
 and manual-extraction output, read-only model browsing, reversible RAM-only
 model/timer drafts, typed Pocket reference inspection and timer-trigger pickers,
 an existing-line Inputs RAM editor with scoped reviewed offline export,
-a separate same-channel Inputs-line RAM experiment with structural export gated,
+a separate same-channel Inputs-line draft with reviewed YAML/Companion output
+and reversible RAM collection commits,
 protected speaker-volume RAM preferences and explicit opt-in app radio profiles,
 an initial explicit official stable-release catalog and opaque artifact review,
 a separately pinned Pocket firmware-member review/offline binary download,
@@ -1272,7 +1273,8 @@ Only existing `srcRaw`, `weight`, `offset`, `swtch` and `flightModes` scalars
 can change. Curves, channel assignments, line order, modes, trim, scale, names
 and all unowned bytes remain exact. No insertion, copy/move/delete, renumbering,
 default creation, hidden source-change trim/scale reset or simulation is added.
-The separate RAM-only line experiment below does not widen these exports.
+The separate line draft below has its own source-bound structural output
+boundary; it does not widen scalar ownership or add mixed editing.
 
 The sequence must contain 1..64 existing mappings, with active modes 1..3 and
 captured channels 0..31 in nondecreasing native order. No AETR or other channel
@@ -1410,11 +1412,11 @@ ordered-line/curve operations. Repeat matching-Companion
 qualification when changing this boundary. R04 hardware qualification and
 public radio writes remain blocked.
 
-### Same-channel Inputs line experiments (C02 preparation)
+### Same-channel Inputs line drafts and reviewed output (C02)
 
 In **Models**, select the explicit Pocket/v2.12.4 context, inspect a qualified
 model, then choose **Start RAM-only Inputs line draft**. This is a separate,
-exclusive draft, not an extension of the scalar-export or collection editor.
+exclusive draft, not mixed scalar/structural editing.
 Choose an existing line and a command, independently review it, then apply one
 RAM command. No line or operation is selected automatically.
 
@@ -1443,10 +1445,30 @@ model/profile/view/close discard guards; busy/cancel/stale work cannot publish
 a replacement draft. Closing/resetting returns to the captured original,
 not a partially exported experiment.
 
-**Structural native/model-notes/Companion export and collection commits remain
-disabled for this draft.** The already-qualified scalar workflow is unchanged
-and cannot run simultaneously or silently omit line operations. Source/radio
-writes and R04 release remain blocked.
+**Reviewed native model YAML, genuine existing Companion ETX output and
+reversible RAM collection commits include the validated line changes.** Output
+is reconstructed from the captured original and a final sequence of captured
+line origins, not arbitrary replacement bytes or transient session IDs.
+An exact source-byte certificate rejects stale plans; fixed channel order and
+every originally captured channel must remain represented. Plans remain valid
+after undo/redo/reset and discarded undo history. Names/filenames, radio settings,
+notes/assets and all unrelated model bytes stay unchanged.
+
+Under **Reviewed Inputs line output**, resolve pending commands, independently
+review line order/counts and the new empty offline destination, then prepare and
+download separately. Source/context/plan/review changes release prepared bytes
+and acknowledgements; cancel/stale/busy work cannot publish success. ETX no-op
+retains the entire original archive; edited stored ZIP metadata may change while
+unedited member bytes remain exact. Downloads never clear dirty state or confirm
+saving. No new notes editing or model-notes ZIP behavior is included.
+
+In **Model lifecycle**, choose **Edit selected collection Inputs lines**,
+apply the line commands and independently review **Apply reviewed Inputs lines
+to collection**. This commits one source-bound RAM command, preserving earlier
+collection commands and notes; native collection export is still separate.
+Unreviewed/pending/busy or stale-source plans are rejected without partial output.
+The scalar workflow remains separate and unchanged. Source/radio writes,
+broader editing and R04 release remain blocked.
 
 ```sh
 npm test -- tests/unit/ModelInputLines.test.ts tests/unit/ModelInputLinesUi.test.ts
@@ -1455,6 +1477,7 @@ npm run test:smoke -- tests/smoke/input-lines.spec.ts --workers=1
 npm run inputs:lines:fixtures
 npm run inputs:lines:compare -- "/absolute/path/to/private-exports"
 npm test -- tests/unit/ModelInputLinesVerificationCli.test.ts tests/unit/ModelInputVerificationCli.test.ts
+npm test -- tests/unit/ModelInputLineExport.test.ts tests/unit/InputLineExportUi.test.ts tests/unit/CompanionEtx.test.ts tests/unit/ModelLifecycle.test.ts
 ```
 
 Generate cases **after browser tests**. The command verifies the reviewed
@@ -1487,9 +1510,10 @@ nonzero with bounded case/field diagnostics, not private model values.
 
 **Data comparison cannot authenticate Companion origin.** Copied generated
 YAML can pass; the operator's actual opening/display and reexport evidence
-remains separate. No structural exporter, collection commit or hardware release
-is enabled by this qualification. A separate ownership review and broader
-ordered/reference/curve coverage remain pending. `inputs:compare` continues to
+remains separate. The separate ownership review now admits only source-bound
+same-channel projection output and proves public native model bytes equal all
+eight qualified RAM cases. Broader ordered/reference/curve coverage and hardware
+release remain pending. `inputs:compare` continues to
 handle only the original four scalar cases; the full C02 milestone is unfinished.
 
 ### Radio preferences and separate app profiles (A01)

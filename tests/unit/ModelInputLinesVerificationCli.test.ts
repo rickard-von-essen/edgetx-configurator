@@ -58,7 +58,10 @@ describe("bounded eight-case Inputs line comparison CLI", () => {
             expect(result.text.match(/Inputs line data comparison passed:/g)).toHaveLength(8);
             expect(result.text.match(/\(strict\)/g)).toHaveLength(8);
             expect(result.text).toContain("Companion origin is UNVERIFIED");
-            expect(result.text).toContain("Structural export/collection and source/radio writes remain blocked");
+            expect(result.text).toContain(
+                "Only validated source-bound same-channel plans have offline/RAM collection ownership",
+            );
+            expect(result.text).toContain("broader edits and source/radio writes remain blocked");
             expect(await readFile(resolve(output, "expected.json"), "utf8")).toContain("notAnAuthority");
             for (const [index, name] of names.entries())
                 expect(hash(await readFile(resolve(privateExports, `${name}-companion-export.yml`)))).toBe(

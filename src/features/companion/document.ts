@@ -8,6 +8,9 @@ import { inspectEtxZip, ETX_LIMITS, etxPath } from "./zip";
 import { storedZip } from "../backups/storedZip";
 import { portableName } from "../backups/inventory";
 import { modelExportSha256, nativeModelFilenameIndex, prepareModelNameExport } from "../models/modelNameExport";
+import type { PreparedModelNameExport } from "../models/modelNameExport";
+import { prepareInputLineExport } from "../models/modelInputLineExport";
+import type { InputLinePlan } from "../models/modelInputLines";
 import { prepareModelNotes } from "../models/modelBundle";
 import type { NotesSelection } from "../models/notesDraft";
 
@@ -159,11 +162,7 @@ export async function prepareEtxExport(
         readonly signal?: AbortSignal;
     },
 ) {
-    const document = source(workspace);
-    const issues = await qualifyEtx(workspace, options.profileId, options.signal);
-    if (issues.length) throw new Error(issues.join(" "));
-    if (!workspace.entries.includes(file) || !/^MODELS\/model\d{2}\.yml$/u.test(file.path))
-        throw new Error("The existing model must belong to this verified ETX document.");
+    const document = await exportModelSource(workspace, file, options.profileId, options.signal);
     const model = await prepareModelNameExport(file, options);
     const replacements = new Map<string, Blob>();
     if (!model.noOp) replacements.set(file.path, model.blob);
@@ -184,6 +183,42 @@ export async function prepareEtxExport(
         )
             replacements.set(notesPath, data);
     }
+    return finishEtxExport(workspace, document, model, replacements, options.signal);
+}
+
+async function exportModelSource(
+    workspace: RawWorkspace,
+    file: WorkspaceFile,
+    profileId: string,
+    signal?: AbortSignal,
+) {
+    const document = source(workspace);
+    const issues = await qualifyEtx(workspace, profileId, signal);
+    if (issues.length) throw new Error(issues.join(" "));
+    if (!workspace.entries.includes(file) || !/^MODELS\/model\d{2}\.yml$/u.test(file.path))
+        throw new Error("The existing model must belong to this verified ETX document.");
+    return document;
+}
+
+export async function prepareInputLineEtxExport(
+    workspace: RawWorkspace,
+    file: WorkspaceFile,
+    options: { readonly profileId: string; readonly plan: InputLinePlan; readonly signal?: AbortSignal },
+) {
+    const document = await exportModelSource(workspace, file, options.profileId, options.signal);
+    const model = await prepareInputLineExport(file, options);
+    const replacements = new Map<string, Blob>();
+    if (!model.noOp) replacements.set(file.path, model.blob);
+    return finishEtxExport(workspace, document, model, replacements, options.signal);
+}
+
+async function finishEtxExport(
+    workspace: RawWorkspace,
+    document: DocumentSource,
+    model: PreparedModelNameExport,
+    replacements: Map<string, Blob>,
+    signal?: AbortSignal,
+) {
     let blob = document.original;
     if (replacements.size) {
         if (
@@ -193,37 +228,35 @@ export async function prepareEtxExport(
             ETX_LIMITS.entries
         )
             throw new Error("ETX notes copy exceeds the member count limit.");
-        const zip = storedZip(ETX_LIMITS.outputBytes, options.signal);
+        const zip = storedZip(ETX_LIMITS.outputBytes, signal);
         let total = 0;
         try {
             for (const entry of workspace.entries) {
-                checkCaptureCancellation(options.signal);
+                checkCaptureCancellation(signal);
                 if (entry.kind === "directory") zip.add(`${entry.path}/`, new Uint8Array(), true);
                 else {
                     const data = replacements.get(entry.path) ?? entry.data;
                     if (!data) throw new Error(`Missing verified ETX bytes: ${entry.path}.`);
                     total += data.size;
                     if (total > ETX_LIMITS.totalBytes) throw new Error("ETX output exceeds the expanded byte limit.");
-                    zip.add(entry.path, new Uint8Array(await readBlobBytes(data, options.signal)));
+                    zip.add(entry.path, new Uint8Array(await readBlobBytes(data, signal)));
                 }
                 replacements.delete(entry.path);
             }
             for (const [path, data] of replacements) {
                 total += data.size;
                 if (total > ETX_LIMITS.totalBytes) throw new Error("ETX output exceeds the expanded byte limit.");
-                zip.add(path, new Uint8Array(await readBlobBytes(data, options.signal)));
+                zip.add(path, new Uint8Array(await readBlobBytes(data, signal)));
             }
             blob = zip.finish();
         } finally {
             zip.dispose();
         }
     }
-    checkCaptureCancellation(options.signal);
-    const originalSha256 = await modelExportSha256(
-        new Uint8Array(await readBlobBytes(document.original, options.signal)),
-    );
-    const sha256 = await modelExportSha256(new Uint8Array(await readBlobBytes(blob, options.signal)));
-    checkCaptureCancellation(options.signal);
+    checkCaptureCancellation(signal);
+    const originalSha256 = await modelExportSha256(new Uint8Array(await readBlobBytes(document.original, signal)));
+    const sha256 = await modelExportSha256(new Uint8Array(await readBlobBytes(blob, signal)));
+    checkCaptureCancellation(signal);
     return Object.freeze({
         filename: document.filename,
         blob,

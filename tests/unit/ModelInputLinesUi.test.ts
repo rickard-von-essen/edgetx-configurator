@@ -34,9 +34,9 @@ async function source() {
     if (file?.kind !== "file") throw new Error("Missing source");
     return { workspace, file, profileId: POCKET_2_12_4.id, busy: false };
 }
-async function panel() {
+async function panel(collectionMode = false) {
     const props = await source();
-    const wrapper = mount(ModelInputLinesPanel, { props, global });
+    const wrapper = mount(ModelInputLinesPanel, { props: { ...props, collectionMode }, global });
     await vi.waitFor(() => expect(wrapper.find("#input-line-source").exists()).toBe(true));
     return { wrapper, ...props };
 }
@@ -48,6 +48,29 @@ async function command(wrapper: VueWrapper, id: string, operation: string) {
 }
 
 describe("exclusive RAM-only Inputs line UI", () => {
+    it("requires a separate idle/pending-free collection review and emits only a complete source-bound plan", async () => {
+        const { wrapper } = await panel(true);
+        expect(wrapper.find('[aria-label="Reviewed Inputs line output"]').exists()).toBe(false);
+        await wrapper.get("#input-line-source").setValue("0");
+        await wrapper.get("#input-line-operation").setValue("duplicate");
+        const commit = button(wrapper, "Apply reviewed Inputs lines to collection");
+        commit.element.removeAttribute("disabled");
+        await commit.trigger("click");
+        expect(wrapper.emitted("commit")).toBeUndefined();
+        await wrapper.get("#input-line-reviewed").setValue(true);
+        await button(wrapper, "Apply reviewed Inputs line command to RAM").trigger("click");
+        await commit.trigger("click");
+        expect(wrapper.emitted("commit")).toBeUndefined();
+        await wrapper.get("#collection-lines-reviewed").setValue(true);
+        await commit.trigger("click");
+        expect(wrapper.emitted("commit")).toMatchObject([[{ plan: { origins: [0, 0, 1, 2] } }]]);
+        await wrapper.setProps({ busy: true });
+        const busy = button(wrapper, "Apply reviewed Inputs lines to collection");
+        busy.element.removeAttribute("disabled");
+        await busy.trigger("click");
+        expect(wrapper.emitted("commit")).toHaveLength(1);
+    });
+
     it("requires explicit choices/review, preserves originals, and supports reversible same-channel commands without output", async () => {
         const { wrapper, file } = await panel();
         expect(wrapper.get<HTMLSelectElement>("#input-line-source").element.value).toBe("");
@@ -72,7 +95,9 @@ describe("exclusive RAM-only Inputs line UI", () => {
         expect(wrapper.get('[aria-label="RAM ordered Inputs lines"]').findAll("tbody tr")).toHaveLength(4);
         await button(wrapper, "Redo Inputs line command").trigger("click");
         expect(wrapper.get('[aria-label="RAM ordered Inputs lines"]').findAll("tbody tr")).toHaveLength(3);
-        expect(wrapper.get('[aria-label="Inputs line export qualification gate"]').text()).toContain("remain disabled");
+        expect(wrapper.get('[aria-label="Inputs line export qualification gate"]').text()).toContain(
+            "separately reviewed offline",
+        );
         expect(
             wrapper
                 .findAll("button")

@@ -5,7 +5,14 @@ import { webcrypto } from "node:crypto";
 import { Zip, ZipPassThrough, zipSync, unzipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { inspectEtxZip } from "../../src/features/companion/zip";
-import { openEtxDocument, originalEtx, prepareEtxExport, qualifyEtx } from "../../src/features/companion/document";
+import {
+    openEtxDocument,
+    originalEtx,
+    prepareEtxExport,
+    prepareInputLineEtxExport,
+    qualifyEtx,
+} from "../../src/features/companion/document";
+import { createInputLineDraft } from "../../src/features/models/modelInputLines";
 import { inspectBackup } from "../../src/features/backups/inspection";
 import { readBlobBytes } from "../../src/services/storage/snapshot";
 import { POCKET_2_12_4 } from "../../src/domain/edgetx/profile";
@@ -187,6 +194,31 @@ describe("bounded native Companion ZIP32", () => {
 });
 
 describe("source-qualified native ETX document interchange", () => {
+    it.each([0, 6] as const)(
+        "preserves genuine level %s archives and all unedited members during source-bound line output",
+        async (level) => {
+            const workspace = await document({}, level);
+            const file = model(workspace);
+            const draft = createInputLineDraft(files()[file.path]!, { profileId });
+            const noOp = await prepareInputLineEtxExport(workspace, file, { profileId, plan: draft.plan() });
+            expect(noOp.blob).toBe(originalEtx(workspace).original);
+            draft.duplicate(0);
+            const output = await prepareInputLineEtxExport(workspace, file, { profileId, plan: draft.plan() });
+            const members = unzipSync(await bytes(output.blob));
+            equalBytes(members[file.path]!, draft.draftBytes());
+            for (const [path, original] of Object.entries(files()))
+                if (path !== file.path) equalBytes(members[path]!, original);
+            await expect(
+                prepareInputLineEtxExport({ ...workspace }, file, { profileId, plan: draft.plan() }),
+            ).rejects.toThrow("verified");
+            const stale = draft.plan();
+            stale.originalBytes[0] = 0;
+            await expect(prepareInputLineEtxExport(workspace, file, { profileId, plan: stale })).rejects.toThrow(
+                "exact captured original",
+            );
+        },
+    );
+
     it.each([
         { origin: "native", level: 0 },
         { origin: "native", level: 6 },

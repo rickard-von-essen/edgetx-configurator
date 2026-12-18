@@ -48,6 +48,7 @@ async function buildCases(server) {
         "/src/features/models/modelInputLines.ts",
     );
     const { createModelDraft } = await server.ssrLoadModule("/src/features/models/modelDraft.ts");
+    const { createInputLineExportBytes } = await server.ssrLoadModule("/src/features/models/modelInputLineExport.ts");
     const { validateModelDraftEditorEdits } = await server.ssrLoadModule("/src/features/models/modelInputs.ts");
     const { inspectNativeYaml } = await server.ssrLoadModule("/src/domain/edgetx/nativeYaml.ts");
     const { POCKET_2_12_4: profile } = await server.ssrLoadModule("/src/domain/edgetx/profile.ts");
@@ -105,6 +106,13 @@ async function buildCases(server) {
             ],
         ]) {
             const name = `${origin}-lines-${kind}`;
+            const publicOutput = createInputLineExportBytes(source, {
+                filename: "model07.yml",
+                profileId: profile.id,
+                plan: { originalBytes: source, origins: state.rows.map((row) => row.originIndex) },
+            });
+            if (!Buffer.from(publicOutput.bytes).equals(Buffer.from(bytes)))
+                throw new Error("Public line output differs from the already-qualified RAM case.");
             const checked = createInputLineDraft(bytes, { profileId: profile.id });
             const mtime = new Date(1980, 0, 1, 0, 0, 0);
             const archive = zipSync(
@@ -197,7 +205,7 @@ try {
             console.log(`Inputs line data comparison passed: ${name} (${comparison})`);
         }
         console.log(
-            "DATA COMPARISON ONLY. Companion origin is UNVERIFIED; confirm Companion 2.12.4 opening/display separately. Structural export/collection and source/radio writes remain blocked.",
+            "DATA COMPARISON ONLY. Companion origin is UNVERIFIED; confirm Companion 2.12.4 opening/display separately. Only validated source-bound same-channel plans have offline/RAM collection ownership; broader edits and source/radio writes remain blocked.",
         );
     } else {
         await mkdir(output, { recursive: true });

@@ -13,6 +13,7 @@ import { inspectRadioChecksum, replaceRadioChecksum } from "../../src/domain/edg
 import { POCKET_2_12_4 } from "../../src/domain/edgetx/profile";
 import { modelExportSha256 } from "../../src/features/models/modelNameExport";
 import { createModelDraft } from "../../src/features/models/modelDraft";
+import { createInputLineDraft } from "../../src/features/models/modelInputLines";
 
 beforeEach(() => vi.stubGlobal("crypto", webcrypto));
 afterEach(() => vi.unstubAllGlobals());
@@ -72,6 +73,33 @@ describe("qualified Pocket default", () => {
 });
 
 describe("immutable native collection lifecycle", () => {
+    it("commits source-bound structural plans once, preserving earlier collection commands and rejecting stale reapplication", async () => {
+        const { draft } = await setup();
+        const id = draft.state().activeId;
+        const lines = createInputLineDraft(fixture("MODELS/model07.yml"), { profileId });
+        lines.duplicate(0);
+        await draft.create(0, edit);
+        await expect(draft.editInputLines(id, { reviewed: false, plan: lines.plan() })).rejects.toThrow("review");
+        expect(draft.state().undoSteps).toBe(1);
+        await draft.editInputLines(id, { ...review, plan: lines.plan() });
+        const members = unzipSync(await read((await draft.prepareExport(exportReview)).blob));
+        expect(members["MODELS/model07.yml"]).toEqual(lines.draftBytes());
+        expect(members["RADIO/radio.yml"]).toEqual(fixture("RADIO/radio.yml"));
+        expect(decode(members["MODELS/trainer.txt"]!)).toBe("Checklist\r\n");
+        expect(draft.state().models.some((model) => model.slot === 0)).toBe(true);
+        await expect(draft.editInputLines(id, { ...review, plan: lines.plan() })).rejects.toThrow(
+            "exact captured original",
+        );
+        expect(draft.state().undoSteps).toBe(2);
+        draft.undo();
+        expect(draft.state().models.some((model) => model.slot === 0)).toBe(true);
+        expect(unzipSync(await read((await draft.prepareExport(exportReview)).blob))["MODELS/model07.yml"]).toEqual(
+            fixture("MODELS/model07.yml"),
+        );
+        draft.redo();
+        expect(draft.state().undoSteps).toBe(2);
+    });
+
     it("commits name/timer/Inputs and notes atomically with reversible collection history and unchanged other members", async () => {
         const originalModel = encode(
             decode(fixture("MODELS/model07.yml")) + "\ntimers:\n  0:\n    start: 30\n    value: -7\n",

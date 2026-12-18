@@ -20,6 +20,37 @@ const original = head + a + b + c + tail;
 const draft = (text = original) => createInputLineDraft(encode(text), { profileId });
 
 describe("bounded same-channel Inputs line RAM drafts", () => {
+    it("reconstructs source-bound origin plans after discarded redo branches and bounded history", () => {
+        const current = draft();
+        current.duplicate(0);
+        current.undo();
+        current.duplicate(0);
+        expect(current.state().rows[1]!.id).toBe(4);
+        expect(Array.from(draft().project(current.plan()))).toEqual(Array.from(current.draftBytes()));
+        current.remove(current.state().rows[1]!.id);
+        for (let index = 0; index < 102; index++) current.move(0, index % 2 ? "up" : "down");
+        expect(Array.from(draft().project(current.plan()))).toEqual(Array.from(current.draftBytes()));
+        current.reset();
+        expect(Array.from(draft().project(current.plan()))).toEqual(Array.from(encode(original)));
+    });
+
+    it("rejects stale certificates, absent origins, lost channels and cross-channel projections", () => {
+        const current = draft();
+        const plan = current.plan();
+        for (const origins of [
+            [0, 1],
+            [2, 0, 1],
+            [0, 999, 2],
+            [0, NaN, 2],
+            [...Array<number>(65).fill(0), 2],
+        ])
+            expect(() => current.project({ ...plan, origins })).toThrow();
+        plan.originalBytes[0] = 0;
+        expect(() => current.project(plan)).toThrow("exact captured original");
+        expect(current.state().undoSteps).toBe(0);
+        expect(decode(current.draftBytes())).toBe(original);
+    });
+
     it.each(["native", "companion"])(
         "duplicates exact %s CST fragments and returns to the original bytes on deletion/undo/reset",
         (origin) => {

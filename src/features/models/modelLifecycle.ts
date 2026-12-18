@@ -11,6 +11,8 @@ import { storedZip } from "../backups/storedZip";
 import type { RawWorkspace, WorkspaceEntry, WorkspaceFile } from "../workspaces/workspace";
 import { createModelNameExportBytes, modelExportSha256, prepareModelNameExport } from "./modelNameExport";
 import { prepareModelNotes } from "./modelBundle";
+import { prepareInputLineExport } from "./modelInputLineExport";
+import type { InputLinePlan } from "./modelInputLines";
 import type { NotesSelection } from "./notesDraft";
 
 export const MODEL_LIFECYCLE_LIMITS = Object.freeze({ slots: POCKET_2_12_4.modelSlots, history: 100 });
@@ -438,6 +440,29 @@ export async function createModelLifecycle(workspace: RawWorkspace, profileId: s
                     current().workspace.entries.map((entry) => (entry.id === id ? file : entry)),
                 );
                 nextWorkspace = await withNotes(nextWorkspace, model.name, options.name, options);
+                const doc = qualified(
+                    new Uint8Array(await readBlobBytes(file.data!, options.signal)),
+                    profileId,
+                    "model",
+                );
+                return {
+                    workspace: nextWorkspace,
+                    models: current().models.map((item) =>
+                        item.id === id ? modelRecord(file, model.slot, doc) : item,
+                    ),
+                    activeId: current().activeId,
+                };
+            });
+        },
+        async editInputLines(id: number, options: LifecycleReview & { readonly plan: InputLinePlan }) {
+            return command("Apply reviewed same-channel Inputs line plan", options, async () => {
+                const model = selected(id);
+                const prepared = await prepareInputLineExport(model.file, { profileId, ...options });
+                const file = prepared.noOp ? model.file : fileWith(model.file, model.file.path, prepared.blob);
+                const nextWorkspace = workspaceWith(
+                    workspace,
+                    current().workspace.entries.map((entry) => (entry.id === id ? file : entry)),
+                );
                 const doc = qualified(
                     new Uint8Array(await readBlobBytes(file.data!, options.signal)),
                     profileId,

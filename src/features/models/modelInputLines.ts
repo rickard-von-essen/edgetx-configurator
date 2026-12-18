@@ -7,7 +7,12 @@ import type { ModelInputLine } from "./modelInputs";
 
 export const INPUT_LINE_HISTORY_LIMIT = 100;
 export const INPUT_LINE_EXPORT_GATE =
-    "Ordered Inputs line experiments are RAM-only. Native model/bundle/Companion export and collection commits for this draft remain disabled pending separate matching-Companion qualification. Source/radio writes are not enabled.";
+    "Only validated same-channel line changes have separately reviewed offline model/Companion output and RAM collection ownership. Names, radio settings and notes remain unchanged. Broader editing and source/radio writes remain disabled.";
+
+export interface InputLinePlan {
+    readonly originalBytes: Uint8Array;
+    readonly origins: readonly number[];
+}
 
 export interface InputLineState {
     readonly revision: number;
@@ -30,6 +35,8 @@ export interface InputLineDraft {
     state(): InputLineState;
     originalBytes(): Uint8Array<ArrayBuffer>;
     draftBytes(): Uint8Array<ArrayBuffer>;
+    plan(): InputLinePlan;
+    project(plan: InputLinePlan): Uint8Array<ArrayBuffer>;
     duplicate(id: number): boolean;
     move(id: number, direction: "up" | "down"): boolean;
     remove(id: number): boolean;
@@ -222,6 +229,42 @@ export function createInputLineDraft(bytes: Uint8Array, options: { readonly prof
         state: () => state,
         originalBytes: () => new Uint8Array(original),
         draftBytes: () => new Uint8Array(currentBytes),
+        plan: () =>
+            Object.freeze({
+                originalBytes: new Uint8Array(original),
+                origins: Object.freeze(current().lines.map((line) => line.originIndex)),
+            }),
+        project(plan: InputLinePlan) {
+            if (
+                !plan ||
+                !(plan.originalBytes instanceof Uint8Array) ||
+                !Array.isArray(plan.origins) ||
+                !sameBytes(original, plan.originalBytes)
+            )
+                throw new NativeCodecError(
+                    "input-lines-stale-plan",
+                    "The line plan does not match the exact captured original. Reopen and review the draft.",
+                );
+            if (!plan.origins.length || plan.origins.length > POCKET_2_12_4.inputLineCount)
+                throw new NativeCodecError("input-lines-limit", "Origin plans require 1..64 existing line entries.");
+            const lines = plan.origins.map((origin) => {
+                if (!Number.isSafeInteger(origin) || origin < 0 || origin >= initialLines.length)
+                    throw new NativeCodecError(
+                        "input-lines-origin",
+                        "Only existing captured line origins can be copied or reordered.",
+                    );
+                return initialLines[origin]!;
+            });
+            const channels = new Set(lines.map((line) => line.channel));
+            if (initialLines.some((line) => !channels.has(line.channel)))
+                throw new NativeCodecError(
+                    "input-lines-last-channel",
+                    "A channel's last line cannot be deleted; references are not remapped.",
+                );
+            if (lines.some((line, index) => index > 0 && Number(line.channel) < Number(lines[index - 1]!.channel)))
+                throw new NativeCodecError("input-lines-channel", "Plans cannot cross captured channel boundaries.");
+            return prepare(lines).candidate;
+        },
         duplicate(id: number) {
             const index = selected(id);
             const lines = [...current().lines];

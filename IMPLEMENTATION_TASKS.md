@@ -26,7 +26,8 @@ bundle/Companion output and reversible RAM collection commits; the full
 ordered-line/curve milestone remains pending.
 A separate same-channel Inputs-line RAM experiment supports bounded duplicate/
 up-down/delete preparation; all eight cases passed matching-Companion checks,
-but structural export and full qualification remain pending.
+and separately reviewed source-bound YAML/Companion output and RAM collection
+commits are implemented. Broader structural coverage and full C02 remain pending.
 A01 provides protected speaker-volume RAM preferences and separate minimal
 app radio profiles with explicit opt-in browser retention; no settings write/export is enabled.
 U01 has an initial explicit official stable-release catalog, Pocket SD manifest
@@ -931,8 +932,8 @@ checks; repeat actual qualification when changing the boundary. The separate
 ownership review enables only these five existing Inputs fields. Focused domain/
 UI and all three browser engines cover complete model/bundle/Companion output,
 reversible collection commands and pending-text/invalid-context rejection.
-**Separate same-channel RAM line preparation implemented, not structural
-qualification/export.** A distinct exclusive model draft duplicates an existing
+**Separate same-channel RAM line editing and reviewed output implemented.**
+A distinct exclusive model draft duplicates an existing
 line adjacent to itself, moves up/down only within its captured channel, or
 deletes it only when that channel retains another line. It preserves exact
 retained/copied CST fragments and all other model bytes; no blank/default
@@ -943,9 +944,15 @@ to 1 MiB/1..64 lines and reinspected against native/Inputs context.
 
 Immutable originals, 100-step bounded history, rejected/no-op redo retention,
 reset, explicit line/operation/review and pending/busy/cancel/stale/root guards
-are covered by focused domain/UI and three-browser workflows. This draft has
-no native/bundle/Companion export or collection-commit path and cannot silently
-drop structural changes into the qualified scalar workflow.
+are covered by focused domain/UI and three-browser workflows. The separately
+reviewed native model/Companion output and RAM collection boundary reconstructs
+the exact captured source through a validated final origin-order projection.
+An exact source certificate rejects stale plans; all captured channels must
+remain represented in native order. No arbitrary replacement bytes, transient
+ID replay, scalar/structural mixing or new notes-bundle behavior. Names, radio
+settings, notes/assets and unrelated bytes stay exact; output/acknowledgements
+invalidate on pending/source/plan/review changes. Prepare/download and collection
+review remain separate, and dirty state never clears on download.
 
 `inputs:lines:fixtures` generates eight fingerprint-derived baseline/duplicate/
 move/delete RAM cases in a separate ignored directory after browser tests.
@@ -964,7 +971,10 @@ Inputs or dropped/reordered data is accepted. Shared scalar/line private I/O
 reads only named outside-repository regular YAMLs, capped at 1 MiB with file/
 namespace-change and symlink containment checks; no scans/network/output writes.
 Data pass cannot authenticate origin or replace the separate human checks.
-Structural ownership/export/collection review remains pending, not enabled.
+Public source-reconstructed model payloads now exactly match all eight qualified
+RAM cases under the separate ownership review. Genuine ETX no-op and unedited
+members remain exact; structural collection commands are reversible and retain
+earlier applied frames. Source/radio writes and R04 release remain disabled.
 Broader insertion/cross-channel/reference/curve coverage and
 full C02 remain unfinished; R04 public writes remain blocked. See README for
 commands, qualification candidate locations and exact scope.

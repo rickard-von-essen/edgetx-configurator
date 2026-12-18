@@ -3,17 +3,26 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import { createInputLineDraft, INPUT_LINE_EXPORT_GATE } from "./modelInputLines";
 import type { InputLineDraft, InputLineState } from "./modelInputLines";
+import type { InputLinePlan } from "./modelInputLines";
+import InputLineExportPanel from "./InputLineExportPanel.vue";
 import type { DraftGuardState } from "./modelDraft";
 import type { RawWorkspace, WorkspaceFile } from "../workspaces/workspace";
 import { NATIVE_YAML_LIMITS } from "../../domain/edgetx/nativeYaml";
 import { readBlobBytes } from "../../services/storage/snapshot";
 
-const props = defineProps<{ workspace: RawWorkspace; file: WorkspaceFile; profileId: string; busy: boolean }>();
+const props = defineProps<{
+    workspace: RawWorkspace;
+    file: WorkspaceFile;
+    profileId: string;
+    busy: boolean;
+    collectionMode?: boolean;
+}>();
 const emit = defineEmits<{
     guard: [value: DraftGuardState | undefined];
     busy: [value: boolean];
     close: [];
     requestDiscard: [label: string, action: () => void];
+    commit: [value: { plan: InputLinePlan }];
 }>();
 const draft = shallowRef<InputLineDraft>();
 const state = shallowRef<InputLineState>();
@@ -21,13 +30,24 @@ const selected = ref("");
 const operation = ref("");
 const reviewed = ref(false);
 const loading = ref(false);
+const exportBusy = ref(false);
+const collectionReviewed = ref(false);
 const errorMessage = ref("");
 const status = ref("");
 let controller: AbortController | undefined;
 let generation = 0;
 const pending = computed(() => Boolean(operation.value));
 const selectedRow = computed(() => state.value?.rows.find((row) => String(row.id) === selected.value));
-const disabled = computed(() => props.busy || loading.value);
+const disabled = computed(() => props.busy || loading.value || exportBusy.value);
+const plan = computed(() => (draft.value && state.value ? draft.value.plan() : undefined));
+watch([loading, exportBusy], () => emit("busy", loading.value || exportBusy.value), { flush: "sync" });
+watch(
+    [state, pending],
+    () => {
+        collectionReviewed.value = false;
+    },
+    { flush: "sync" },
+);
 watch(
     [selected, operation],
     () => {
@@ -61,7 +81,6 @@ watch(
         reviewed.value = false;
         errorMessage.value = "";
         loading.value = true;
-        emit("busy", true);
         try {
             const file = props.file;
             const profileId = props.profileId;
@@ -89,7 +108,6 @@ watch(
             if (current === generation) {
                 loading.value = false;
                 controller = undefined;
-                emit("busy", false);
             }
         }
     },
@@ -157,11 +175,18 @@ function display(raw: string | undefined) {
     if (raw === undefined) return "(absent; no default)";
     return raw.length > 256 ? `${raw.slice(0, 256)} (display truncated; complete data retained)` : raw;
 }
+function commitCollection() {
+    if (disabled.value || pending.value || !plan.value || !collectionReviewed.value) {
+        errorMessage.value = "Resolve pending commands, review the complete line plan and wait for idle state.";
+        return;
+    }
+    emit("commit", { plan: plan.value });
+}
 </script>
 
 <template>
     <section aria-label="RAM Inputs line draft" class="space-y-3 rounded-md border border-default p-3">
-        <h6 class="font-semibold">Ordered Inputs line experiment (RAM only)</h6>
+        <h6 class="font-semibold">Ordered Inputs line draft (RAM)</h6>
         <p>
             Duplicate an existing line adjacent to itself, move up/down within its captured channel, or delete it only
             if that channel retains another line. No blank/default insertion, channel/reference remapping, curve editing
@@ -260,6 +285,34 @@ function display(raw: string | undefined) {
             <ol aria-label="Inputs line command history">
                 <li v-for="(command, index) in state.operations" :key="index">{{ command }}</li>
             </ol>
+            <InputLineExportPanel
+                v-if="!collectionMode && plan"
+                :workspace="workspace"
+                :file="file"
+                :profile-id="profileId"
+                :plan="plan"
+                :revision="state.revision"
+                :pending="pending"
+                :busy="busy || loading"
+                @busy="exportBusy = $event"
+            />
+            <section v-if="collectionMode" aria-label="Collection Inputs line commit" class="space-y-2">
+                <p>
+                    Commit only this source-bound line projection as one reversible RAM collection command. Names, radio
+                    settings and notes stay unchanged; collection export remains separate.
+                </p>
+                <label class="block"
+                    ><input
+                        id="collection-lines-reviewed"
+                        v-model="collectionReviewed"
+                        type="checkbox"
+                        :disabled="disabled || pending"
+                    />I reviewed the complete captured line order/counts and unchanged channels, names and notes.</label
+                >
+                <UButton :disabled="disabled || pending || !collectionReviewed" @click="commitCollection"
+                    >Apply reviewed Inputs lines to collection</UButton
+                >
+            </section>
         </template>
         <UButton
             :disabled="disabled"

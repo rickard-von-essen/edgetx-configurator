@@ -5,6 +5,8 @@ import { POCKET_2_12_4 } from "../../domain/edgetx/profile";
 import { createModelLifecycle, inspectLifecycleImport } from "./modelLifecycle";
 import type { LifecycleState, ModelLifecycle, PreparedLifecycleExport } from "./modelLifecycle";
 import ModelDraftPanel from "./ModelDraftPanel.vue";
+import ModelInputLinesPanel from "./ModelInputLinesPanel.vue";
+import type { InputLinePlan } from "./modelInputLines";
 import ModelNotesEditor from "./ModelNotesEditor.vue";
 import type { DraftGuardState } from "./modelDraft";
 import type { NativeEdit } from "../../domain/edgetx/nativeYaml";
@@ -25,6 +27,7 @@ const draft = shallowRef<ModelLifecycle>();
 const state = shallowRef<LifecycleState>();
 const selectedId = ref<number>();
 const editorId = ref<number>();
+const editorMode = ref<"scalar" | "input-lines">("scalar");
 const leafGuard = shallowRef<DraftGuardState>();
 const leafBusy = ref(false);
 const operationNotesBusy = ref(false);
@@ -188,6 +191,7 @@ function changeProfile(event: Event) {
 }
 function closeEditor() {
     editorId.value = undefined;
+    editorMode.value = "scalar";
     leafGuard.value = undefined;
 }
 function discardOperation() {
@@ -330,6 +334,11 @@ async function commitModel(value: { name: string; edits: readonly NativeEdit[]; 
     if (id === undefined) return;
     await runCommand((engine, signal) => engine.edit(id, { ...value, reviewed: true, signal }), true);
 }
+async function commitInputLines(value: { plan: InputLinePlan }) {
+    const id = editorId.value;
+    if (id === undefined) return;
+    await runCommand((engine, signal) => engine.editInputLines(id, { ...value, reviewed: true, signal }), true);
+}
 async function prepare() {
     if (!canExport.value || !draft.value) return;
     const current = ++generation;
@@ -459,9 +468,20 @@ async function download() {
                     @click="
                         guarded('open collection model editor', () => {
                             editorId = selectedId;
+                            editorMode = 'scalar';
                         })
                     "
                     >Edit selected collection model</UButton
+                >
+                <UButton
+                    :disabled="disabled || !selected || Boolean(operation)"
+                    @click="
+                        guarded('open collection Inputs line editor', () => {
+                            editorId = selectedId;
+                            editorMode = 'input-lines';
+                        })
+                    "
+                    >Edit selected collection Inputs lines</UButton
                 >
             </div>
             <p>
@@ -469,7 +489,7 @@ async function download() {
                 {{ state.discardedUndoSteps }} oldest step(s) discarded. Reset always restores the captured original.
             </p>
             <ModelDraftPanel
-                v-if="editor"
+                v-if="editor && editorMode === 'scalar'"
                 :key="editor.id"
                 :workspace="state.workspace"
                 :file="editor.file"
@@ -481,6 +501,20 @@ async function download() {
                 @close="closeEditor"
                 @request-discard="(label, action) => guarded(label, action)"
                 @commit="commitModel"
+            />
+            <ModelInputLinesPanel
+                v-else-if="editor"
+                :key="editor.id"
+                :workspace="state.workspace"
+                :file="editor.file"
+                :profile-id="profileId"
+                :busy="disabled"
+                collection-mode
+                @guard="leafGuard = $event"
+                @busy="leafBusy = $event"
+                @close="closeEditor"
+                @request-discard="(label, action) => guarded(label, action)"
+                @commit="commitInputLines"
             />
             <section v-else aria-label="Collection operation" class="space-y-2">
                 <label for="lifecycle-operation" class="block">Lifecycle command</label>

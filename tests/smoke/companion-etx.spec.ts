@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { zipSync, unzipSync } from "fflate";
+import { createInputLineDraft } from "../../src/features/models/modelInputLines";
 
 const original = readFileSync(new URL("../fixtures/pocket-2.12.4/companion/pocket.etx", import.meta.url));
 const baseline = unzipSync(original);
@@ -17,6 +18,48 @@ function captured() {
         "EMPTY/": new Uint8Array(),
     };
 }
+
+test("downloads exact structural archive no-op and source-bound same-channel changes with other members retained", async ({
+    page,
+}) => {
+    const members = captured();
+    const compressed = Buffer.from(zipSync(members, { level: 6 }));
+    const profileId = "pocket-elrs-2.12.4";
+    await page.goto("/");
+    await page
+        .getByLabel("Open Companion .etx document")
+        .setInputFiles({ name: "lines.etx", mimeType: "application/zip", buffer: compressed });
+    await page.getByRole("button", { name: "Models", exact: true }).click();
+    await page.getByLabel("Model format context").selectOption(profileId);
+    await page.getByRole("button", { name: "Inspect model file MODELS/model07.yml" }).click();
+    await page.getByRole("button", { name: "Start RAM-only Inputs line draft", exact: true }).click();
+    async function output() {
+        await page.getByRole("checkbox", { name: /I reviewed final line order/ }).check();
+        await page.getByRole("checkbox", { name: /I will save line output/ }).check();
+        await page.getByRole("button", { name: "Prepare Inputs line output", exact: true }).click();
+        const [download] = await Promise.all([
+            page.waitForEvent("download"),
+            page.getByRole("button", { name: "Download Inputs line output", exact: true }).click(),
+        ]);
+        const path = await download.path();
+        if (!path) throw new Error("Missing structural archive download");
+        expect(download.suggestedFilename()).toBe("lines.etx");
+        return readFileSync(path);
+    }
+    expect(await output()).toEqual(compressed);
+    await page.getByLabel("Captured line for RAM operation", { exact: true }).selectOption("0");
+    await page.getByLabel("Inputs line RAM command", { exact: true }).selectOption("duplicate");
+    await expect(page.getByLabel("Prepared Inputs line output")).toHaveCount(0);
+    await page.locator("#input-line-reviewed").check();
+    await page.getByRole("button", { name: "Apply reviewed Inputs line command to RAM", exact: true }).click();
+    const result = unzipSync(await output());
+    const expected = createInputLineDraft(members["MODELS/model07.yml"]!, { profileId });
+    expected.duplicate(0);
+    expect(Buffer.from(result["MODELS/model07.yml"]!)).toEqual(Buffer.from(expected.draftBytes()));
+    for (const [path, bytes] of Object.entries(members))
+        if (path !== "MODELS/model07.yml") expect(Buffer.from(result[path]!)).toEqual(Buffer.from(bytes));
+    await expect(page.getByLabel("Inputs line draft state")).toContainText("Unsaved");
+});
 
 test("opens stored/deflated native ETX and downloads exact no-op then reviewed model/timer/Inputs/notes edits", async ({
     page,

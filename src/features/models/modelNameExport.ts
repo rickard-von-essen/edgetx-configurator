@@ -91,16 +91,8 @@ export function createModelNameExportBytes(
     });
 }
 
-export async function prepareModelNameExport(
-    file: WorkspaceFile,
-    options: {
-        readonly profileId: string;
-        readonly name: string;
-        readonly edits?: readonly NativeEdit[];
-        readonly signal?: AbortSignal;
-    },
-): Promise<PreparedModelNameExport> {
-    checkCaptureCancellation(options.signal);
+export async function readModelExportSource(file: WorkspaceFile, signal?: AbortSignal) {
+    checkCaptureCancellation(signal);
     if (
         !file.data ||
         file.diagnostics.length ||
@@ -121,8 +113,21 @@ export async function prepareModelNameExport(
             "SHA-256 is unavailable. Use HTTPS or localhost in a supported browser.",
         );
     }
-    const bytes = new Uint8Array(await readBlobBytes(file.data, options.signal));
-    checkCaptureCancellation(options.signal);
+    const bytes = new Uint8Array(await readBlobBytes(file.data, signal));
+    checkCaptureCancellation(signal);
+    return bytes;
+}
+
+export async function prepareModelNameExport(
+    file: WorkspaceFile,
+    options: {
+        readonly profileId: string;
+        readonly name: string;
+        readonly edits?: readonly NativeEdit[];
+        readonly signal?: AbortSignal;
+    },
+): Promise<PreparedModelNameExport> {
+    const bytes = await readModelExportSource(file, options.signal);
     const prepared = createModelNameExportBytes(bytes, {
         filename: file.name,
         profileId: options.profileId,
