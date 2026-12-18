@@ -6,6 +6,7 @@ import { POCKET_2_12_4 } from "../../domain/edgetx/profile";
 import { browseModels, inspectModelFile } from "./catalogue";
 import type { ModelCatalogue, ModelRow } from "./catalogue";
 import ModelDraftPanel from "./ModelDraftPanel.vue";
+import ModelInputLinesPanel from "./ModelInputLinesPanel.vue";
 import ModelReferenceInspection from "./ModelReferenceInspection.vue";
 import type { DraftGuardState } from "./modelDraft";
 import { qualifyEtx } from "../companion/document";
@@ -16,7 +17,7 @@ const emit = defineEmits<{
     requestDiscard: [label: string, action: () => void];
     busy: [value: boolean];
 }>();
-const draftOpen = ref(false);
+const draftMode = ref<"scalar" | "input-lines">();
 const draftGuard = shallowRef<DraftGuardState>();
 const profileId = ref("");
 const catalogue = shallowRef<ModelCatalogue>();
@@ -119,7 +120,7 @@ function updateGuard(value: DraftGuardState | undefined) {
     emit("draftGuard", value);
 }
 function closeDraft() {
-    draftOpen.value = false;
+    draftMode.value = undefined;
     updateGuard(undefined);
 }
 function guarded(label: string, action: () => void) {
@@ -263,18 +264,35 @@ function selectModel(id: number) {
         <section v-if="detail" aria-labelledby="model-details-heading" class="space-y-2">
             <h5 id="model-details-heading" class="font-semibold">Native model details: {{ detail.file.path }}</h5>
             <p>
-                {{ detail.status }}. Radio apply is not enabled. Name-only native export requires a qualified draft and
-                explicit review.
+                {{ detail.status }}. Radio apply is not enabled. Existing-scalar native export requires a qualified
+                draft and explicit review.
             </p>
             <UButton
-                v-if="detail.draftEligible && !draftOpen && !loading && !companionIssues.length"
+                v-if="detail.draftEligible && !draftMode && !loading && !companionIssues.length"
                 :disabled="busy"
-                @click="draftOpen = true"
+                @click="draftMode = 'scalar'"
             >
                 Start RAM-only model draft
             </UButton>
             <ModelDraftPanel
-                v-if="draftOpen"
+                v-if="draftMode === 'scalar'"
+                :workspace="workspace"
+                :file="detail.file"
+                :profile-id="profileId"
+                :busy="busy"
+                @guard="updateGuard"
+                @close="closeDraft"
+                @request-discard="guarded"
+                @busy="emit('busy', $event)"
+            />
+            <UButton
+                v-if="detail.draftEligible && !draftMode && !loading && !companionIssues.length"
+                :disabled="busy"
+                @click="draftMode = 'input-lines'"
+                >Start RAM-only Inputs line draft</UButton
+            >
+            <ModelInputLinesPanel
+                v-if="draftMode === 'input-lines'"
                 :workspace="workspace"
                 :file="detail.file"
                 :profile-id="profileId"

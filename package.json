@@ -33,6 +33,7 @@
     "lifecycle:compare": "node scripts/model-lifecycle-verification.mjs --compare",
     "inputs:fixtures": "node scripts/model-input-verification.mjs",
     "inputs:compare": "node scripts/model-input-verification.mjs --compare",
+    "inputs:lines:fixtures": "node scripts/model-input-lines-verification.mjs",
     "firmware:verify": "node scripts/firmware-verification.mjs"
   },
   "dependencies": {

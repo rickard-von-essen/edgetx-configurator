@@ -24,6 +24,8 @@ reexport checks with an explicit paired-corpus comparison policy. A separate
 reviewed boundary admits the five existing Inputs scalars in offline model/
 bundle/Companion output and reversible RAM collection commits; the full
 ordered-line/curve milestone remains pending.
+A separate same-channel Inputs-line RAM experiment supports bounded duplicate/
+up-down/delete preparation; structural export and its qualification remain pending.
 A01 provides protected speaker-volume RAM preferences and separate minimal
 app radio profiles with explicit opt-in browser retention; no settings write/export is enabled.
 U01 has an initial explicit official stable-release catalog, Pocket SD manifest
@@ -928,9 +930,31 @@ checks; repeat actual qualification when changing the boundary. The separate
 ownership review enables only these five existing Inputs fields. Focused domain/
 UI and all three browser engines cover complete model/bundle/Companion output,
 reversible collection commands and pending-text/invalid-context rejection.
-Copy/insert/move/delete, channel/reference changes and curve editing remain
-deferred to further C02 work; R04 public writes remain blocked. See README for
-commands, qualification candidate location and exact scope.
+**Separate same-channel RAM line preparation implemented, not structural
+qualification/export.** A distinct exclusive model draft duplicates an existing
+line adjacent to itself, moves up/down only within its captured channel, or
+deletes it only when that channel retains another line. It preserves exact
+retained/copied CST fragments and all other model bytes; no blank/default
+insertion, channel/reference renumbering or curve editing. Supported block
+sequences/mappings require consistent indentation and terminating newlines;
+flow/ambiguous/unsupported shapes stay read-only. Every candidate is bounded
+to 1 MiB/1..64 lines and reinspected against native/Inputs context.
+
+Immutable originals, 100-step bounded history, rejected/no-op redo retention,
+reset, explicit line/operation/review and pending/busy/cancel/stale/root guards
+are covered by focused domain/UI and three-browser workflows. This draft has
+no native/bundle/Companion export or collection-commit path and cannot silently
+drop structural changes into the qualified scalar workflow.
+
+`inputs:lines:fixtures` generates eight fingerprint-derived baseline/duplicate/
+move/delete RAM cases in a separate ignored directory after browser tests.
+Meaningful movement uses an explicit duplicate-plus-scalar test-only source
+derivation; no channel remap or combined app workflow is implied. Generated
+cases are not actual Companion evidence and must never be deployed. Matching
+Companion human/actual reexport checks and separate structural ownership review
+remain pending. Broader insertion/cross-channel/reference/curve coverage and
+full C02 remain unfinished; R04 public writes remain blocked. See README for
+commands, qualification candidate locations and exact scope.
 
 ### C03. Add Mixes editing
 

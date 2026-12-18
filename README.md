@@ -12,6 +12,7 @@ ZIP export, verified read-only restore previews, new-folder offline restoration
 and manual-extraction output, read-only model browsing, reversible RAM-only
 model/timer drafts, typed Pocket reference inspection and timer-trigger pickers,
 an existing-line Inputs RAM editor with scoped reviewed offline export,
+a separate same-channel Inputs-line RAM experiment with structural export gated,
 protected speaker-volume RAM preferences and explicit opt-in app radio profiles,
 an initial explicit official stable-release catalog and opaque artifact review,
 a separately pinned Pocket firmware-member review/offline binary download,
@@ -116,6 +117,8 @@ include required system libraries. Chromium-only checks remain available with
 | Existing Inputs RAM domain and UI tests            | `npm test -- tests/unit/ModelInputs.test.ts tests/unit/ModelInputsUi.test.ts`                                            |
 | Generate test-only Inputs qualification candidates | `npm run inputs:fixtures`                                                                                                |
 | Compare named private Inputs reexports (data only) | `npm run inputs:compare -- "/absolute/path/to/private-exports"`                                                          |
+| Same-channel Inputs line RAM domain/UI tests       | `npm test -- tests/unit/ModelInputLines.test.ts tests/unit/ModelInputLinesUi.test.ts`                                    |
+| Generate test-only Inputs line qualification cases | `npm run inputs:lines:fixtures`                                                                                          |
 | Protected radio preferences and app profile tests  | `npm test -- tests/unit/RadioPreferences.test.ts tests/unit/AppRadioProfiles.test.ts tests/unit/RadioProfilesUi.test.ts` |
 | Radio preferences / app profile browser checks     | `npm run test:smoke -- tests/smoke/radio-profiles.spec.ts --workers=1`                                                   |
 | Official catalog / opaque artifact domain and UI   | `npm test -- tests/unit/DownloadCatalog.test.ts tests/unit/DownloadsUi.test.ts`                                          |
@@ -1268,6 +1271,7 @@ Only existing `srcRaw`, `weight`, `offset`, `swtch` and `flightModes` scalars
 can change. Curves, channel assignments, line order, modes, trim, scale, names
 and all unowned bytes remain exact. No insertion, copy/move/delete, renumbering,
 default creation, hidden source-change trim/scale reset or simulation is added.
+The separate RAM-only line experiment below does not widen these exports.
 
 The sequence must contain 1..64 existing mappings, with active modes 1..3 and
 captured channels 0..31 in nondecreasing native order. No AETR or other channel
@@ -1404,6 +1408,68 @@ original downloads. **The full C02 milestone remains pending** for broader
 ordered-line/curve operations. Repeat matching-Companion
 qualification when changing this boundary. R04 hardware qualification and
 public radio writes remain blocked.
+
+### Same-channel Inputs line experiments (C02 preparation)
+
+In **Models**, select the explicit Pocket/v2.12.4 context, inspect a qualified
+model, then choose **Start RAM-only Inputs line draft**. This is a separate,
+exclusive draft, not an extension of the scalar-export or collection editor.
+Choose an existing line and a command, independently review it, then apply one
+RAM command. No line or operation is selected automatically.
+
+Only **duplicate adjacent**, **move up/down within the captured channel**, and
+**delete while retaining another line for that channel** are supported.
+Channels and native references are not renumbered; no blank/default insertion,
+cross-channel move, curve editing or firmware simulation is included. Each
+retained/copied line keeps its exact source fragment, including unknown fields.
+Deleting a selected line removes that entire fragment; every other model byte,
+channel declaration, notes and captured original remains unchanged.
+
+The engine uses exact source/CST fragments of a supported `expoData` block
+sequence, not whole-model serialization. Consistent block-mapping indentation
+and newline-terminated lines are required. Flow Inputs sequences/line mappings, ambiguous leading
+trivia, unsupported context and unterminated fragments remain explicitly
+read-only; no formatting repair or defaults are inferred. Every candidate is
+reinspected under the existing native/Inputs bounds: **1 MiB and 1..64 lines**.
+Metadata display caps at 256 characters with an explicit notice; source data
+is never truncated. Internal row IDs and captured-origin indices are RAM
+bookkeeping, not native identities or physical-radio evidence.
+
+History retains **100 undo steps**, reports discarded steps and always permits
+exact baseline reset. Rejected/byte-identical commands preserve history and
+redo. Pending operation text counts as unsaved, blocks undo/redo and joins
+model/profile/view/close discard guards; busy/cancel/stale work cannot publish
+a replacement draft. Closing/resetting returns to the captured original,
+not a partially exported experiment.
+
+**Structural native/model-notes/Companion export and collection commits remain
+disabled for this draft.** The already-qualified scalar workflow is unchanged
+and cannot run simultaneously or silently omit line operations. Source/radio
+writes and R04 release remain blocked.
+
+```sh
+npm test -- tests/unit/ModelInputLines.test.ts tests/unit/ModelInputLinesUi.test.ts
+npm test -- tests/unit/ModelInputLines.test.ts -t "moves distinct same-channel lines"
+npm run test:smoke -- tests/smoke/input-lines.spec.ts --workers=1
+npm run inputs:lines:fixtures
+```
+
+Generate cases **after browser tests**. The command verifies the reviewed
+native/Companion corpus fingerprints and exercises the actual RAM engine,
+writing eight baseline/duplicate/move/delete `.etx`/YAML cases and `expected.json`
+under ignored `test-results/c02-input-lines/`. The meaningful move case derives
+a duplicate with five already-supported scalar edits in a separate test-only
+RAM source; it is not a combined app workflow or a channel remap. Delete cases
+prove exact duplicate/delete recovery. The prior eight scalar-case payloads
+remain unchanged.
+
+These contain synthetic calibration/identifiers: **never deploy them**.
+No actual Companion opening/display or private structural reexport comparison
+has been supplied for these new cases. The named actual reexports in
+`expected.json`, matching Companion 2.12.4 human checks and a separate ownership
+review remain required before structural export. `inputs:compare` still handles
+only the four previously qualified scalar cases, not these line experiments.
+The full ordered/curve C02 milestone remains pending.
 
 ### Radio preferences and separate app profiles (A01)
 

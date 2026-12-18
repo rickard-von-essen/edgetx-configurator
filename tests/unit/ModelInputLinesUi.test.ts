@@ -1,0 +1,137 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import type { VueWrapper } from "@vue/test-utils";
+import ModelInputLinesPanel from "../../src/features/models/ModelInputLinesPanel.vue";
+import { captureWorkspace } from "../../src/features/workspaces/workspace";
+import { POCKET_2_12_4 } from "../../src/domain/edgetx/profile";
+import * as snapshot from "../../src/services/storage/snapshot";
+import { memoryFile } from "./helpers/memoryStorage";
+import { blobText } from "./helpers/recoveryStorage";
+
+enableAutoUnmount(afterEach);
+afterEach(() => vi.restoreAllMocks());
+const row = (source: string, channel: number) =>
+    `  - mode: 3\n    chn: ${channel}\n    srcRaw: ${source}\n    weight: 100\n    offset: 0\n    swtch: NONE\n    flightModes: 000000000\n    curve: {type: 1, value: 0}\n`;
+const original =
+    "semver: 2.12.4\nheader: {name: Trainer}\nexpoData:\n" +
+    row("Ail", 0) +
+    row("Ele", 0) +
+    row("Thr", 1) +
+    "opaque: retained\n";
+const global = { stubs: { UButton: { template: "<button><slot /></button>" } } };
+function button(wrapper: VueWrapper, name: string) {
+    const found = wrapper.findAll("button").find((item) => item.text() === name);
+    if (!found) throw new Error(`Missing ${name}`);
+    return found;
+}
+async function source() {
+    const workspace = await captureWorkspace({
+        kind: "files",
+        name: "Lines",
+        files: [memoryFile("model07.yml", [original])],
+    });
+    const file = workspace.entries[0];
+    if (file?.kind !== "file") throw new Error("Missing source");
+    return { workspace, file, profileId: POCKET_2_12_4.id, busy: false };
+}
+async function panel() {
+    const props = await source();
+    const wrapper = mount(ModelInputLinesPanel, { props, global });
+    await vi.waitFor(() => expect(wrapper.find("#input-line-source").exists()).toBe(true));
+    return { wrapper, ...props };
+}
+async function command(wrapper: VueWrapper, id: string, operation: string) {
+    await wrapper.get("#input-line-source").setValue(id);
+    await wrapper.get("#input-line-operation").setValue(operation);
+    await wrapper.get("#input-line-reviewed").setValue(true);
+    await button(wrapper, "Apply reviewed Inputs line command to RAM").trigger("click");
+}
+
+describe("exclusive RAM-only Inputs line UI", () => {
+    it("requires explicit choices/review, preserves originals, and supports reversible same-channel commands without output", async () => {
+        const { wrapper, file } = await panel();
+        expect(wrapper.get<HTMLSelectElement>("#input-line-source").element.value).toBe("");
+        expect(wrapper.get('[aria-label="RAM ordered Inputs lines"]').findAll("tbody tr")).toHaveLength(3);
+        await wrapper.get("#input-line-source").setValue("0");
+        await wrapper.get("#input-line-operation").setValue("duplicate");
+        const apply = button(wrapper, "Apply reviewed Inputs line command to RAM");
+        apply.element.removeAttribute("disabled");
+        await apply.trigger("click");
+        expect(wrapper.get('[aria-label="Inputs line draft state"]').text()).toContain("undo 0");
+        expect(wrapper.emitted("guard")?.at(-1)).toMatchObject([{ dirty: true }]);
+        await wrapper.get("#input-line-reviewed").setValue(true);
+        await apply.trigger("click");
+        expect(wrapper.get('[aria-label="RAM ordered Inputs lines"]').findAll("tbody tr")).toHaveLength(4);
+        await command(wrapper, "1", "up");
+        expect(wrapper.get('[aria-label="RAM ordered Inputs lines"]').findAll("tbody tr")[1]!.text()).toContain(
+            "srcRaw: Ele",
+        );
+        await command(wrapper, "3", "delete");
+        expect(wrapper.get('[aria-label="Inputs line draft state"]').text()).toContain("Clean RAM line draft");
+        await button(wrapper, "Undo Inputs line command").trigger("click");
+        expect(wrapper.get('[aria-label="RAM ordered Inputs lines"]').findAll("tbody tr")).toHaveLength(4);
+        await button(wrapper, "Redo Inputs line command").trigger("click");
+        expect(wrapper.get('[aria-label="RAM ordered Inputs lines"]').findAll("tbody tr")).toHaveLength(3);
+        expect(wrapper.get('[aria-label="Inputs line export qualification gate"]').text()).toContain("remain disabled");
+        expect(
+            wrapper
+                .findAll("button")
+                .some((item) =>
+                    /Prepare native|Download native|Apply reviewed model edits to collection/.test(item.text()),
+                ),
+        ).toBe(false);
+        expect(await blobText(file.data!)).toBe(original);
+    });
+
+    it("rejects forged cross-channel/deletion choices and forced busy or pending-history actions", async () => {
+        const { wrapper } = await panel();
+        await command(wrapper, "2", "delete");
+        expect(wrapper.text()).toContain("last line cannot be deleted");
+        await command(wrapper, "2", "up");
+        expect(wrapper.text()).toContain("cannot cross captured channel");
+        await wrapper.get("#input-line-source").setValue("0");
+        await wrapper.get("#input-line-operation").setValue("duplicate");
+        await wrapper.get("#input-line-reviewed").setValue(true);
+        await wrapper.setProps({ busy: true });
+        const apply = button(wrapper, "Apply reviewed Inputs line command to RAM");
+        apply.element.removeAttribute("disabled");
+        await apply.trigger("click");
+        expect(wrapper.get('[aria-label="Inputs line draft state"]').text()).toContain("undo 0");
+        await wrapper.setProps({ busy: false });
+        await apply.trigger("click");
+        await wrapper.get("#input-line-operation").setValue("duplicate");
+        const undo = button(wrapper, "Undo Inputs line command");
+        undo.element.removeAttribute("disabled");
+        await undo.trigger("click");
+        expect(wrapper.text()).toContain("Resolve pending operation");
+        expect(wrapper.get('[aria-label="Inputs line draft state"]').text()).toContain("undo 1");
+        await button(wrapper, "Discard pending Inputs line command").trigger("click");
+        await button(wrapper, "Undo Inputs line command").trigger("click");
+        expect(wrapper.get('[aria-label="Inputs line draft state"]').text()).toContain("Clean RAM line draft");
+    });
+
+    it("cancels a stale captured read and cannot publish a late valid result into an unsupported profile", async () => {
+        const props = await source();
+        const read = snapshot.readBlobBytes;
+        let release!: (value: ArrayBuffer) => void;
+        let signal: AbortSignal | undefined;
+        vi.spyOn(snapshot, "readBlobBytes")
+            .mockImplementationOnce((_blob, abort) => {
+                signal = abort;
+                return new Promise((resolve) => {
+                    release = resolve;
+                });
+            })
+            .mockImplementation(read);
+        const wrapper = mount(ModelInputLinesPanel, { props, global });
+        await wrapper.setProps({ profileId: "" });
+        await vi.waitFor(() => expect(wrapper.text()).toContain("explicitly qualified Pocket"));
+        expect(signal?.aborted).toBe(true);
+        release(new TextEncoder().encode(original).buffer);
+        await flushPromises();
+        expect(wrapper.find("#input-line-source").exists()).toBe(false);
+        expect(wrapper.emitted("busy")?.at(-1)).toEqual([false]);
+        wrapper.unmount();
+        expect(wrapper.emitted("guard")?.at(-1)).toEqual([undefined]);
+    });
+});
