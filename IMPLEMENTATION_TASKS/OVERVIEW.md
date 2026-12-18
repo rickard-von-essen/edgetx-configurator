@@ -29,7 +29,11 @@ up-down/delete preparation; all eight cases passed matching-Companion checks,
 and separately reviewed source-bound YAML/Companion output and RAM collection
 commits are implemented. Broader structural coverage and full C02 remain pending.
 Captured-channel reassignment has a guarded RAM-only preparation slice;
-channel-changing output/collection and its actual qualification remain pending.
+all eight channel cases passed actual private reexport comparison and separate
+operator-confirmed Companion 2.12.4 opening/display checks. The bounded comparator
+admits strict or complete pinned counterpart data, not authenticated origin.
+Channel-changing output/collection ownership and hardware qualification remain
+pending; source/radio writes remain blocked.
 A01 provides protected speaker-volume RAM preferences and separate minimal
 app radio profiles with explicit opt-in browser retention; no settings write/export is enabled.
 U01 has an initial explicit official stable-release catalog, Pocket SD manifest

@@ -123,6 +123,9 @@ include required system libraries. Chromium-only checks remain available with
 | Same-channel Inputs line RAM domain/UI tests       | `npm test -- tests/unit/ModelInputLines.test.ts tests/unit/ModelInputLinesUi.test.ts`                                    |
 | Generate test-only Inputs line qualification cases | `npm run inputs:lines:fixtures`                                                                                          |
 | Compare named private Inputs line reexports        | `npm run inputs:lines:compare -- "/absolute/path/to/private-exports"`                                                    |
+| Generate test-only Inputs channel cases            | `npm run inputs:channels:fixtures`                                                                                       |
+| Compare eight private Inputs channel reexports     | `npm run inputs:channels:compare -- "/absolute/path/to/private-exports"`                                                 |
+| Inputs channel comparison CLI tests                | `npm test -- tests/unit/ModelInputChannelsVerificationCli.test.ts`                                                       |
 | Protected radio preferences and app profile tests  | `npm test -- tests/unit/RadioPreferences.test.ts tests/unit/AppRadioProfiles.test.ts tests/unit/RadioProfilesUi.test.ts` |
 | Radio preferences / app profile browser checks     | `npm run test:smoke -- tests/smoke/radio-profiles.spec.ts --workers=1`                                                   |
 | Official catalog / opaque artifact domain and UI   | `npm test -- tests/unit/DownloadCatalog.test.ts tests/unit/DownloadsUi.test.ts`                                          |
@@ -1541,6 +1544,9 @@ npm test -- tests/unit/ModelInputChannels.test.ts tests/unit/ModelInputLinesUi.t
 npm test -- tests/unit/ModelInputChannels.test.ts -t "changes only the selected channel token"
 npm run test:smoke -- tests/smoke/input-lines.spec.ts --workers=1
 npm run inputs:channels:fixtures
+npm run inputs:channels:compare -- "/absolute/path/to/private-exports"
+npm test -- tests/unit/ModelInputChannelsVerificationCli.test.ts
+npm test -- tests/unit/ModelInputChannelsVerificationCli.test.ts -t "builds strict expectations"
 ```
 
 Generate cases after browser tests. Eight fingerprinted native/Companion
@@ -1548,9 +1554,34 @@ baseline/duplicate/moved/restored snapshots and expectations are written under
 ignored `test-results/c02-input-channels/`. They contain synthetic calibration
 and must never be deployed. The moved case has channels I1, I2, I2, I3, I4:
 the copied Ail line follows the existing Ele line in I2. Returning it to I1
-restores the exact duplicate snapshot. Actual matching-Companion opening/display,
-private reexport comparison and separate channel-output ownership remain pending.
-The existing scalar/line comparators and 24 qualified payloads are unchanged.
+restores the exact duplicate snapshot. All 40 scalar/line/channel YAML and ETX
+payloads remain unchanged; the existing scalar/line comparators are unchanged.
+
+All eight channel cases passed actual private model reexport comparison, with
+separate operator-confirmed Companion **2.12.4** opening/display checks.
+The four Companion-origin cases matched strictly; the four native cases matched
+the complete corresponding Companion forms under the explicit
+`pocket-2.12.4-input-channels-paired-corpus-v1` policy. Independent literal
+baseline/duplicate/moved/restored expected model SHA-256 pairs bind exactly
+the reviewed ten non-Inputs metadata differences described above. Partial
+combinations, changed channels, target-group reordering, dropped lines, changed
+source/rates/conditions and other unexpected metadata still fail.
+
+`inputs:channels:compare` builds all eight expectations fresh from the
+fingerprinted corpus and actual RAM engine. Generated YAML/ETX and `expected.json`
+are never authority. The unchanged whole-model/ordered-Inputs comparator and
+shared private I/O read only the eight named regular YAML files in an absolute
+outside-repository directory, capped at **1 MiB each**, with contained symlink
+targets and file/namespace-change checks. There are no scans, network requests,
+uploads, candidate/reexport writes or inferred defaults. Each case reports strict
+or the named complete paired form; failures return nonzero with bounded case/
+field diagnostics, not private model values.
+
+**Data equality cannot authenticate Companion origin or replace human checks.**
+Copied generated YAML can pass. These RAM-only experiments do not grant
+channel-changing model/Companion output, collection commits, source/radio writes,
+reference renumbering, curve mapping or hardware qualification. Separate
+channel-output ownership and broader C02 coverage remain pending.
 
 ### Radio preferences and separate app profiles (A01)
 

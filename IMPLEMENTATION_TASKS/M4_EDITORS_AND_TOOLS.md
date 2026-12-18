@@ -158,7 +158,19 @@ return to exact captured fragments restores only the existing qualified output.
 `inputs:channels:fixtures` generates eight baseline/duplicate/moved/restored
 test-only cases from reviewed fingerprints and the actual RAM engine. They are
 not actual Companion/hardware evidence and must never be deployed. Channel
-opening/display/reexport qualification and output ownership remain pending.
+cases now separately passed operator-confirmed Companion 2.12.4 opening/display
+and all eight actual private model reexport comparisons. Companion-origin cases
+match strictly; native cases match only the complete corresponding pinned
+Companion forms under `pocket-2.12.4-input-channels-paired-corpus-v1`, binding
+exactly the reviewed ten non-Inputs metadata differences for each kind pair.
+`inputs:channels:compare` uses fresh fingerprinted-corpus/actual RAM expectations,
+the unchanged strict whole-model/ordered-Inputs comparator and shared bounded
+private I/O. Generated files/expected.json are not authority; no scans/network/
+writes/defaults or partial normalization. Changed channels, target-group order,
+lines, conditions or unowned metadata fail. Data equality cannot authenticate
+origin or replace human checks. All 40 scalar/line/channel model/archive payloads
+remain exact. Channel-changing output/collection ownership, source/radio writes
+and hardware qualification remain blocked.
 
 Broader insertion/channel-reference/curve coverage and
 full C02 remain unfinished; R04 public writes remain blocked. See README for
