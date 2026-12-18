@@ -455,7 +455,7 @@ export async function createModelLifecycle(workspace: RawWorkspace, profileId: s
             });
         },
         async editInputLines(id: number, options: LifecycleReview & { readonly plan: InputLinePlan }) {
-            return command("Apply reviewed same-channel Inputs line plan", options, async () => {
+            return command("Apply reviewed captured-line/channel Inputs plan", options, async () => {
                 const model = selected(id);
                 const prepared = await prepareInputLineExport(model.file, { profileId, ...options });
                 const file = prepared.noOp ? model.file : fileWith(model.file, model.file.path, prepared.blob);

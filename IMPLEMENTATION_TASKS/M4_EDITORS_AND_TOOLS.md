@@ -143,18 +143,24 @@ Public source-reconstructed model payloads now exactly match all eight qualified
 RAM cases under the separate ownership review. Genuine ETX no-op and unedited
 members remain exact; structural collection commands are reversible and retain
 earlier applied frames. Source/radio writes and R04 release remain disabled.
-**Captured-channel RAM preparation added, not channel-output qualification.**
+**Captured-channel RAM editing and source-bound output implemented.**
 The line draft can move an existing line to another already captured input
 channel, append it into that group and patch only its existing channel token.
 Its old channel must retain another line; no new channel, channel-ID/reference
 renumbering, defaults or curve editing. Every candidate is reinspected and
 preserves unrelated fields/bytes, conditions and unknown metadata.
 
-Any final changed-channel fragment blocks the qualified origin plan, model/
-Companion output and collection commits; partial output cannot omit it. Explicit
-target/review, pending/busy/root guards, immutable/history/no-op/redo/reset
-behavior and exact original-token restoration are covered by tests. Undo or
-return to exact captured fragments restores only the existing qualified output.
+A separately reviewed source-bound plan carries exact original bytes, captured
+origin order and optional complete final target channels. Legacy origin-only
+plans remain unchanged. Projection reconstructs only original fragments and
+qualified existing channel tokens; reject stale/invalid/incomplete targets, new
+channels, lost captured channels, incorrect group order and size/context failures.
+The plan must reproduce the complete RAM draft exactly, never omit a reassignment.
+Independently reviewed native YAML/genuine ETX output and reversible RAM collection
+commits now use this shared projection. Explicit target/review, pending/busy/root
+guards, immutable/history/no-op/redo/reset and exact original-token restoration
+remain authoritative. Existing scalar editing and radio/notes/member bytes remain
+unchanged; earlier collection frames and stale-source rejection are preserved.
 `inputs:channels:fixtures` generates eight baseline/duplicate/moved/restored
 test-only cases from reviewed fingerprints and the actual RAM engine. They are
 not actual Companion/hardware evidence and must never be deployed. Channel
@@ -169,8 +175,11 @@ private I/O. Generated files/expected.json are not authority; no scans/network/
 writes/defaults or partial normalization. Changed channels, target-group order,
 lines, conditions or unowned metadata fail. Data equality cannot authenticate
 origin or replace human checks. All 40 scalar/line/channel model/archive payloads
-remain exact. Channel-changing output/collection ownership, source/radio writes
-and hardware qualification remain blocked.
+remain exact. The separate public output engine reproduces all eight qualified
+channel RAM model payloads byte-for-byte before generation/comparison. Ownership
+is limited to bounded captured-origin/target offline output and reversible RAM
+collection commands; source/radio writes, new channels/defaults, reference
+renumbering, curve editing and hardware qualification remain blocked.
 
 Broader insertion/channel-reference/curve coverage and
 full C02 remain unfinished; R04 public writes remain blocked. See README for

@@ -49,26 +49,34 @@ async function buildCases(server) {
         "/src/features/models/modelInputLines.ts",
     );
     const { POCKET_2_12_4: profile } = await server.ssrLoadModule("/src/domain/edgetx/profile.ts");
+    const { createInputLineExportBytes } = await server.ssrLoadModule("/src/features/models/modelInputLineExport.ts");
     const cases = [];
     for (const origin of ["native", "companion"]) {
         const original = await fixture(`${origin}/MODELS/model07.yml`);
         const radio = await fixture(`${origin}/RADIO/radio.yml`);
         const draft = createInputLineDraft(original, { profileId: profile.id });
         if (draft.state().rows.length !== 4) throw new Error("Expected four reviewed original Inputs lines.");
-        const snapshots = [{ kind: "baseline", bytes: draft.draftBytes(), state: draft.state() }];
+        const snapshots = [{ kind: "baseline", bytes: draft.draftBytes(), state: draft.state(), plan: draft.plan() }];
         draft.duplicate(0);
         const copy = draft.state().rows[1].id;
         const duplicate = draft.draftBytes();
-        snapshots.push({ kind: "duplicate", bytes: duplicate, state: draft.state() });
+        snapshots.push({ kind: "duplicate", bytes: duplicate, state: draft.state(), plan: draft.plan() });
         draft.moveToChannel(copy, 1);
-        if (draft.state().outputQualified) throw new Error("Channel-changing output must stay gated.");
-        snapshots.push({ kind: "moved", bytes: draft.draftBytes(), state: draft.state() });
+        if (!draft.state().outputQualified) throw new Error("Captured-channel source projection is unavailable.");
+        snapshots.push({ kind: "moved", bytes: draft.draftBytes(), state: draft.state(), plan: draft.plan() });
         draft.moveToChannel(copy, 0);
         if (!draft.state().outputQualified || !Buffer.from(draft.draftBytes()).equals(Buffer.from(duplicate)))
             throw new Error("Returning to the original channel must restore exact qualified fragments.");
-        snapshots.push({ kind: "restored", bytes: draft.draftBytes(), state: draft.state() });
+        snapshots.push({ kind: "restored", bytes: draft.draftBytes(), state: draft.state(), plan: draft.plan() });
         for (const item of snapshots) {
             const name = `${origin}-channels-${item.kind}`;
+            const projected = createInputLineExportBytes(original, {
+                filename: "model07.yml",
+                profileId: profile.id,
+                plan: item.plan,
+            });
+            if (!Buffer.from(projected.bytes).equals(Buffer.from(item.bytes)))
+                throw new Error("Public captured-channel projection differs from the qualified RAM case.");
             const mtime = new Date(1980, 0, 1, 0, 0, 0);
             const archive = zipSync(
                 {
@@ -159,7 +167,7 @@ try {
             console.log(`Inputs channel data comparison passed: ${name} (${comparison})`);
         }
         console.log(
-            "DATA COMPARISON ONLY. Companion origin is UNVERIFIED; confirm Companion 2.12.4 opening/display separately. Channel-changing export/collection and source/radio writes remain blocked.",
+            "DATA COMPARISON ONLY. Companion origin is UNVERIFIED; confirm Companion 2.12.4 opening/display separately. Only separately reviewed source-bound captured-line/channel plans have offline/RAM collection ownership; broader edits and source/radio writes remain blocked.",
         );
     } else {
         await mkdir(output, { recursive: true });
@@ -173,11 +181,11 @@ try {
                 {
                     profileId: profile.id,
                     warning: "TEST ONLY. Synthetic calibration and identifiers. Never deploy onto a radio.",
-                    status: "Generated RAM channel experiments, not actual Companion/hardware qualification or channel output ownership.",
+                    status: "Generated test-only channel cases; source-bound output equals the qualified RAM model bytes. These are not actual Companion reexports or hardware qualification.",
                     gate: INPUT_CHANNEL_EXPORT_GATE,
                     comparisonNormalizationPolicy: normalizationPolicy,
                     instructions:
-                        "Open each snapshot in Companion 2.12.4 offline. Check channels/counts/order, source/rates/conditions and unrelated fields; keep channel IDs/references unchanged. Retain actual named model reexports privately outside the repository; compare with npm run inputs:channels:compare -- /absolute/path/to/private-exports. Data comparison cannot authenticate Companion origin or qualify channel-changing export/collection, source/radio writes or hardware.",
+                        "Open each snapshot in Companion 2.12.4 offline. Check channels/counts/order, source/rates/conditions and unrelated fields; keep channel IDs/references unchanged. Retain actual named model reexports privately outside the repository; compare with npm run inputs:channels:compare -- /absolute/path/to/private-exports. Data comparison cannot authenticate Companion origin or grant output ownership/hardware release. Only separately reviewed source-bound captured-channel plans have offline/RAM collection ownership; no source/radio writes.",
                     cases: cases.map((item) => item.record),
                 },
                 null,

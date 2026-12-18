@@ -32,7 +32,10 @@ Captured-channel reassignment has a guarded RAM-only preparation slice;
 all eight channel cases passed actual private reexport comparison and separate
 operator-confirmed Companion 2.12.4 opening/display checks. The bounded comparator
 admits strict or complete pinned counterpart data, not authenticated origin.
-Channel-changing output/collection ownership and hardware qualification remain
+A separately reviewed exact-source/captured-origin/target projection now admits
+bounded native YAML/genuine ETX output and reversible RAM collection commits;
+all eight channel model payloads equal the qualified RAM cases exactly.
+Broader insertion/reference/curve coverage and hardware qualification remain
 pending; source/radio writes remain blocked.
 A01 provides protected speaker-volume RAM preferences and separate minimal
 app radio profiles with explicit opt-in browser retention; no settings write/export is enabled.

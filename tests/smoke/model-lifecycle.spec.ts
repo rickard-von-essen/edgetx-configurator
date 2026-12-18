@@ -49,7 +49,7 @@ async function download(page: Page) {
     return readFileSync(path);
 }
 
-test("commits source-bound same-channel lines through an independently reviewed reversible collection command", async ({
+test("commits source-bound captured-channel lines through an independently reviewed reversible collection command", async ({
     page,
 }) => {
     const input = captured();
@@ -65,12 +65,18 @@ test("commits source-bound same-channel lines through an independently reviewed 
     ).toBeDisabled();
     await page.locator("#input-line-reviewed").check();
     await page.getByRole("button", { name: "Apply reviewed Inputs line command to RAM", exact: true }).click();
+    await page.getByLabel("Captured line for RAM operation", { exact: true }).selectOption("4");
+    await page.getByLabel("Inputs line RAM command", { exact: true }).selectOption("channel");
+    await page.getByLabel("Captured target input channel", { exact: true }).selectOption("1");
+    await page.locator("#input-line-reviewed").check();
+    await page.getByRole("button", { name: "Apply reviewed Inputs line command to RAM", exact: true }).click();
     await page.locator("#collection-lines-reviewed").check();
     await page.getByRole("button", { name: "Apply reviewed Inputs lines to collection", exact: true }).click();
     await expect(page.getByLabel("RAM Inputs line draft")).toHaveCount(0);
     const result = unzipSync(await download(page));
     const expected = createInputLineDraft(input["MODELS/model07.yml"]!, { profileId });
     expected.duplicate(0);
+    expected.moveToChannel(expected.state().rows[1]!.id, 1);
     expect(Buffer.from(result["MODELS/model07.yml"]!)).toEqual(Buffer.from(expected.draftBytes()));
     expect(result["MODELS/model00.yml"]).toBeDefined();
     expect(Buffer.from(result["RADIO/radio.yml"]!)).toEqual(Buffer.from(input["RADIO/radio.yml"]!));

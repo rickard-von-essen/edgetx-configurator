@@ -59,7 +59,7 @@ describe("bounded eight-case Inputs line comparison CLI", () => {
             expect(result.text.match(/\(strict\)/g)).toHaveLength(8);
             expect(result.text).toContain("Companion origin is UNVERIFIED");
             expect(result.text).toContain(
-                "Only validated source-bound same-channel plans have offline/RAM collection ownership",
+                "Only validated source-bound captured-line/channel plans have offline/RAM collection ownership",
             );
             expect(result.text).toContain("broader edits and source/radio writes remain blocked");
             expect(await readFile(resolve(output, "expected.json"), "utf8")).toContain("notAnAuthority");

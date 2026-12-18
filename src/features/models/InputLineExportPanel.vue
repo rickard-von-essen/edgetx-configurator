@@ -94,7 +94,7 @@ async function prepare() {
         if (disposed || current !== generation || abort.signal.aborted) return;
         output.value = { model, archive };
         status.value =
-            "Source-bound same-channel output prepared and hashed in RAM, not saved. The draft remains unsaved.";
+            "Source-bound captured-line/channel output prepared and hashed in RAM, not saved. The draft remains unsaved.";
     } catch (error) {
         if (disposed || current !== generation) return;
         status.value = abort.signal.aborted
@@ -143,12 +143,12 @@ async function download() {
 <template>
     <section aria-label="Reviewed Inputs line output" class="space-y-2 rounded-md border border-default p-3">
         <h6 class="font-semibold">
-            {{ companion ? "Same-channel native Companion output" : "Same-channel native model output" }}
+            {{ companion ? "Captured-channel native Companion output" : "Captured-channel native model output" }}
         </h6>
         <p>
-            Reconstruct only reviewed copies/order/deletions from the exact captured original. Keep every captured
-            channel represented; no channel/reference remapping or scalar edits. Names/filenames, radio settings,
-            notes/assets and unrelated bytes stay unchanged.
+            Reconstruct only reviewed copies/order/deletions and explicit captured-target assignments from the exact
+            original. Keep every captured channel represented; no new channels, channel-ID/reference renumbering or
+            other scalar edits. Names/filenames, radio settings, notes/assets and unrelated bytes stay unchanged.
         </p>
         <p v-if="!companion">One native model YAML only, not a full backup or notes bundle.</p>
         <p v-else>
@@ -159,7 +159,7 @@ async function download() {
         <p v-if="unavailable" role="alert" class="text-error">{{ unavailable }}</p>
         <label class="block"
             ><input v-model="reviewed" type="checkbox" :disabled="busy || working" />I reviewed final line order/counts,
-            fixed captured channels and unchanged names/notes/RF data.</label
+            explicit captured target assignments and unchanged channel IDs/references/names/notes/RF data.</label
         >
         <label class="block"
             ><input v-model="offline" type="checkbox" :disabled="busy || working" />I will save line output in a new

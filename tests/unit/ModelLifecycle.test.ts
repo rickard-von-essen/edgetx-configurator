@@ -78,6 +78,7 @@ describe("immutable native collection lifecycle", () => {
         const id = draft.state().activeId;
         const lines = createInputLineDraft(fixture("MODELS/model07.yml"), { profileId });
         lines.duplicate(0);
+        lines.moveToChannel(lines.state().rows[1]!.id, 1);
         await draft.create(0, edit);
         await expect(draft.editInputLines(id, { reviewed: false, plan: lines.plan() })).rejects.toThrow("review");
         expect(draft.state().undoSteps).toBe(1);
@@ -91,6 +92,9 @@ describe("immutable native collection lifecycle", () => {
             "exact captured original",
         );
         expect(draft.state().undoSteps).toBe(2);
+        expect(unzipSync(await read((await draft.prepareExport(exportReview)).blob))["MODELS/model07.yml"]).toEqual(
+            lines.draftBytes(),
+        );
         draft.undo();
         expect(draft.state().models.some((model) => model.slot === 0)).toBe(true);
         expect(unzipSync(await read((await draft.prepareExport(exportReview)).blob))["MODELS/model07.yml"]).toEqual(

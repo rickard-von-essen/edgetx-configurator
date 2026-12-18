@@ -59,7 +59,10 @@ describe("bounded eight-case Inputs channel comparison CLI", () => {
             expect(result.text.match(/Inputs channel data comparison passed:/g)).toHaveLength(8);
             expect(result.text.match(/\(strict\)/g)).toHaveLength(8);
             expect(result.text).toContain("Companion origin is UNVERIFIED");
-            expect(result.text).toContain("Channel-changing export/collection and source/radio writes remain blocked");
+            expect(result.text).toContain(
+                "Only separately reviewed source-bound captured-line/channel plans have offline/RAM collection ownership",
+            );
+            expect(result.text).toContain("broader edits and source/radio writes remain blocked");
             expect(await readFile(resolve(output, "expected.json"), "utf8")).toContain("notAnAuthority");
             expect(await readFile(resolve(output, `${names[0]}.yml`), "utf8")).toBe("not an expectation\n");
             for (const [index, name] of names.entries())

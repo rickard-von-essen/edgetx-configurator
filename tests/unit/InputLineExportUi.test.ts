@@ -46,6 +46,32 @@ async function review(wrapper: VueWrapper) {
     for (const box of wrapper.findAll('input[type="checkbox"]')) await box.setValue(true);
 }
 describe("reviewed same-channel structural output UI", () => {
+    it("downloads the complete captured-channel projection and invalidates it on target-plan changes", async () => {
+        const { props, draft, original } = await source();
+        const copy = draft.state().rows[1]!.id;
+        draft.moveToChannel(copy, 1);
+        let downloaded: Uint8Array | undefined;
+        vi.spyOn(browser, "downloadOriginal").mockImplementation(async (request) => {
+            downloaded = new Uint8Array(await readBlobBytes(await request.getBlob()));
+        });
+        const wrapper = mount(InputLineExportPanel, {
+            props: { ...props, plan: draft.plan(), revision: 2 },
+            global,
+        });
+        await review(wrapper);
+        await button(wrapper, "Prepare Inputs line output").trigger("click");
+        await vi.waitFor(() => expect(wrapper.find('[aria-label="Prepared Inputs line output"]').exists()).toBe(true));
+        await button(wrapper, "Download Inputs line output").trigger("click");
+        await vi.waitFor(() => expect(downloaded).toBeDefined());
+        expect(downloaded).toEqual(draft.draftBytes());
+        expect(new Uint8Array(await readBlobBytes(props.file.data!))).toEqual(original);
+        draft.moveToChannel(copy, 2);
+        await wrapper.setProps({ plan: draft.plan(), revision: 3 });
+        expect(wrapper.find('[aria-label="Prepared Inputs line output"]').exists()).toBe(false);
+        expect(wrapper.findAll<HTMLInputElement>('input[type="checkbox"]').every((box) => !box.element.checked)).toBe(
+            true,
+        );
+    });
     it("blocks stale workspace membership, unsupported profile and invalid filenames independently of forced buttons", async () => {
         const { props } = await source();
         const wrapper = mount(InputLineExportPanel, { props, global });

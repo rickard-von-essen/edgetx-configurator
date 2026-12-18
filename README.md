@@ -14,7 +14,7 @@ model/timer drafts, typed Pocket reference inspection and timer-trigger pickers,
 an existing-line Inputs RAM editor with scoped reviewed offline export,
 a separate same-channel Inputs-line draft with reviewed YAML/Companion output
 and reversible RAM collection commits,
-guarded captured-channel reassignment experiments in RAM only,
+guarded captured-channel reassignment with source-bound offline output and RAM collection commits,
 protected speaker-volume RAM preferences and explicit opt-in app radio profiles,
 an initial explicit official stable-release catalog and opaque artifact review,
 a separately pinned Pocket firmware-member review/offline binary download,
@@ -1521,21 +1521,33 @@ eight qualified RAM cases. Broader ordered/reference/curve coverage and hardware
 release remain pending. `inputs:compare` continues to
 handle only the original four scalar cases; the full C02 milestone is unfinished.
 
-### Captured-channel Inputs reassignment (RAM-only preparation)
+### Captured-channel Inputs reassignment and reviewed output
 
-The Inputs line draft also offers **RAM-only move to another captured channel**.
+The Inputs line draft also offers **move to another captured channel in RAM**.
 Choose a line whose current channel retains another line, choose an explicit
 already captured target, independently review and apply. The selected line is
 appended to the target group; only its existing `chn` token and position change.
 Every originally captured channel remains represented. No new channel, channel-ID/
 reference renumbering, defaults, curve editing or radio/source write is added.
 
-**Channel-changing drafts cannot prepare/download model or Companion output or
-commit to collections.** They cannot supply a qualified origin plan, so no
-partial output can silently omit the reassignment. Pending target/review changes
-invalidate prepared bytes. Undo/reset, deletion of the changed fragment or return
-to its exact original channel token restores existing qualified same-channel
-output only when every retained fragment again matches its captured origin.
+**Source-bound captured-channel plans have a separately reviewed offline
+model/Companion output and reversible RAM collection boundary.** Each plan carries
+the exact original-byte certificate, captured origin order and, when needed, one
+explicit final target per retained/copied line. Legacy origin-only plans retain
+their existing same-channel behavior. Projection reconstructs only original
+fragments and the existing qualified `chn` token, never arbitrary replacement
+bytes or an origin projection that omits an included reassignment. Targets must
+already be captured; every original channel stays represented in nondecreasing
+order, within 1..64 lines and 1 MiB, with full native Inputs reinspection.
+
+The draft's plan must reproduce its complete current bytes exactly. Output and
+collection commits require separate complete-plan review; neither the RAM command
+review nor data comparison alone authorizes them. Pending target/review changes
+invalidate prepared bytes and acknowledgements. Undo/reset and return restore
+exact captured tokens, including quoted spelling. Names/filenames, radio settings,
+notes/assets, every unedited ETX member and original captures remain unchanged.
+No-op genuine ETX output retains the complete original archive. Collection commands
+revalidate the current model source and preserve earlier frames and undo/redo.
 History, source certificates, immutable originals and root discard/busy/stale
 guards remain authoritative. This is not firmware simulation or hardware evidence.
 
@@ -1555,7 +1567,7 @@ ignored `test-results/c02-input-channels/`. They contain synthetic calibration
 and must never be deployed. The moved case has channels I1, I2, I2, I3, I4:
 the copied Ail line follows the existing Ele line in I2. Returning it to I1
 restores the exact duplicate snapshot. All 40 scalar/line/channel YAML and ETX
-payloads remain unchanged; the existing scalar/line comparators are unchanged.
+payloads remain unchanged; scalar/line comparison behavior is unchanged.
 
 All eight channel cases passed actual private model reexport comparison, with
 separate operator-confirmed Companion **2.12.4** opening/display checks.
@@ -1578,10 +1590,13 @@ or the named complete paired form; failures return nonzero with bounded case/
 field diagnostics, not private model values.
 
 **Data equality cannot authenticate Companion origin or replace human checks.**
-Copied generated YAML can pass. These RAM-only experiments do not grant
-channel-changing model/Companion output, collection commits, source/radio writes,
-reference renumbering, curve mapping or hardware qualification. Separate
-channel-output ownership and broader C02 coverage remain pending.
+Copied generated YAML can pass. The separately reviewed source-based output
+engine now reproduces all eight qualified channel RAM model payloads exactly
+before generation or comparison; this is independent of comparison-policy
+acceptance. Only bounded captured-origin/target projection has offline output
+and RAM collection ownership. Source/radio writes, channel-ID/reference
+renumbering, new channels/default insertion, curve mapping and hardware
+qualification remain blocked. Broader C02 coverage remains pending.
 
 ### Radio preferences and separate app profiles (A01)
 

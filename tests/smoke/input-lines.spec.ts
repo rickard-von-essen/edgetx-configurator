@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { createInputLineDraft } from "../../src/features/models/modelInputLines";
 import { createModelDraft } from "../../src/features/models/modelDraft";
 
-test("keeps captured-channel reassignment RAM-only and restores qualified output through undo without changing originals", async ({
+test("downloads the independently reviewed complete captured-channel projection and keeps history/originals unchanged", async ({
     page,
 }) => {
     const original = readFileSync(new URL("../fixtures/pocket-2.12.4/native/MODELS/model07.yml", import.meta.url));
@@ -23,17 +23,31 @@ test("keeps captured-channel reassignment RAM-only and restores qualified output
     await page.getByRole("button", { name: "Apply reviewed Inputs line command to RAM", exact: true }).click();
     await source.selectOption("4");
     await operation.selectOption("channel");
-    const target = page.getByLabel("Captured target input channel (RAM only)", { exact: true });
+    const target = page.getByLabel("Captured target input channel", { exact: true });
     await expect(target).toHaveValue("");
     await target.selectOption("1");
     await page.locator("#input-line-reviewed").check();
     await page.getByRole("button", { name: "Apply reviewed Inputs line command to RAM", exact: true }).click();
-    await expect(page.getByLabel("Inputs line export qualification gate")).toContainText("no partial output");
-    await expect(page.getByRole("button", { name: "Prepare Inputs line output", exact: true })).toHaveCount(0);
+    await expect(page.getByLabel("Inputs line export qualification gate")).toContainText("source-bound");
+    await expect(page.getByRole("button", { name: "Prepare Inputs line output", exact: true })).toBeDisabled();
+    await page.getByRole("checkbox", { name: /I reviewed final line order/ }).check();
+    await page.getByRole("checkbox", { name: /I will save line output/ }).check();
+    await page.getByRole("button", { name: "Prepare Inputs line output", exact: true }).click();
+    const [channelOutput] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("button", { name: "Download Inputs line output", exact: true }).click(),
+    ]);
+    const channelPath = await channelOutput.path();
+    if (!channelPath) throw new Error("Missing source-bound channel download");
+    const expected = createInputLineDraft(original, { profileId: "pocket-elrs-2.12.4" });
+    expected.duplicate(0);
+    expected.moveToChannel(expected.state().rows[1]!.id, 1);
+    expect(readFileSync(channelPath)).toEqual(Buffer.from(expected.draftBytes()));
     await page.getByRole("button", { name: "Inventory", exact: true }).click();
     await page.getByRole("button", { name: "Keep model draft", exact: true }).click();
     await expect(page.getByLabel("Inputs line draft state")).toContainText("Unsaved");
     await page.getByRole("button", { name: "Undo Inputs line command", exact: true }).click();
+    await expect(page.getByLabel("Prepared Inputs line output")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Prepare Inputs line output", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Reset Inputs lines to original", exact: true }).click();
     await page.getByRole("button", { name: "Close Inputs line draft", exact: true }).click();

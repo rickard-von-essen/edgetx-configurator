@@ -208,6 +208,12 @@ describe("source-qualified native ETX document interchange", () => {
             equalBytes(members[file.path]!, draft.draftBytes());
             for (const [path, original] of Object.entries(files()))
                 if (path !== file.path) equalBytes(members[path]!, original);
+            draft.moveToChannel(draft.state().rows[1]!.id, 1);
+            const channelOutput = await prepareInputLineEtxExport(workspace, file, { profileId, plan: draft.plan() });
+            const channelMembers = unzipSync(await bytes(channelOutput.blob));
+            equalBytes(channelMembers[file.path]!, draft.draftBytes());
+            for (const [path, original] of Object.entries(files()))
+                if (path !== file.path) equalBytes(channelMembers[path]!, original);
             await expect(
                 prepareInputLineEtxExport({ ...workspace }, file, { profileId, plan: draft.plan() }),
             ).rejects.toThrow("verified");

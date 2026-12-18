@@ -21,6 +21,21 @@ const options = () => {
     return { draft, profileId, filename: "model07.yml", plan: draft.plan() };
 };
 describe("source-reconstructed same-channel native output", () => {
+    it("exports captured-target channel assignments without omitting the move or changing any other captured bytes", () => {
+        const { draft, ...configuration } = options();
+        draft.moveToChannel(draft.state().rows[1]!.id, 1);
+        const result = createInputLineExportBytes(original(), { ...configuration, plan: draft.plan() });
+        expect(Array.from(result.bytes)).toEqual(Array.from(draft.draftBytes()));
+        expect(result.noOp).toBe(false);
+        expect(result.name).toBe("Trainer");
+        expect(draft.plan().channels).toEqual([0, 1, 1, 2, 3]);
+        expect(() =>
+            createInputLineExportBytes(original(), {
+                ...configuration,
+                plan: { ...draft.plan(), channels: [0, 1, 0, 2, 3] },
+            }),
+        ).toThrow("channel order");
+    });
     it("includes all structural changes with exact model bytes, unchanged name/filename and original capture", async () => {
         const { draft, ...configuration } = options();
         const result = createInputLineExportBytes(original(), configuration);

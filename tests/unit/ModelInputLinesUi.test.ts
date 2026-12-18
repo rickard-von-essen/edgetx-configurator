@@ -3,6 +3,7 @@ import { webcrypto } from "node:crypto";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import type { VueWrapper } from "@vue/test-utils";
 import ModelInputLinesPanel from "../../src/features/models/ModelInputLinesPanel.vue";
+import InputLineExportPanel from "../../src/features/models/InputLineExportPanel.vue";
 import { captureWorkspace } from "../../src/features/workspaces/workspace";
 import { POCKET_2_12_4 } from "../../src/domain/edgetx/profile";
 import * as snapshot from "../../src/services/storage/snapshot";
@@ -52,7 +53,7 @@ async function command(wrapper: VueWrapper, id: string, operation: string) {
 }
 
 describe("exclusive RAM-only Inputs line UI", () => {
-    it("requires an explicit captured target, invalidates prepared output and blocks every channel-changing output/commit", async () => {
+    it("requires an explicit captured target and separately reviewed complete channel output/collection plans", async () => {
         vi.stubGlobal("crypto", webcrypto);
         const { wrapper, file } = await panel();
         const output = wrapper.get('[aria-label="Reviewed Inputs line output"]');
@@ -69,10 +70,13 @@ describe("exclusive RAM-only Inputs line UI", () => {
         await wrapper.get("#input-line-target-channel").setValue("1");
         await wrapper.get("#input-line-reviewed").setValue(true);
         await button(wrapper, "Apply reviewed Inputs line command to RAM").trigger("click");
-        expect(wrapper.find('[aria-label="Reviewed Inputs line output"]').exists()).toBe(false);
-        expect(wrapper.get('[aria-label="Inputs line export qualification gate"]').text()).toContain(
-            "no partial output",
-        );
+        expect(wrapper.find('[aria-label="Reviewed Inputs line output"]').exists()).toBe(true);
+        expect(wrapper.find('[aria-label="Prepared Inputs line output"]').exists()).toBe(false);
+        expect(wrapper.findComponent(InputLineExportPanel).props("plan")).toMatchObject({
+            origins: [1, 2, 0],
+            channels: [0, 1, 1],
+        });
+        expect(wrapper.get('[aria-label="Inputs line export qualification gate"]').text()).toContain("source-bound");
         expect(wrapper.emitted("guard")?.at(-1)).toMatchObject([{ dirty: true }]);
         await button(wrapper, "Undo Inputs line command").trigger("click");
         expect(wrapper.find('[aria-label="Reviewed Inputs line output"]').exists()).toBe(true);
@@ -86,7 +90,15 @@ describe("exclusive RAM-only Inputs line UI", () => {
         commit.element.removeAttribute("disabled");
         await commit.trigger("click");
         expect(collection.wrapper.emitted("commit")).toBeUndefined();
-        expect(collection.wrapper.text()).toContain("no partial output");
+        expect(collection.wrapper.text()).toContain("review the complete line plan");
+        await collection.wrapper.get("#collection-lines-reviewed").setValue(true);
+        await commit.trigger("click");
+        expect(collection.wrapper.emitted("commit")).toMatchObject([
+            [{ plan: { origins: [1, 2, 0], channels: [0, 1, 1] } }],
+        ]);
+        await collection.wrapper.get("#input-line-operation").setValue("duplicate");
+        await commit.trigger("click");
+        expect(collection.wrapper.emitted("commit")).toHaveLength(1);
         expect(await blobText(file.data!)).toBe(original);
     });
 

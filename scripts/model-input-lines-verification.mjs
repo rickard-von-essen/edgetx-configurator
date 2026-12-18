@@ -205,7 +205,7 @@ try {
             console.log(`Inputs line data comparison passed: ${name} (${comparison})`);
         }
         console.log(
-            "DATA COMPARISON ONLY. Companion origin is UNVERIFIED; confirm Companion 2.12.4 opening/display separately. Only validated source-bound same-channel plans have offline/RAM collection ownership; broader edits and source/radio writes remain blocked.",
+            "DATA COMPARISON ONLY. Companion origin is UNVERIFIED; confirm Companion 2.12.4 opening/display separately. Only validated source-bound captured-line/channel plans have offline/RAM collection ownership; broader edits and source/radio writes remain blocked.",
         );
     } else {
         await mkdir(output, { recursive: true });

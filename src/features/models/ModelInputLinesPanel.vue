@@ -147,12 +147,12 @@ function apply() {
             if (!/^(0|[1-9]\d*)$/u.test(targetChannel.value))
                 throw new Error("Choose an explicit captured target channel.");
             changed = draft.value.moveToChannel(id, Number(targetChannel.value));
-        } else throw new Error("Only duplicate, up/down and delete commands are supported.");
+        } else throw new Error("Only duplicate, up/down, delete and captured-channel commands are supported.");
         sync(
             changed
                 ? draft.value.state().outputQualified
-                    ? "Applied one reviewed RAM-only line command. Captured channels and all other model bytes are retained."
-                    : "Applied a reviewed RAM-only channel change. Output and collection commits remain blocked; channel IDs/references and unrelated data are retained."
+                    ? "Applied one reviewed RAM line command. Independently review source-bound output or collection commit; channel IDs/references and unrelated data are retained."
+                    : INPUT_CHANNEL_EXPORT_GATE
                 : "No bytes changed; history and the redo branch are unchanged.",
         );
     } catch (error) {
@@ -209,9 +209,9 @@ function commitCollection() {
             {{ state && !state.outputQualified ? INPUT_CHANNEL_EXPORT_GATE : INPUT_LINE_EXPORT_GATE }}
         </p>
         <p>
-            Moving to a different already captured channel is a separate RAM-only experiment. Keep every original
-            channel represented, append into the target group and never renumber references. Channel-changing
-            output/collection commits remain blocked.
+            Moving to a different already captured channel keeps every original channel represented and appends into the
+            target group. Never renumber references. Source-bound offline output or a reversible RAM collection commit
+            requires its own complete-plan review; source/radio writes remain disabled.
         </p>
         <p v-if="loading" role="status">Preparing bounded captured line fragments.</p>
         <UButton v-if="loading" @click="controller?.abort()">Cancel Inputs line draft preparation</UButton>
@@ -247,12 +247,10 @@ function commitCollection() {
                 <option value="delete" :disabled="!selectedRow?.canDelete">
                     Delete (retain a line for this channel)
                 </option>
-                <option value="channel" :disabled="!selectedRow?.canDelete">
-                    RAM-only move to another captured channel
-                </option>
+                <option value="channel" :disabled="!selectedRow?.canDelete">Move to another captured channel</option>
             </select>
             <template v-if="operation === 'channel'">
-                <label for="input-line-target-channel" class="block">Captured target input channel (RAM only)</label>
+                <label for="input-line-target-channel" class="block">Captured target input channel</label>
                 <select
                     id="input-line-target-channel"
                     v-model="targetChannel"
@@ -350,7 +348,8 @@ function commitCollection() {
                         v-model="collectionReviewed"
                         type="checkbox"
                         :disabled="disabled || pending || !plan"
-                    />I reviewed the complete captured line order/counts and unchanged channels, names and notes.</label
+                    />I reviewed the complete captured line order/counts, explicit target assignments and unchanged
+                    channel IDs/references, names and notes.</label
                 >
                 <UButton :disabled="disabled || pending || !plan || !collectionReviewed" @click="commitCollection"
                     >Apply reviewed Inputs lines to collection</UButton
