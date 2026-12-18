@@ -15,7 +15,7 @@ or use browser-console/internal APIs to bypass this boundary.
 
 Scope and engine limitations are documented in [README.md](README.md).
 The full R04 milestone remains open in
-[IMPLEMENTATION_TASKS.md](IMPLEMENTATION_TASKS.md).
+[the R04 backlog item](IMPLEMENTATION_TASKS/M3_RADIO_APPLY.md#r04-qualify-and-release-radio-write-capabilities).
 
 ## Pinned scope and exclusions
 

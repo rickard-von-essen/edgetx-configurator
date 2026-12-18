@@ -5,7 +5,7 @@
 - `README.md` is the source of truth for the project's current scope: a new web-based configurator for [EdgeTX](https://github.com/EdgeTX/edgetx).
 - The goal is to replace both [EdgeTX Companion](https://github.com/EdgeTX/edgetx/tree/main/companion) and [EdgeTX Buddy](https://github.com/EdgeTX/buddy). Consider both projects when clarifying migration requirements.
 - Use the new [Betaflight Configurator](https://github.com/betaflight/betaflight-configurator) as the UI/tooling design reference and this repository's landed implementation for architecture and conventions.
-- `SETUP_TASKS.md` records the application foundation. `IMPLEMENTATION_TASKS.md` describes planned features, starting with Pocket ELRS / EdgeTX v2.12.4, lossless backup and offline restore.
+- `SETUP_TASKS.md` records the application foundation. `IMPLEMENTATION_TASKS.md` is the backlog index, retaining existing task/section anchors. `IMPLEMENTATION_TASKS/OVERVIEW.md` contains shared status, scope, safety rules and priorities; the M0-M6 files contain milestone details, with separate definition-of-done and research-reference files. Update the relevant detail file when changing feature progress or scope.
 - `R04_HARDWARE_QUALIFICATION.md` is the documentation-only bench protocol, unqualified candidate OS/browser matrix and private evidence template. It records no hardware passes or release approval; use it for future supervised qualification, not as permission to write.
 
 ## Commands

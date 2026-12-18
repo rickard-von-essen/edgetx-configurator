@@ -1,0 +1,300 @@
+# M4: broader Companion editing and tools
+
+## C01. Add shared source/switch/reference controls
+
+**Priority:** P2. **Depends on:** F04, E02.
+
+**Work:** Build capability-driven selectors and typed references for controls,
+switches, channels, curves, global variables and telemetry sources.
+
+**Acceptance/tests:** IDs, inverted switches, units, unavailable controls and
+references retain correct native meaning across edits. No guessed mapping from
+another board or generic global enum list. [S9]
+
+**Implemented as a qualified Pocket reference foundation and timer-trigger
+adoption, not broader editor/export support.** Shared options reuse the existing
+native source/switch decoders and profile bounds for controls, physical/logical
+switches, inputs, channels, trainer channels, GVars and flight-mode references.
+Labels retain native index bases, inversion and units; profile declarations
+do not establish physical availability or named model definitions.
+Unknown/unsupported current values remain raw/unavailable with no NONE fallback
+or guessed curve/telemetry ID/unit mapping. Legacy current spelling and exact
+no-op bytes are retained.
+
+`NativeReferenceSelect` is shared by existing timer `swtch` fields and read-only
+model reference inspection. The timer picker sits alongside the retained raw
+input and updates the same pending text; missing fields receive no defaults.
+Existing atomic name/timer commands, notes input, undo/redo, root dirty/busy
+guards and reviewed export invalidation remain unchanged. No export whitelist
+or input/mix/output/curve/telemetry writer is added.
+
+Model details reuse the bounded captured native scalar view, preserving partial
+rows and explicit 500-field/256-character display notices without rereading or
+changing originals. Source/switch semantics require explicit matching context;
+unknown and curve/telemetry metadata stay visibly read-only. The inspector
+never qualifies an unsupported document for editing. Focused domain/UI tests
+and Chromium/Firefox/WebKit choice/inspection/unchanged-download/native-export
+checks cover these boundaries. See README for commands. Further mappings and
+editor coverage require their own qualification; R04 public writes remain gated.
+
+## C02. Add Inputs editing
+
+**Priority:** P2. **Depends on:** C01.
+
+**Work:** Support ordered input lines, sources, weights, offsets, curves,
+activation conditions and copy/insert/move/delete.
+
+**Acceptance/tests:** Default channel order is respected, not hard-coded.
+Reference updates and ordered multiline behavior match pinned firmware/Companion
+fixtures; preview graphs are labeled with their supported scope. [S4, S9]
+
+**Existing-line RAM editing and scoped offline export implemented; full C02
+remains pending.** Existing ordered `expoData` sequences of 1..64 lines are inspected
+under explicit Pocket context, with captured active-mode/channel/source bounds
+and no assumed AETR order. Only existing source, weight/offset, switch and
+flight-mode scalars can change. Channels, order, modes, curves, trim, scale,
+names and unowned bytes remain exact; missing/invalid/unsupported shapes or
+fields do not gain defaults, insertion or normalization.
+
+C01 source pickers use the pinned Inputs source context (no NONE/virtual Inputs);
+weight/offset source references use their separate context. Unsupported
+telemetry/script/trim mappings and physical/model availability are not guessed.
+All pending name/timer/Inputs fields join a strict atomic RAM command while
+preserving notes, history, root guards and originals. No implicit source-change
+trim/scale reset or firmware simulation is included.
+
+The separately reviewed public output boundary uses the same strict atomic
+name/timer/Inputs validator, including supported existing Inputs context.
+Applied valid Inputs changes are included in native model/bundle/Companion
+output and reversible RAM collection commits. Pending/invalid model/notes text
+still invalidates/blocks output and collection review; a partial export must
+never omit Inputs. Explicit notes/offline acknowledgements, separate prepare/
+download, source reconstruction, no-op/history, root/busy/cancel/stale guards
+and unowned byte/member preservation remain authoritative. No source/radio
+write is enabled.
+
+`inputs:fixtures` generates four fingerprinted native/Companion baseline/edited
+cases through the actual RAM engine and public native export engine after smoke
+tests; their complete model bytes must match before any output is emitted.
+All eight qualified YAML/ETX payloads remain unchanged. They contain synthetic
+calibration, must never be deployed, and are not actual Companion reexports.
+The preparatory `inputs:compare` command regenerates expectations from those
+fingerprinted fixtures and the actual RAM engine, not generated metadata. It
+reads only four named regular model reexports from an explicit absolute private
+outside-repository directory, with 1 MiB actual-read bounds, changed-file and
+resolved symlink containment checks. It compares qualified typed values,
+ordered Inputs/sequences and preserved scalar/container context, rejecting
+missing/extra/reordered/unqualified data without guessed defaults or repairs.
+Comparison does not write either side or use a network.
+
+The four cases have passed operator-confirmed Companion 2.12.4 opening/display
+and actual private model reexport comparison. Both Companion-origin models
+matched strictly. Both native-origin models matched the complete corresponding
+fingerprinted Companion-origin form under the explicit
+`pocket-2.12.4-inputs-paired-corpus-v1` comparison-only policy. Its baseline/edited
+expected model SHA-256 pins bind the exact ten non-Inputs metadata differences;
+partial combinations, changed Inputs or other unowned data still fail. No file
+is repaired or normalized, and the generic strict comparator is unchanged.
+A synthetic-data pass cannot authenticate Companion origin or replace human
+checks; repeat actual qualification when changing the boundary. The separate
+ownership review enables only these five existing Inputs fields. Focused domain/
+UI and all three browser engines cover complete model/bundle/Companion output,
+reversible collection commands and pending-text/invalid-context rejection.
+**Separate same-channel RAM line editing and reviewed output implemented.**
+A distinct exclusive model draft duplicates an existing
+line adjacent to itself, moves up/down only within its captured channel, or
+deletes it only when that channel retains another line. It preserves exact
+retained/copied CST fragments and all other model bytes; no blank/default
+insertion, channel/reference renumbering or curve editing. Supported block
+sequences/mappings require consistent indentation and terminating newlines;
+flow/ambiguous/unsupported shapes stay read-only. Every candidate is bounded
+to 1 MiB/1..64 lines and reinspected against native/Inputs context.
+
+Immutable originals, 100-step bounded history, rejected/no-op redo retention,
+reset, explicit line/operation/review and pending/busy/cancel/stale/root guards
+are covered by focused domain/UI and three-browser workflows. The separately
+reviewed native model/Companion output and RAM collection boundary reconstructs
+the exact captured source through a validated final origin-order projection.
+An exact source certificate rejects stale plans; all captured channels must
+remain represented in native order. No arbitrary replacement bytes, transient
+ID replay, scalar/structural mixing or new notes-bundle behavior. Names, radio
+settings, notes/assets and unrelated bytes stay exact; output/acknowledgements
+invalidate on pending/source/plan/review changes. Prepare/download and collection
+review remain separate, and dirty state never clears on download.
+
+`inputs:lines:fixtures` generates eight fingerprint-derived baseline/duplicate/
+move/delete RAM cases in a separate ignored directory after browser tests.
+Meaningful movement uses an explicit duplicate-plus-scalar test-only source
+derivation; no channel remap or combined app workflow is implied. Generated
+cases are not actual Companion evidence and must never be deployed.
+
+All eight cases separately passed operator-confirmed Companion 2.12.4
+opening/display and actual private model reexport comparison. The new
+`inputs:lines:compare` regenerates trusted expectations from the fingerprinted
+corpus and actual RAM engines. Companion-origin cases match strictly; native
+cases may additionally match only the complete corresponding pinned Companion
+form under `pocket-2.12.4-input-lines-paired-corpus-v1`, accounting for exactly
+the reviewed ten non-Inputs metadata differences. No partial defaults, changed
+Inputs or dropped/reordered data is accepted. Shared scalar/line private I/O
+reads only named outside-repository regular YAMLs, capped at 1 MiB with file/
+namespace-change and symlink containment checks; no scans/network/output writes.
+Data pass cannot authenticate origin or replace the separate human checks.
+Public source-reconstructed model payloads now exactly match all eight qualified
+RAM cases under the separate ownership review. Genuine ETX no-op and unedited
+members remain exact; structural collection commands are reversible and retain
+earlier applied frames. Source/radio writes and R04 release remain disabled.
+Broader insertion/cross-channel/reference/curve coverage and
+full C02 remain unfinished; R04 public writes remain blocked. See README for
+commands, qualification candidate locations and exact scope.
+
+## C03. Add Mixes editing
+
+**Priority:** P2. **Depends on:** C01, C02.
+
+**Work:** Edit channel-assigned ordered mixes, sources, weights/offsets, trims,
+switches, modes, multiplex behavior, delays and speeds.
+
+**Acceptance/tests:** Add/multiply/replace order and copy/move/delete semantics
+are covered by fixture/oracle cases. A simplified graph is not represented as
+complete firmware simulation. [S4, S9]
+
+## C04. Add Outputs editing
+
+**Priority:** P2. **Depends on:** C01, C03.
+
+**Work:** Edit names, limits, direction, subtrim, curves, centers and supported
+extended-limit behavior with visible units and constraints.
+
+**Acceptance/tests:** Native scaling and boundary cases round-trip without
+changing unrelated channels. Flight-critical edits require additional qualified
+test cases before becoming eligible for live apply. No automatic tuning or
+calibration. [S4, S9]
+
+## C05. Add Curves and Global Variables
+
+**Priority:** P2. **Depends on:** C01, C02, C03.
+
+**Work:** Edit supported curve types/points and global-variable values/references.
+Update dependent references when changing reusable objects.
+
+**Acceptance/tests:** Point ordering, ranges and inherited/reference values follow
+firmware semantics. Unsupported variants stay read-only instead of being
+normalized to an invented default. [S9]
+
+## C06. Add Flight/Drive Modes and Heli settings
+
+**Priority:** P2. **Depends on:** C05.
+
+**Work:** Add capability-dependent mode switches, trim inheritance, fades, global
+variable relationships and heli settings only where supported.
+
+**Acceptance/tests:** Mode-specific values and references survive reordering and
+edits. Heli UI is absent/disabled for unsupported profiles. [S9]
+
+## C07. Add Logical Switches and Special Functions
+
+**Priority:** P2. **Depends on:** C01, C06, E04.
+
+**Work:** Support function-specific arguments, activation, timing and references,
+including timer/audio/logging functions.
+
+**Acceptance/tests:** Native function IDs and argument types are validated.
+Dangling references are surfaced; latch/edge behavior is checked against firmware
+oracles rather than generic assumptions. Imported functions never execute in
+the browser. [S9]
+
+## C08. Add RF/module, failsafe and trainer configuration
+
+**Priority:** P2. **Depends on:** C01, C04, R04.
+
+**Work:** Add explicitly supported internal/external module settings, channel
+ranges, model-match identifiers, failsafes and trainer configuration.
+
+**Acceptance/tests:** Hardware/RF variants drive available options. Unsupported
+protocols and missing target information block writes. No automatic binding,
+power changes or receiver flashing; each newly writable area is qualified. [S4, S9]
+
+## A01. Add radio preferences and app radio profiles
+
+**Priority:** P2. **Depends on:** R03, C01.
+
+**Work:** Edit supported radio preferences and distinguish them from app-side
+profiles and hardware calibration. Use explicit consent for retained local
+profile data.
+
+**Acceptance/tests:** Changing a profile does not convert/rewrite loaded files.
+Calibration remains protected; preference defaults do not silently alter existing
+models. [S6, S9]
+
+**Implemented for the bounded supported preference/profile subset.** A separate
+Radio preferences view qualifies a complete captured exact `RADIO/radio.yml`
+under explicit Pocket ELRS/v2.12.4 context, native CRC and protected-context
+checks. Only existing speaker volume (-12..11 native) can change in RAM via
+immutable scalar/CRC reconstruction. Calibration/hardware/registration, active
+references, unknown/unowned bytes and all models remain exact. Bounded history,
+reset, dirty/source/context/navigation/busy/cancel guards and unchanged original
+downloads are provided; no native preference export or radio apply.
+
+Separate app profiles contain only UUID, 1..40-character alias, supported format
+context and optional volume default. Selection/editing never changes file data,
+editor context or qualification; an explicit separate action may copy a matching
+default into pending preference text for later validation. Retention uses
+explicit session consent plus load/save/delete, at most 20 profiles/16 KiB and
+strict bounded version-1 JSON. No automatic storage access, autosave, personal
+radio identifiers, calibration, paths or handles are retained. Corrupt/unknown
+schema, denied/quota/conflict/readback errors are explicit, not reset or fallback.
+Consent withdrawal releases RAM profiles without storage access/deletion.
+
+Unit/UI and Chromium/Firefox/WebKit checks cover byte/CRC protection, bounds/
+history, schema/consent/error policies, actual persistence across reload,
+profile-no-conversion/default separation and root guards. See README for
+commands, browser-origin/storage-loss limitations and the independent profile
+delete action. Broader preference coverage and public R04 writes remain gated.
+
+## A02. Add telemetry configuration and local log viewing
+
+**Priority:** P2. **Depends on:** E01, C07.
+
+**Work:** Add supported sensor IDs, types, formulas, units and references; inspect
+CSV logs locally with bounded parsing and clear source metadata.
+
+**Acceptance/tests:** Sensor dependencies and scaling survive round-trip.
+Malformed/large logs remain manageable; no implicit live telemetry transport,
+cloud upload or execution of imported spreadsheet/text content.
+
+## A03. Add display and associated asset management
+
+**Priority:** P2. **Depends on:** E04, A02.
+
+**Work:** Configure supported monochrome display pages and manage model images,
+notes, sound references and scripts as files. Expand color widgets only through
+qualified X01 profiles.
+
+**Acceptance/tests:** Display/asset constraints come from the target, not a single
+manual example. Missing assets and rename conflicts are visible. Lua is opaque
+content, not code executed by the app. [S2, S9]
+
+## A04. Investigate firmware-backed simulation
+
+**Priority:** P2. **Depends on:** F04, E03, C03.
+
+**Work:** Assess a browser worker/WASM integration for the matching firmware,
+using Companion's simulator interfaces as behavioral references. Start with a
+bounded supported model/control subset.
+
+**Acceptance/tests:** Demonstrate input/switch-to-channel parity and lifecycle
+cleanup before promising simulation. Native Qt/WAMR hosting is not assumed to
+drop into a browser. No simulated outputs are transmitted to real hardware. [S11]
+
+## A05. Add compare, print/export and guided model creation
+
+**Priority:** P2. **Depends on:** E05, E06, C04, A04.
+
+**Work:** Provide semantic model comparison, printable summaries and guided
+creation from verified templates, while preserving unknown data.
+
+**Acceptance/tests:** Reports reflect stored units/references accurately.
+Templates produce firmware-valid reviewed models and expose unsupported areas;
+they do not hide RF/failsafe choices behind guessed defaults. [S9]
+
+[Backlog index](../IMPLEMENTATION_TASKS.md) | [Shared guidance](OVERVIEW.md) | [Research references](REFERENCES.md)

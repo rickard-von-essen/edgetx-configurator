@@ -28,7 +28,8 @@ a verification-only native YAML codec, unchanged-file downloads,
 unit/component tests, browser smoke tests, code-style checks, and CI. The
 [setup checklist](SETUP_TASKS.md) records the implementation scope and decisions.
 
-The [implementation backlog](IMPLEMENTATION_TASKS.md) covers planned backup/restore,
+The [implementation backlog index](IMPLEMENTATION_TASKS.md) links to smaller
+[milestone documents](IMPLEMENTATION_TASKS/) covering planned backup/restore,
 model editing, and broader Companion/Buddy replacement work, starting with
 RadioMaster Pocket ELRS / EdgeTX v2.12.4.
 
