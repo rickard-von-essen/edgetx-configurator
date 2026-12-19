@@ -40,10 +40,12 @@ pending; source/radio writes remain blocked.
 An exclusive source-backed Inputs curve RAM draft now edits only existing literal
 Diff/Expo -100..100 or built-in function 0..6 pairs, preserving all other bytes
 and unsupported forms without defaults. Eight fingerprint-derived test-only
-curve snapshots are generated; actual Companion curve opening/display/reexport
-qualification is unperformed. A preparatory bounded eight-case comparator
-regenerates fresh strict/full-paired expectations; synthetic data equality
-cannot authenticate Companion origin or replace separate operator checks.
+curve snapshots are generated. All eight cases passed operator-confirmed
+Companion 2.12.4 opening/display checks and actual private model reexport comparison
+(native four via the complete pinned paired policy, Companion four strictly).
+The bounded comparator regenerates fresh strict/full-paired expectations; data
+equality cannot authenticate Companion origin or qualify broader curve/hardware
+behavior. Curve output/collection still requires separate source-bound ownership review.
 Curve output/collection, custom points/graphs,
 reference renumbering and source/radio writes remain blocked; full C02 is pending.
 A01 provides protected speaker-volume RAM preferences and separate minimal

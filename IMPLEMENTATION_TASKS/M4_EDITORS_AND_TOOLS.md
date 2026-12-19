@@ -217,9 +217,13 @@ line order/count/conditions or unrelated data fail. Data equality cannot
 authenticate Companion origin or confirm displayed behavior; copied synthetic
 cases can pass. Focused CLI checks do not constitute actual qualification.
 
-Curve opening/display and actual private reexport qualification are unperformed;
-no operator confirmation or actual reexports were provided. Curve output and
-collection ownership require a separate review after actual qualification.
+All eight curve cases now passed operator-confirmed Companion 2.12.4
+opening/display checks and actual private model reexport comparison: native
+four via the complete pinned paired-corpus policy, Companion four strictly.
+This evidence applies only to the named case pairs and does not authenticate
+origin or qualify broader curve behavior/hardware. Curve output and collection
+ownership still require a separate source-bound implementation and ownership
+review; these passes do not enable them.
 Custom points/graphs, simulation, reference renumbering and source/radio writes
 remain blocked. Prior 56 scalar/line/channel/curve YAML/ETX payloads remain unchanged.
 

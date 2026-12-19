@@ -1641,8 +1641,10 @@ two original scalar patches and their saved radio member is unchanged.
 `expected.json` lists later private reexport names:
 `{native|companion}-curves-{baseline|expo25|diff-minus30|function3}-companion-export.yml`.
 These snapshots contain synthetic calibration/identifiers: **never deploy them**.
-Open/display checks and actual matching-Companion reexport comparison have **not**
-been performed for this curve slice. A preparatory comparator is available:
+All eight cases have now passed operator-confirmed Companion 2.12.4
+opening/display checks and actual private model reexport comparison. The four
+native-origin cases matched the complete pinned paired-corpus policy; the four
+Companion-origin cases matched strictly. The comparator is available:
 
 ```sh
 npm run inputs:curves:compare -- "/absolute/path/to/private-exports"
@@ -1670,10 +1672,13 @@ curve YAML/ETX payloads remain unchanged.
 **Data equality does not authenticate Companion origin or confirm displayed
 behavior:** copied generated YAML can pass. Synthetic comparator tests do not
 replace actual private reexports and separate operator opening/display checks,
-neither of which has been supplied for this slice.
+both of which have now been supplied and recorded for these eight cases.
+This evidence applies only to the named case pairs, not broader curve behavior
+or hardware qualification.
 
-Curve output/collection ownership requires separate actual qualification and
-review. Custom points/graphs, firmware simulation, insertion/defaults, reference
+Curve output/collection ownership still requires a separate source-bound
+implementation and ownership review; these passes do not enable it.
+Custom points/graphs, firmware simulation, insertion/defaults, reference
 renumbering, source/radio writes and R04 release remain blocked. Full C02 is
 unfinished; prior qualified scalar/line/channel output remains unchanged.
 
