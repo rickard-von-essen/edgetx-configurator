@@ -11,6 +11,8 @@ import { modelExportSha256, nativeModelFilenameIndex, prepareModelNameExport } f
 import type { PreparedModelNameExport } from "../models/modelNameExport";
 import { prepareInputLineExport } from "../models/modelInputLineExport";
 import type { InputLinePlan } from "../models/modelInputLines";
+import { prepareInputCurveExport } from "../models/modelInputCurveExport";
+import type { InputCurvePlan } from "../models/modelInputCurves";
 import { prepareModelNotes } from "../models/modelBundle";
 import type { NotesSelection } from "../models/notesDraft";
 
@@ -207,6 +209,18 @@ export async function prepareInputLineEtxExport(
 ) {
     const document = await exportModelSource(workspace, file, options.profileId, options.signal);
     const model = await prepareInputLineExport(file, options);
+    const replacements = new Map<string, Blob>();
+    if (!model.noOp) replacements.set(file.path, model.blob);
+    return finishEtxExport(workspace, document, model, replacements, options.signal);
+}
+
+export async function prepareInputCurveEtxExport(
+    workspace: RawWorkspace,
+    file: WorkspaceFile,
+    options: { readonly profileId: string; readonly plan: InputCurvePlan; readonly signal?: AbortSignal },
+) {
+    const document = await exportModelSource(workspace, file, options.profileId, options.signal);
+    const model = await prepareInputCurveExport(file, options);
     const replacements = new Map<string, Blob>();
     if (!model.noOp) replacements.set(file.path, model.blob);
     return finishEtxExport(workspace, document, model, replacements, options.signal);

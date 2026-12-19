@@ -7,6 +7,8 @@ import type { LifecycleState, ModelLifecycle, PreparedLifecycleExport } from "./
 import ModelDraftPanel from "./ModelDraftPanel.vue";
 import ModelInputLinesPanel from "./ModelInputLinesPanel.vue";
 import type { InputLinePlan } from "./modelInputLines";
+import ModelInputCurvesPanel from "./ModelInputCurvesPanel.vue";
+import type { InputCurvePlan } from "./modelInputCurves";
 import ModelNotesEditor from "./ModelNotesEditor.vue";
 import type { DraftGuardState } from "./modelDraft";
 import type { NativeEdit } from "../../domain/edgetx/nativeYaml";
@@ -27,7 +29,7 @@ const draft = shallowRef<ModelLifecycle>();
 const state = shallowRef<LifecycleState>();
 const selectedId = ref<number>();
 const editorId = ref<number>();
-const editorMode = ref<"scalar" | "input-lines">("scalar");
+const editorMode = ref<"scalar" | "input-lines" | "input-curves">("scalar");
 const leafGuard = shallowRef<DraftGuardState>();
 const leafBusy = ref(false);
 const operationNotesBusy = ref(false);
@@ -339,6 +341,11 @@ async function commitInputLines(value: { plan: InputLinePlan }) {
     if (id === undefined) return;
     await runCommand((engine, signal) => engine.editInputLines(id, { ...value, reviewed: true, signal }), true);
 }
+async function commitInputCurves(value: { plan: InputCurvePlan }) {
+    const id = editorId.value;
+    if (id === undefined) return;
+    await runCommand((engine, signal) => engine.editInputCurves(id, { ...value, reviewed: true, signal }), true);
+}
 async function prepare() {
     if (!canExport.value || !draft.value) return;
     const current = ++generation;
@@ -483,6 +490,16 @@ async function download() {
                     "
                     >Edit selected collection Inputs lines</UButton
                 >
+                <UButton
+                    :disabled="disabled || !selected || Boolean(operation)"
+                    @click="
+                        guarded('open collection Inputs curve editor', () => {
+                            editorId = selectedId;
+                            editorMode = 'input-curves';
+                        })
+                    "
+                    >Edit selected collection Inputs curves</UButton
+                >
             </div>
             <p>
                 {{ state.undoSteps }} undo / {{ state.redoSteps }} redo; at most 100 steps.
@@ -503,7 +520,7 @@ async function download() {
                 @commit="commitModel"
             />
             <ModelInputLinesPanel
-                v-else-if="editor"
+                v-else-if="editor && editorMode === 'input-lines'"
                 :key="editor.id"
                 :workspace="state.workspace"
                 :file="editor.file"
@@ -515,6 +532,20 @@ async function download() {
                 @close="closeEditor"
                 @request-discard="(label, action) => guarded(label, action)"
                 @commit="commitInputLines"
+            />
+            <ModelInputCurvesPanel
+                v-else-if="editor"
+                :key="editor.id"
+                :workspace="state.workspace"
+                :file="editor.file"
+                :profile-id="profileId"
+                :busy="disabled"
+                collection-mode
+                @guard="leafGuard = $event"
+                @busy="leafBusy = $event"
+                @close="closeEditor"
+                @request-discard="(label, action) => guarded(label, action)"
+                @commit="commitInputCurves"
             />
             <section v-else aria-label="Collection operation" class="space-y-2">
                 <label for="lifecycle-operation" class="block">Lifecycle command</label>

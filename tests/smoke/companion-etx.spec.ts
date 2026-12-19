@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { zipSync, unzipSync } from "fflate";
 import { createInputLineDraft } from "../../src/features/models/modelInputLines";
+import { createInputCurveDraft } from "../../src/features/models/modelInputCurves";
 
 const original = readFileSync(new URL("../fixtures/pocket-2.12.4/companion/pocket.etx", import.meta.url));
 const baseline = unzipSync(original);
@@ -18,6 +19,62 @@ function captured() {
         "EMPTY/": new Uint8Array(),
     };
 }
+
+test("downloads exact genuine curve archive no-op and complete reviewed curve pairs with all other members retained", async ({
+    page,
+}) => {
+    const members = captured();
+    const input = Buffer.from(zipSync(members, { level: 6 }));
+    const profileId = "pocket-elrs-2.12.4";
+    await page.goto("/");
+    await page
+        .getByLabel("Open Companion .etx document")
+        .setInputFiles({ name: "curves.etx", mimeType: "application/zip", buffer: input });
+    await page.getByRole("button", { name: "Models", exact: true }).click();
+    await page.getByLabel("Model format context").selectOption(profileId);
+    await page.getByRole("button", { name: "Inspect model file MODELS/model07.yml" }).click();
+    await page.getByRole("button", { name: "Start RAM-only Inputs curve draft", exact: true }).click();
+    async function output() {
+        await page.getByRole("checkbox", { name: /I reviewed the complete curve type\/value plan/ }).check();
+        await page.getByRole("checkbox", { name: /I will save curve output/ }).check();
+        await page.getByRole("button", { name: "Prepare Inputs curve output", exact: true }).click();
+        const [download] = await Promise.all([
+            page.waitForEvent("download"),
+            page.getByRole("button", { name: "Download Inputs curve output", exact: true }).click(),
+        ]);
+        const path = await download.path();
+        if (!path) throw new Error("Missing source-bound curve archive");
+        expect(download.suggestedFilename()).toBe("curves.etx");
+        return readFileSync(path);
+    }
+    expect(await output()).toEqual(input);
+    for (const [line, type, value] of [
+        ["0", "2", "3"],
+        ["1", "0", "-30"],
+    ]) {
+        await page.getByLabel("Captured line for RAM curve edit", { exact: true }).selectOption(line!);
+        await page.getByLabel("Explicit curve type", { exact: true }).selectOption(type!);
+        const field = page.getByLabel("Explicit curve value", { exact: true });
+        if (type === "2") await field.selectOption(value!);
+        else await field.fill(value!);
+        await expect(page.getByLabel("Prepared Inputs curve output")).toHaveCount(0);
+        await page.locator("#input-curve-reviewed").check();
+        await page.getByRole("button", { name: "Apply reviewed Inputs curve pair to RAM", exact: true }).click();
+    }
+    const expected = createInputCurveDraft(members["MODELS/model07.yml"]!, { profileId });
+    expected.set(0, { type: 2, value: 3 });
+    expected.set(1, { type: 0, value: -30 });
+    const result = unzipSync(await output());
+    expect(Buffer.from(result["MODELS/model07.yml"]!)).toEqual(Buffer.from(expected.draftBytes()));
+    for (const [path, bytes] of Object.entries(members))
+        if (path !== "MODELS/model07.yml") expect(Buffer.from(result[path]!)).toEqual(Buffer.from(bytes));
+    await expect(page.getByLabel("Inputs curve draft state")).toContainText("Unsaved");
+    await page.getByRole("button", { name: "Inventory", exact: true }).click();
+    await page.getByRole("button", { name: "Keep model draft", exact: true }).click();
+    await page.getByRole("button", { name: "Undo Inputs curve edit", exact: true }).click();
+    await expect(page.getByLabel("Prepared Inputs curve output")).toHaveCount(0);
+    await page.getByRole("button", { name: "Redo Inputs curve edit", exact: true }).click();
+});
 
 test("downloads exact structural archive no-op and source-bound same-channel changes with other members retained", async ({
     page,

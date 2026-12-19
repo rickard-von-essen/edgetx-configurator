@@ -14,6 +14,7 @@ import { POCKET_2_12_4 } from "../../src/domain/edgetx/profile";
 import { modelExportSha256 } from "../../src/features/models/modelNameExport";
 import { createModelDraft } from "../../src/features/models/modelDraft";
 import { createInputLineDraft } from "../../src/features/models/modelInputLines";
+import { createInputCurveDraft } from "../../src/features/models/modelInputCurves";
 
 beforeEach(() => vi.stubGlobal("crypto", webcrypto));
 afterEach(() => vi.unstubAllGlobals());
@@ -73,6 +74,38 @@ describe("qualified Pocket default", () => {
 });
 
 describe("immutable native collection lifecycle", () => {
+    it("commits complete source-bound curves reversibly, preserves prior frames and rejects stale/unreviewed plans", async () => {
+        const { draft, workspace } = await setup();
+        const id = draft.state().activeId;
+        const curves = createInputCurveDraft(fixture("MODELS/model07.yml"), { profileId });
+        curves.set(0, { type: 2, value: 3 });
+        curves.set(1, { type: 0, value: -30 });
+        await draft.create(0, edit);
+        await expect(draft.editInputCurves(id, { reviewed: false, plan: curves.plan() })).rejects.toThrow("review");
+        expect(draft.state().undoSteps).toBe(1);
+        await draft.editInputCurves(id, { ...review, plan: curves.plan() });
+        const members = unzipSync(await read((await draft.prepareExport(exportReview)).blob));
+        expect(Array.from(members["MODELS/model07.yml"]!)).toEqual(Array.from(curves.draftBytes()));
+        const original = unzipSync(await read(originalEtx(workspace).original));
+        for (const [path, bytes] of Object.entries(original))
+            if (path !== "MODELS/model07.yml") expect(Array.from(members[path]!)).toEqual(Array.from(bytes));
+        expect(draft.state().models.some((model) => model.slot === 0)).toBe(true);
+        await expect(draft.editInputCurves(id, { ...review, plan: curves.plan() })).rejects.toThrow(
+            "exact captured original",
+        );
+        expect(draft.state().undoSteps).toBe(2);
+        draft.undo();
+        expect(draft.state().models.some((model) => model.slot === 0)).toBe(true);
+        expect(
+            Array.from(unzipSync(await read((await draft.prepareExport(exportReview)).blob))["MODELS/model07.yml"]!),
+        ).toEqual(Array.from(fixture("MODELS/model07.yml")));
+        draft.redo();
+        expect(draft.state().undoSteps).toBe(2);
+        const current = draft.state().models.find((model) => model.id === id)!;
+        const noOp = createInputCurveDraft(await read(current.file.data!), { profileId }).plan();
+        await draft.editInputCurves(id, { ...review, plan: noOp });
+        expect(draft.state().undoSteps).toBe(2);
+    });
     it("commits source-bound structural plans once, preserving earlier collection commands and rejecting stale reapplication", async () => {
         const { draft } = await setup();
         const id = draft.state().activeId;

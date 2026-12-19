@@ -45,8 +45,11 @@ Companion 2.12.4 opening/display checks and actual private model reexport compar
 (native four via the complete pinned paired policy, Companion four strictly).
 The bounded comparator regenerates fresh strict/full-paired expectations; data
 equality cannot authenticate Companion origin or qualify broader curve/hardware
-behavior. Curve output/collection still requires separate source-bound ownership review.
-Curve output/collection, custom points/graphs,
+behavior. A separately reviewed exact-source/final-literal-pair projection now
+admits bounded native YAML/genuine ETX output and reversible RAM collection
+commands, reproducing all eight qualified RAM model payloads exactly. Existing
+scalar/line APIs, names, radio data and notes/assets remain unchanged.
+Custom points/graphs,
 reference renumbering and source/radio writes remain blocked; full C02 is pending.
 A01 provides protected speaker-volume RAM preferences and separate minimal
 app radio profiles with explicit opt-in browser retention; no settings write/export is enabled.

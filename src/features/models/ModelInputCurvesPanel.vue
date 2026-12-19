@@ -3,17 +3,26 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import { createInputCurveDraft, INPUT_CURVE_TYPES, INPUT_CURVE_FUNCTIONS, INPUT_CURVE_GATE } from "./modelInputCurves";
 import type { InputCurveDraft, InputCurveState } from "./modelInputCurves";
+import type { InputCurvePlan } from "./modelInputCurves";
+import InputCurveExportPanel from "./InputCurveExportPanel.vue";
 import type { DraftGuardState } from "./modelDraft";
 import type { RawWorkspace, WorkspaceFile } from "../workspaces/workspace";
 import { NATIVE_YAML_LIMITS } from "../../domain/edgetx/nativeYaml";
 import { readBlobBytes } from "../../services/storage/snapshot";
 
-const props = defineProps<{ workspace: RawWorkspace; file: WorkspaceFile; profileId: string; busy: boolean }>();
+const props = defineProps<{
+    workspace: RawWorkspace;
+    file: WorkspaceFile;
+    profileId: string;
+    busy: boolean;
+    collectionMode?: boolean;
+}>();
 const emit = defineEmits<{
     guard: [value: DraftGuardState | undefined];
     busy: [value: boolean];
     close: [];
     requestDiscard: [label: string, action: () => void];
+    commit: [value: { plan: InputCurvePlan }];
 }>();
 const draft = shallowRef<InputCurveDraft>();
 const state = shallowRef<InputCurveState>();
@@ -22,14 +31,24 @@ const type = ref("");
 const value = ref("");
 const reviewed = ref(false);
 const loading = ref(false);
+const exportBusy = ref(false);
+const collectionReviewed = ref(false);
 const errorMessage = ref("");
 const status = ref("");
 let controller: AbortController | undefined;
 let generation = 0;
 const pending = computed(() => type.value !== "" || value.value !== "");
 const row = computed(() => state.value?.rows.find((item) => String(item.index) === selected.value));
-const disabled = computed(() => props.busy || loading.value);
-watch(loading, () => emit("busy", loading.value), { flush: "sync" });
+const disabled = computed(() => props.busy || loading.value || exportBusy.value);
+const plan = computed(() => (draft.value && state.value ? draft.value.plan() : undefined));
+watch([loading, exportBusy], () => emit("busy", loading.value || exportBusy.value), { flush: "sync" });
+watch(
+    [state, pending],
+    () => {
+        collectionReviewed.value = false;
+    },
+    { flush: "sync" },
+);
 watch(
     selected,
     () => {
@@ -145,7 +164,7 @@ function apply() {
         const changed = draft.value.set(row.value.index, { type: Number(type.value), value: Number(value.value) });
         sync(
             changed
-                ? "Applied the reviewed curve pair to RAM only; no output or collection commit is qualified."
+                ? "Applied the reviewed curve pair to RAM. Independently review the complete source-bound output or collection commit."
                 : "No bytes changed; history and the redo branch are unchanged.",
         );
     } catch (error) {
@@ -176,6 +195,13 @@ function display(raw: string | undefined) {
         : raw.length > 256
           ? `${raw.slice(0, 256)} (display truncated; complete data retained)`
           : raw;
+}
+function commitCollection() {
+    if (disabled.value || pending.value || !plan.value || !collectionReviewed.value) {
+        errorMessage.value = "Resolve pending curve text, review the complete curve plan and wait for idle state.";
+        return;
+    }
+    emit("commit", { plan: plan.value });
 }
 </script>
 
@@ -249,7 +275,8 @@ function display(raw: string | undefined) {
                     type="checkbox"
                     :disabled="disabled || !row?.pair || type === '' || value === ''"
                 />
-                I reviewed the explicit curve pair for this line; RAM only, with no output or collection commit.</label
+                I reviewed the explicit curve pair for this line; output or collection requires a separate complete-plan
+                review.</label
             >
             <UButton :disabled="disabled || !row?.pair || !reviewed || type === '' || value === ''" @click="apply"
                 >Apply reviewed Inputs curve pair to RAM</UButton
@@ -290,6 +317,32 @@ function display(raw: string | undefined) {
             <ol aria-label="Inputs curve command history">
                 <li v-for="(label, index) in state.operations" :key="index">{{ label }}</li>
             </ol>
+            <InputCurveExportPanel
+                v-if="plan && !collectionMode"
+                :workspace="workspace"
+                :file="file"
+                :profile-id="profileId"
+                :plan="plan"
+                :revision="state.revision"
+                :pending="pending"
+                :busy="disabled"
+                @busy="exportBusy = $event"
+            />
+            <template v-else-if="plan">
+                <label class="block"
+                    ><input
+                        id="collection-curves-reviewed"
+                        v-model="collectionReviewed"
+                        type="checkbox"
+                        :disabled="disabled || pending"
+                    />
+                    I reviewed the complete curve plan for this collection model and unchanged channels,
+                    sources/rates/conditions, names/notes/RF data.</label
+                >
+                <UButton :disabled="disabled || pending || !collectionReviewed" @click="commitCollection"
+                    >Apply reviewed Inputs curves to collection</UButton
+                >
+            </template>
         </template>
         <p role="status" aria-live="polite">{{ status }}</p>
         <p v-if="errorMessage" role="alert" class="text-error">{{ errorMessage }}</p>

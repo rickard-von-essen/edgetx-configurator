@@ -69,6 +69,7 @@ async function buildCases(server) {
         "/src/features/models/modelInputCurves.ts",
     );
     const { POCKET_2_12_4: profile } = await server.ssrLoadModule("/src/domain/edgetx/profile.ts");
+    const { createInputCurveExportBytes } = await server.ssrLoadModule("/src/features/models/modelInputCurveExport.ts");
     const cases = [];
     for (const origin of ["native", "companion"]) {
         const original = await fixture(`${origin}/MODELS/model07.yml`);
@@ -87,6 +88,13 @@ async function buildCases(server) {
             const bytes = draft.draftBytes();
             if (!expectedPair(original, pair).equals(Buffer.from(bytes)))
                 throw new Error("Curve RAM output changed bytes outside the exact two original scalar spans.");
+            const projected = createInputCurveExportBytes(original, {
+                filename: "model07.yml",
+                profileId: profile.id,
+                plan: draft.plan(),
+            });
+            if (!Buffer.from(projected.bytes).equals(Buffer.from(bytes)))
+                throw new Error("Public source-bound curve output differs from the qualified RAM case.");
             const name = `${origin}-curves-${kind}`;
             const mtime = new Date(1980, 0, 1, 0, 0, 0);
             const archive = zipSync(
@@ -174,7 +182,7 @@ try {
             console.log(`Inputs curve data comparison passed: ${name} (${comparison})`);
         }
         console.log(
-            "DATA COMPARISON ONLY. Companion origin is UNVERIFIED; confirm Companion 2.12.4 opening/display separately. Curve output/collection, custom points/graphs, reference renumbering and source/radio writes remain blocked.",
+            "DATA COMPARISON ONLY. Companion origin is UNVERIFIED; confirm Companion 2.12.4 opening/display separately. Only separately reviewed source-bound literal curve plans have offline/RAM collection ownership; custom points/graphs, reference renumbering and source/radio writes remain blocked.",
         );
     } else {
         await mkdir(output, { recursive: true });
@@ -189,11 +197,11 @@ try {
                     profileId: profile.id,
                     sourceCommit: "def35ad324896b45d6607d4778536b1bc5360d20",
                     warning: "TEST ONLY. Synthetic calibration and identifiers. Never deploy onto a radio.",
-                    status: "Generated RAM-only curve qualification cases, not actual Companion reexports or hardware evidence.",
+                    status: "Generated test-only curve cases; public source-bound output equals qualified RAM model bytes. These are not actual Companion reexports or hardware evidence.",
                     gate: INPUT_CURVE_GATE,
                     comparisonNormalizationPolicy: normalizationPolicy,
                     instructions:
-                        "Open all eight snapshots in Companion 2.12.4 offline. Check explicit type/value and displayed curve behavior, sources/rates/conditions, channel/order/count and all unrelated fields. Keep the named model reexports privately outside the repository; compare with npm run inputs:curves:compare -- /absolute/path/to/private-exports. Data comparison cannot authenticate Companion origin or grant curve output/collection ownership or source/radio-write release.",
+                        "Open all eight snapshots in Companion 2.12.4 offline. Check explicit type/value and displayed curve behavior, sources/rates/conditions, channel/order/count and all unrelated fields. Keep the named model reexports privately outside the repository; compare with npm run inputs:curves:compare -- /absolute/path/to/private-exports. Data comparison cannot authenticate Companion origin or grant unrelated ownership/hardware release. Only separately reviewed source-bound literal curve plans have offline/RAM collection ownership; no source/radio writes.",
                     cases: cases.map((item) => item.record),
                 },
                 null,

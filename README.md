@@ -127,6 +127,8 @@ include required system libraries. Chromium-only checks remain available with
 | Compare eight private Inputs channel reexports     | `npm run inputs:channels:compare -- "/absolute/path/to/private-exports"`                                                 |
 | Inputs channel comparison CLI tests                | `npm test -- tests/unit/ModelInputChannelsVerificationCli.test.ts`                                                       |
 | Inputs curve RAM domain/UI tests                   | `npm test -- tests/unit/ModelInputCurves.test.ts tests/unit/ModelInputCurvesUi.test.ts`                                  |
+| Source-bound curve native output/UI tests          | `npm test -- tests/unit/ModelInputCurveExport.test.ts tests/unit/InputCurveExportUi.test.ts`                             |
+| Single exact-source curve plan test                | `npm test -- tests/unit/ModelInputCurves.test.ts -t "reconstructs complete ordered final pair plans"`                    |
 | Single curve byte-preservation test                | `npm test -- tests/unit/ModelInputCurves.test.ts -t "patches only two captured scalar tokens"`                           |
 | Inputs curve RAM browser workflow                  | `npm run test:smoke -- tests/smoke/input-curves.spec.ts --workers=1`                                                     |
 | Generate test-only Inputs curve cases              | `npm run inputs:curves:fixtures`                                                                                         |
@@ -1605,13 +1607,14 @@ and RAM collection ownership. Source/radio writes, channel-ID/reference
 renumbering, new channels/default insertion, curve mapping and hardware
 qualification remain blocked. Broader C02 coverage remains pending.
 
-### Existing Inputs curve parameters in RAM (C02)
+### Existing Inputs curve parameters and reviewed output (C02)
 
 Under **Models**, explicitly select Pocket ELRS / v2.12.4, inspect a qualified
 model and choose **Start RAM-only Inputs curve draft**. This separate mode cannot
-coexist with scalar or line drafts and has **no curve export or collection commit**.
+coexist with scalar or line drafts. Applied literal curve pairs now have separately
+reviewed source-bound offline output and reversible RAM collection ownership.
 The existing scalar/line output APIs remain unchanged; no partial output may
-silently omit curve changes.
+silently omit a curve change.
 
 At pinned EdgeTX source commit `def35ad324896b45d6607d4778536b1bc5360d20`,
 Companion `curvereference.h/.cpp`, `yaml_mixdata.cpp` and firmware
@@ -1676,8 +1679,42 @@ both of which have now been supplied and recorded for these eight cases.
 This evidence applies only to the named case pairs, not broader curve behavior
 or hardware qualification.
 
-Curve output/collection ownership still requires a separate source-bound
-implementation and ownership review; these passes do not enable it.
+The separately reviewed output boundary reconstructs a complete final curve
+plan from an **exact original-byte certificate** and explicit existing literal
+type/value pairs. Indices must be unique and strictly increasing; stale sources,
+missing/custom/source/unknown pairs, invalid values, size/context failures and
+arbitrary replacement bytes are rejected. No NativeEdit or scalar/line ownership
+is widened. The plan remains valid after reset, bounded history or discarded
+redo branches, and must project to the complete current RAM model bytes.
+
+Under **Reviewed Inputs curve output**, resolve pending text, independently review
+the complete pair plan and offline destination, then prepare and separately
+download one native model YAML or a genuine Companion ETX document. Keep the
+existing filename/name and save away from source/radio/SD in a new empty offline
+folder, rejecting overwrite prompts. No notes bundle or other scalar editing is
+included. Exact model/whole-archive no-op and every unedited member remain intact;
+edited ZIP metadata/compression may change. Source/profile/plan/revision/pending/
+review changes invalidate prepared bytes and acknowledgements. Busy/cancel/stale/
+root guards remain authoritative; downloading never clears dirty state.
+
+In **Model lifecycle**, choose **Edit selected collection Inputs curves**,
+apply the explicit pair commands and independently review **Apply reviewed Inputs
+curves to collection**. Only the same complete source-bound plan is committed
+to RAM; earlier collection frames, names, radio data and notes/assets are retained.
+The command is reversible, rejects stale reapplication atomically and cannot
+emit a partial plan or arbitrary model replacement.
+
+Before generation or comparison, the public source-reconstructed model must
+equal all eight qualified RAM curve case payloads byte-for-byte. All 56 prior
+scalar/line/channel/curve YAML/ETX fingerprints remain unchanged. Data comparison
+alone never grants other ownership or hardware release; this separate review
+enables only existing source-bound literal curve pairs.
+
+```sh
+npm test -- tests/unit/ModelInputCurveExport.test.ts tests/unit/InputCurveExportUi.test.ts
+npm run test:smoke -- tests/smoke/input-curves.spec.ts tests/smoke/companion-etx.spec.ts tests/smoke/model-lifecycle.spec.ts --workers=1
+```
+
 Custom points/graphs, firmware simulation, insertion/defaults, reference
 renumbering, source/radio writes and R04 release remain blocked. Full C02 is
 unfinished; prior qualified scalar/line/channel output remains unchanged.

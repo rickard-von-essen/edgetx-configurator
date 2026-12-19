@@ -5,7 +5,7 @@ import { inspectModelInputs } from "./modelInputs";
 
 export const INPUT_CURVE_HISTORY_LIMIT = 100;
 export const INPUT_CURVE_GATE =
-    "Existing Inputs curve parameters are RAM-only experiments, not Companion-qualified output. Curve export, collection commits, custom points/graphs, reference renumbering and source/radio writes remain disabled.";
+    "Only validated source-bound existing literal Inputs curve pairs have separately reviewed offline model/Companion output and reversible RAM collection ownership. Custom points/graphs, reference renumbering and source/radio writes remain disabled.";
 export const INPUT_CURVE_TYPES = Object.freeze([
     { value: 0, label: "Diff" },
     { value: 1, label: "Expo" },
@@ -15,6 +15,13 @@ export const INPUT_CURVE_FUNCTIONS = Object.freeze(["None / identity", "x>0", "x
 export interface InputCurvePair {
     readonly type: number;
     readonly value: number;
+}
+export interface InputCurveChange extends InputCurvePair {
+    readonly index: number;
+}
+export interface InputCurvePlan {
+    readonly originalBytes: Uint8Array;
+    readonly changes: readonly InputCurveChange[];
 }
 export interface InputCurveRow {
     readonly index: number;
@@ -38,6 +45,8 @@ export interface InputCurveDraft {
     state(): InputCurveState;
     originalBytes(): Uint8Array<ArrayBuffer>;
     draftBytes(): Uint8Array<ArrayBuffer>;
+    plan(): InputCurvePlan;
+    project(plan: InputCurvePlan): Uint8Array<ArrayBuffer>;
     set(index: number, pair: InputCurvePair): boolean;
     undo(): boolean;
     redo(): boolean;
@@ -220,6 +229,42 @@ export function createInputCurveDraft(
         });
     }
     let state = snapshot();
+    function project(plan: InputCurvePlan) {
+        if (
+            !plan ||
+            !(plan.originalBytes instanceof Uint8Array) ||
+            !equalBytes(original, plan.originalBytes) ||
+            !Array.isArray(plan.changes)
+        )
+            throw new NativeCodecError(
+                "input-curves-stale-plan",
+                "The curve plan does not match the exact captured original. Reopen and review the draft.",
+            );
+        if (plan.changes.length > captured.length)
+            throw new NativeCodecError("input-curves-plan-limit", "A plan cannot exceed the captured curve row count.");
+        const pairs = [...initial.pairs];
+        let previous = -1;
+        for (const change of plan.changes) {
+            if (
+                !change ||
+                !Number.isSafeInteger(change.index) ||
+                change.index <= previous ||
+                !captured[change.index]?.row.pair
+            )
+                throw new NativeCodecError(
+                    "input-curves-plan-index",
+                    "Only existing editable curve indices in strictly increasing order may appear once in a plan.",
+                );
+            if (!supported(change))
+                throw new NativeCodecError(
+                    "input-curves-plan-pair",
+                    "Every planned pair must be an explicit Diff/Expo literal -100..100 or built-in function 0..6.",
+                );
+            previous = change.index;
+            pairs[change.index] = Object.freeze({ type: change.type, value: change.value });
+        }
+        return prepare(pairs);
+    }
     function history(next: number) {
         if (next < 0 || next >= frames.length) return false;
         const candidate = prepare(frames[next]!.pairs);
@@ -233,6 +278,26 @@ export function createInputCurveDraft(
         state: () => state,
         originalBytes: () => new Uint8Array(original),
         draftBytes: () => new Uint8Array(currentBytes),
+        plan() {
+            const plan = Object.freeze({
+                originalBytes: new Uint8Array(original),
+                changes: Object.freeze(
+                    current().pairs.flatMap((pair, index) => {
+                        const baseline = initial.pairs[index];
+                        return pair && (pair.type !== baseline?.type || pair.value !== baseline?.value)
+                            ? [Object.freeze({ index, type: pair.type, value: pair.value })]
+                            : [];
+                    }),
+                ),
+            });
+            if (!equalBytes(currentBytes, project(plan)))
+                throw new NativeCodecError(
+                    "input-curves-plan-boundary",
+                    "The plan must reproduce the complete RAM draft.",
+                );
+            return plan;
+        },
+        project,
         set(index: number, pair: InputCurvePair) {
             if (!Number.isSafeInteger(index) || !captured[index]?.row.pair)
                 throw new NativeCodecError("input-curves-selection", "Select an existing editable curve pair.");

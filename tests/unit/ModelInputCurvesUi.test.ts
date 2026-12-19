@@ -31,9 +31,9 @@ async function source() {
     if (file?.kind !== "file") throw new Error("Missing source");
     return { workspace, file, profileId: POCKET_2_12_4.id, busy: false };
 }
-async function panel() {
+async function panel(collectionMode = false) {
     const props = await source();
-    const wrapper = mount(ModelInputCurvesPanel, { props, global });
+    const wrapper = mount(ModelInputCurvesPanel, { props: { ...props, collectionMode }, global });
     await vi.waitFor(() => expect(wrapper.find("#input-curve-line").exists()).toBe(true));
     return { wrapper, ...props };
 }
@@ -43,7 +43,7 @@ async function choices(wrapper: VueWrapper, type = "1", value = "25") {
     await wrapper.get("#input-curve-value").setValue(value);
 }
 describe("exclusive RAM-only Inputs curve UI", () => {
-    it("requires explicit pairs/review, clears value on type change, and retains originals with no output", async () => {
+    it("requires explicit pairs/review, clears value on type change, and separately reviews complete source-bound output", async () => {
         const { wrapper, file } = await panel();
         expect(wrapper.get<HTMLSelectElement>("#input-curve-line").element.value).toBe("");
         expect(wrapper.get('[aria-label="RAM Inputs curve parameters"]').text()).toContain("Read-only");
@@ -64,8 +64,43 @@ describe("exclusive RAM-only Inputs curve UI", () => {
         expect(wrapper.get('[aria-label="RAM Inputs curve parameters"]').text()).toContain("2 / 3");
         expect(wrapper.get('[aria-label="Inputs curve draft state"]').text()).toContain("undo 1");
         expect(wrapper.get('[aria-label="Inputs curve qualification gate"]').text()).toContain("remain disabled");
-        expect(wrapper.findAll("button").some((item) => /Prepare|Download|collection/.test(item.text()))).toBe(false);
+        expect(wrapper.find('[aria-label="Reviewed Inputs curve output"]').exists()).toBe(true);
+        expect(
+            wrapper
+                .findAll("button")
+                .some((item) =>
+                    /Prepare native|Prepare Inputs line|Apply reviewed Inputs curves to collection/.test(item.text()),
+                ),
+        ).toBe(false);
         expect(wrapper.emitted("commit")).toBeUndefined();
+        expect(await blobText(file.data!)).toBe(original);
+    });
+    it("requires a separate idle/pending-free collection review and emits only the complete source-bound plan", async () => {
+        const { wrapper, file } = await panel(true);
+        expect(wrapper.find('[aria-label="Reviewed Inputs curve output"]').exists()).toBe(false);
+        await choices(wrapper);
+        const commit = button(wrapper, "Apply reviewed Inputs curves to collection");
+        commit.element.removeAttribute("disabled");
+        await commit.trigger("click");
+        expect(wrapper.emitted("commit")).toBeUndefined();
+        await wrapper.get("#input-curve-reviewed").setValue(true);
+        await button(wrapper, "Apply reviewed Inputs curve pair to RAM").trigger("click");
+        await commit.trigger("click");
+        expect(wrapper.emitted("commit")).toBeUndefined();
+        await wrapper.get("#collection-curves-reviewed").setValue(true);
+        await commit.trigger("click");
+        expect(wrapper.emitted("commit")?.[0]?.[0]).toMatchObject({
+            plan: { changes: [{ index: 0, type: 1, value: 25 }] },
+        });
+        await wrapper.get("#input-curve-type").setValue("2");
+        await commit.trigger("click");
+        expect(wrapper.emitted("commit")).toHaveLength(1);
+        await button(wrapper, "Discard pending Inputs curve text").trigger("click");
+        await wrapper.get("#collection-curves-reviewed").setValue(true);
+        await wrapper.setProps({ busy: true });
+        commit.element.removeAttribute("disabled");
+        await commit.trigger("click");
+        expect(wrapper.emitted("commit")).toHaveLength(1);
         expect(await blobText(file.data!)).toBe(original);
     });
     it("rejects invalid and forced busy actions and preserves pending/history/reset guards", async () => {

@@ -51,7 +51,7 @@ it("generates eight test-only exact curve pairs with unchanged other model data 
     const metadata = JSON.parse(await readFile(resolve(output, "expected.json"), "utf8"));
     expect(metadata.cases).toHaveLength(8);
     expect(metadata.warning).toContain("Never deploy");
-    expect(metadata.gate).toContain("collection commits");
+    expect(metadata.gate).toContain("RAM collection ownership");
     for (const item of metadata.cases) {
         const original = await readFile(
             resolve(root, `tests/fixtures/pocket-2.12.4/${item.origin}/MODELS/model07.yml`),
@@ -91,7 +91,7 @@ describe("preparatory eight-case Inputs curve comparator", () => {
             expect(result.text.match(/Inputs curve data comparison passed:/g)).toHaveLength(8);
             expect(result.text.match(/\(strict\)/g)).toHaveLength(8);
             expect(result.text).toContain("Companion origin is UNVERIFIED");
-            expect(result.text).toContain("Curve output/collection");
+            expect(result.text).toContain("Only separately reviewed source-bound literal curve plans");
             expect(result.text).toContain("source/radio writes remain blocked");
             expect(await readFile(resolve(output, "expected.json"), "utf8")).toContain("notAnAuthority");
             expect(await readFile(resolve(output, `${names[0]}.yml`), "utf8")).toBe("not an expectation\n");

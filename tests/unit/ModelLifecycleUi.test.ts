@@ -11,6 +11,7 @@ import * as browser from "../../src/services/storage/browser";
 import { readBlobBytes } from "../../src/services/storage/snapshot";
 import { pocketDefaultBytes } from "../../src/domain/edgetx/pocketDefault";
 import * as lifecycle from "../../src/features/models/modelLifecycle";
+import { createInputCurveDraft } from "../../src/features/models/modelInputCurves";
 
 enableAutoUnmount(afterEach);
 beforeEach(() => vi.stubGlobal("crypto", webcrypto));
@@ -64,6 +65,46 @@ async function acknowledge(wrapper: VueWrapper) {
 }
 
 describe("collection lifecycle root guards and export", () => {
+    it("keeps curve editing exclusive and commits the independently reviewed plan with reversible prior collection frames", async () => {
+        const wrapper = await widget();
+        await command(wrapper, "create", "0", "Default");
+        await wrapper.get('[aria-label="Select collection slot 7"]').trigger("click");
+        await button(wrapper, "Edit selected collection Inputs curves").trigger("click");
+        await vi.waitFor(() => expect(wrapper.find("#input-curve-line").exists()).toBe(true));
+        expect(wrapper.find('[aria-label="Reviewed Inputs curve output"]').exists()).toBe(false);
+        expect(wrapper.find("#draft-model-name").exists()).toBe(false);
+        expect(wrapper.find("#input-line-source").exists()).toBe(false);
+        await wrapper.get("#input-curve-line").setValue("0");
+        await wrapper.get("#input-curve-type").setValue("2");
+        await wrapper.get("#input-curve-value").setValue("3");
+        await button(wrapper, "Inventory").trigger("click");
+        await button(wrapper, "Keep model draft").trigger("click");
+        expect(wrapper.get<HTMLSelectElement>("#input-curve-value").element.value).toBe("3");
+        await wrapper.get("#input-curve-reviewed").setValue(true);
+        await button(wrapper, "Apply reviewed Inputs curve pair to RAM").trigger("click");
+        expect(button(wrapper, "Apply reviewed Inputs curves to collection").attributes("disabled")).toBeDefined();
+        await wrapper.get("#collection-curves-reviewed").setValue(true);
+        await button(wrapper, "Apply reviewed Inputs curves to collection").trigger("click");
+        await vi.waitFor(() => expect(wrapper.find("#input-curve-line").exists()).toBe(false));
+        const expected = createInputCurveDraft(baseline["MODELS/model07.yml"]!, { profileId: "pocket-elrs-2.12.4" });
+        expected.set(0, { type: 2, value: 3 });
+        let downloaded: Record<string, Uint8Array> | undefined;
+        vi.spyOn(browser, "downloadOriginal").mockImplementation(async (request) => {
+            downloaded = unzipSync(new Uint8Array(await readBlobBytes(await request.getBlob())));
+        });
+        await acknowledge(wrapper);
+        await button(wrapper, "Prepare native collection archive").trigger("click");
+        await vi.waitFor(() => expect(wrapper.text()).toContain("Changed native collection archive"));
+        await button(wrapper, "Download native collection archive").trigger("click");
+        await vi.waitFor(() => expect(downloaded).toBeDefined());
+        expect(Array.from(downloaded!["MODELS/model07.yml"]!)).toEqual(Array.from(expected.draftBytes()));
+        expect(downloaded!["MODELS/model00.yml"]).toBeDefined();
+        expect(Array.from(downloaded!["RADIO/radio.yml"]!)).toEqual(Array.from(baseline["RADIO/radio.yml"]!));
+        await button(wrapper, "Undo collection command").trigger("click");
+        expect(wrapper.get('[aria-label="Collection models"]').text()).toContain("Default");
+        await button(wrapper, "Redo collection command").trigger("click");
+        expect(wrapper.get('[aria-label="Collection draft state"]').text()).toContain("Unsaved");
+    });
     it("cancels native preparation, retains the collection, and allows an explicit retry and failed-download retry", async () => {
         const create = lifecycle.createModelLifecycle;
         vi.spyOn(lifecycle, "createModelLifecycle").mockImplementation(async (...args) => {

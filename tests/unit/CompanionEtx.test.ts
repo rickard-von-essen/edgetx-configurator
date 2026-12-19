@@ -10,9 +10,11 @@ import {
     originalEtx,
     prepareEtxExport,
     prepareInputLineEtxExport,
+    prepareInputCurveEtxExport,
     qualifyEtx,
 } from "../../src/features/companion/document";
 import { createInputLineDraft } from "../../src/features/models/modelInputLines";
+import { createInputCurveDraft } from "../../src/features/models/modelInputCurves";
 import { inspectBackup } from "../../src/features/backups/inspection";
 import { readBlobBytes } from "../../src/services/storage/snapshot";
 import { POCKET_2_12_4 } from "../../src/domain/edgetx/profile";
@@ -194,6 +196,34 @@ describe("bounded native Companion ZIP32", () => {
 });
 
 describe("source-qualified native ETX document interchange", () => {
+    it.each([0, 6] as const)("retains exact genuine level %s curve no-op and every unedited member", async (level) => {
+        const workspace = await document({}, level);
+        const file = model(workspace);
+        const original = await bytes(file.data!);
+        const curves = createInputCurveDraft(original, { profileId });
+        const noOp = await prepareInputCurveEtxExport(workspace, file, { profileId, plan: curves.plan() });
+        expect(noOp.blob).toBe(originalEtx(workspace).original);
+        curves.set(0, { type: 2, value: 3 });
+        curves.set(1, { type: 0, value: -30 });
+        const edited = await prepareInputCurveEtxExport(workspace, file, { profileId, plan: curves.plan() });
+        const members = unzipSync(await bytes(edited.blob));
+        equalBytes(members[file.path]!, curves.draftBytes());
+        for (const [path, data] of Object.entries(files())) if (path !== file.path) equalBytes(members[path]!, data);
+        equalBytes(await bytes(file.data!), original);
+        await expect(
+            prepareInputCurveEtxExport({ ...workspace }, file, { profileId, plan: curves.plan() }),
+        ).rejects.toThrow("verified");
+        const stale = { ...curves.plan(), originalBytes: new Uint8Array(original) };
+        stale.originalBytes[0] = 0;
+        await expect(prepareInputCurveEtxExport(workspace, file, { profileId, plan: stale })).rejects.toThrow(
+            "exact captured original",
+        );
+        const abort = new AbortController();
+        abort.abort();
+        await expect(
+            prepareInputCurveEtxExport(workspace, file, { profileId, plan: curves.plan(), signal: abort.signal }),
+        ).rejects.toMatchObject({ kind: "cancelled" });
+    });
     it.each([0, 6] as const)(
         "preserves genuine level %s archives and all unedited members during source-bound line output",
         async (level) => {

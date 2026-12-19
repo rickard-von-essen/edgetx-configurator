@@ -198,7 +198,8 @@ bytes stay exact. Native/ordered Inputs context, count/channels and actual 1 MiB
 candidate size are rechecked before bounded 100-step atomic history changes.
 No-op/rejected redo, exact original-token restoration, undo/redo/reset and
 pending/root/profile/source/busy/cancel/stale guards remain authoritative.
-Do not widen NativeEdit/scalar/line output ownership or add a curve collection API.
+Do not widen NativeEdit or existing scalar/line ownership. The separate source-bound
+curve output and collection API below accepts only complete validated plans.
 
 `inputs:curves:fixtures` generates eight fingerprint-derived native/Companion
 baseline/Expo25/Diff-30/function3 test-only YAML/ETX cases after browser tests.
@@ -221,9 +222,29 @@ All eight curve cases now passed operator-confirmed Companion 2.12.4
 opening/display checks and actual private model reexport comparison: native
 four via the complete pinned paired-corpus policy, Companion four strictly.
 This evidence applies only to the named case pairs and does not authenticate
-origin or qualify broader curve behavior/hardware. Curve output and collection
-ownership still require a separate source-bound implementation and ownership
-review; these passes do not enable them.
+origin or qualify broader curve behavior/hardware; data comparison alone does
+not grant ownership.
+
+**Separately reviewed source-bound curve output and RAM collection implemented.**
+An exact original-byte certificate and canonical unique/increasing existing
+literal pair indices reconstruct only the captured type/value scalar spans.
+Reject stale sources, custom/source/missing/unknown pairs, invalid values and
+size/context violations; no arbitrary replacement bytes or NativeEdit/scalar/
+line ownership widening. Final plans remain valid after bounded history, reset
+and discarded redo, and must reproduce the complete RAM model bytes.
+Shared native YAML/genuine ETX preparation retains names/filenames, exact whole
+archive no-op and every unedited member. Explicit complete-plan/offline review,
+separate prepare/download, pending/source/profile/revision invalidation and
+busy/cancel/stale/root guards preserve dirty state and immutable originals.
+No new notes bundle, mixed scalar/line/curve session or reference remapping.
+
+The exclusive collection curve editor independently reviews the same complete
+source-bound plan. Reversible commands preserve earlier collection frames and
+radio/notes/assets and reject stale reapplication atomically. Before case
+generation/comparison, public source-reconstructed output must equal all eight
+qualified RAM model payloads exactly. Focused domain/output/ETX/collection/UI
+tests and all three browsers cover complete output, no-op, preservation,
+pending/root guards and reversible history.
 Custom points/graphs, simulation, reference renumbering and source/radio writes
 remain blocked. Prior 56 scalar/line/channel/curve YAML/ETX payloads remain unchanged.
 

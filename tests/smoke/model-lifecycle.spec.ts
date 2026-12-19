@@ -5,6 +5,7 @@ import { zipSync, unzipSync } from "fflate";
 import { inspectNativeYaml } from "../../src/domain/edgetx/nativeYaml";
 import { inspectRadioChecksum } from "../../src/domain/edgetx/checksum";
 import { createInputLineDraft } from "../../src/features/models/modelInputLines";
+import { createInputCurveDraft } from "../../src/features/models/modelInputCurves";
 
 const original = readFileSync(new URL("../fixtures/pocket-2.12.4/companion/pocket.etx", import.meta.url));
 const baseline = unzipSync(original);
@@ -48,6 +49,46 @@ async function download(page: Page) {
     expect(output.suggestedFilename()).toBe("lifecycle.etx");
     return readFileSync(path);
 }
+
+test("commits independently reviewed complete curve plans and preserves earlier collection commands on undo/redo", async ({
+    page,
+}) => {
+    const input = captured();
+    await open(page, Buffer.from(zipSync(input, { level: 6 })));
+    await command(page, "create", "0", "Default");
+    await page.getByRole("button", { name: "Select collection slot 7", exact: true }).click();
+    await page.getByRole("button", { name: "Edit selected collection Inputs curves", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Prepare Inputs curve output", exact: true })).toHaveCount(0);
+    await expect(page.getByLabel("RAM Inputs line draft")).toHaveCount(0);
+    await page.getByLabel("Captured line for RAM curve edit", { exact: true }).selectOption("0");
+    await page.getByLabel("Explicit curve type", { exact: true }).selectOption("2");
+    await page.getByLabel("Explicit curve value", { exact: true }).selectOption("3");
+    await page.getByRole("button", { name: "Inventory", exact: true }).click();
+    await page.getByRole("button", { name: "Keep model draft", exact: true }).click();
+    await expect(page.getByLabel("Explicit curve value", { exact: true })).toHaveValue("3");
+    await page.locator("#input-curve-reviewed").check();
+    await page.getByRole("button", { name: "Apply reviewed Inputs curve pair to RAM", exact: true }).click();
+    await expect(
+        page.getByRole("button", { name: "Apply reviewed Inputs curves to collection", exact: true }),
+    ).toBeDisabled();
+    await page.locator("#collection-curves-reviewed").check();
+    await page.getByRole("button", { name: "Apply reviewed Inputs curves to collection", exact: true }).click();
+    await expect(page.getByLabel("RAM Inputs curve draft")).toHaveCount(0);
+    const expected = createInputCurveDraft(input["MODELS/model07.yml"]!, { profileId });
+    expected.set(0, { type: 2, value: 3 });
+    const edited = unzipSync(await download(page));
+    expect(Buffer.from(edited["MODELS/model07.yml"]!)).toEqual(Buffer.from(expected.draftBytes()));
+    for (const [path, bytes] of Object.entries(input))
+        if (path !== "MODELS/model07.yml") expect(Buffer.from(edited[path]!)).toEqual(Buffer.from(bytes));
+    expect(edited["MODELS/model00.yml"]).toBeDefined();
+    await page.getByRole("button", { name: "Undo collection command", exact: true }).click();
+    const undone = unzipSync(await download(page));
+    expect(Buffer.from(undone["MODELS/model07.yml"]!)).toEqual(Buffer.from(input["MODELS/model07.yml"]!));
+    expect(undone["MODELS/model00.yml"]).toBeDefined();
+    await page.getByRole("button", { name: "Redo collection command", exact: true }).click();
+    const redone = unzipSync(await download(page));
+    expect(Buffer.from(redone["MODELS/model07.yml"]!)).toEqual(Buffer.from(expected.draftBytes()));
+});
 
 test("commits source-bound captured-channel lines through an independently reviewed reversible collection command", async ({
     page,

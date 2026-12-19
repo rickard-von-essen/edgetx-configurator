@@ -132,14 +132,73 @@ describe("source-backed existing Inputs curve RAM pairs", () => {
         expect(current.state()).toBe(state);
         expect(() => draft(full + "x")).toThrow("1 MiB");
     });
-    it("does not widen scalar NativeEdit/export ownership or provide a curve output/collection API", () => {
+    it("keeps scalar NativeEdit ownership separate from complete source-bound curve plans", () => {
         const original = inspectNativeYaml(encode(model()), { profileId });
         const edits = [{ path: ["expoData", 0, "curve", "value"], value: 25 }];
         expect(() => original.field(edits[0]!.path)).toThrow();
         expect(() => original.companionVerificationCandidate(edits)).toThrow();
         expect(() => validateModelDraftEditorEdits(original, edits, profileId)).toThrow("unowned");
-        expect(draft()).not.toHaveProperty("plan");
         expect(draft()).not.toHaveProperty("commit");
+        expect(Array.from(draft().project(draft().plan()))).toEqual(Array.from(encode(model())));
+    });
+    it("reconstructs complete ordered final pair plans from immutable source after resets and discarded history", () => {
+        const original = model(row("{type: 1, value: 0}") + row("{type: 0, value: 0}", 1));
+        const current = draft(original);
+        current.set(0, { type: 2, value: 3 });
+        current.set(1, { type: 0, value: -30 });
+        const plan = current.plan();
+        const expected = current.draftBytes();
+        expect(plan.changes).toEqual([
+            { index: 0, type: 2, value: 3 },
+            { index: 1, type: 0, value: -30 },
+        ]);
+        expect(Object.isFrozen(plan.changes[0])).toBe(true);
+        expect(Array.from(draft(original).project(plan))).toEqual(Array.from(expected));
+        current.reset();
+        expect(Array.from(current.project(plan))).toEqual(Array.from(expected));
+        current.set(0, { type: 1, value: 25 });
+        current.undo();
+        current.set(1, { type: 2, value: 6 });
+        for (let index = 0; index < 120; index++) current.set(0, { type: 1, value: index % 2 });
+        expect(current.state().discardedUndoSteps).toBeGreaterThan(0);
+        expect(Array.from(current.project(current.plan()))).toEqual(Array.from(current.draftBytes()));
+        current.reset();
+        expect(current.plan().changes).toEqual([]);
+        expect(Array.from(current.project(plan))).toEqual(Array.from(expected));
+        plan.originalBytes.fill(0);
+        expect(() => current.project(plan)).toThrow("exact captured original");
+        expect(decode(current.originalBytes())).toBe(original);
+    });
+    it("rejects stale, missing, custom, invalid, duplicate and unordered plan entries without partial projection", () => {
+        const original = model(
+            row("{type: 1, value: 0}") + row("{type: 1, value: 0}", 1) + row("{type: 3, value: 1}", 2),
+        );
+        const current = draft(original);
+        const plan = current.plan();
+        for (const changes of [
+            [{ index: 2, type: 1, value: 25 }],
+            [{ index: 64, type: 1, value: 25 }],
+            [{ index: -1, type: 1, value: 25 }],
+            [{ index: 0.5, type: 1, value: 25 }],
+            [{ index: NaN, type: 1, value: 25 }],
+            [{ index: 0, type: 3, value: 1 }],
+            [{ index: 0, type: 2, value: 7 }],
+            [{ index: 0, type: 1, value: 101 }],
+            [
+                { index: 0, type: 1, value: 25 },
+                { index: 0, type: 0, value: -30 },
+            ],
+            [
+                { index: 1, type: 1, value: 25 },
+                { index: 0, type: 0, value: -30 },
+            ],
+            Array.from({ length: 4 }, (_, index) => ({ index, type: 1, value: 25 })),
+        ])
+            expect(() => current.project({ ...plan, changes })).toThrow();
+        const stale = { ...plan, originalBytes: encode(original.replace("Trainer", "Changed")) };
+        expect(() => current.project(stale)).toThrow("exact captured original");
+        expect(current.state()).toMatchObject({ dirty: false, undoSteps: 0 });
+        expect(decode(current.draftBytes())).toBe(original);
     });
     it("edits the real native corpus and preserves every nonselected curve token", () => {
         const original = modelApplyFixtureBytes("MODELS/model07.yml");
