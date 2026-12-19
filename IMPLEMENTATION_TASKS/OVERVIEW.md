@@ -56,9 +56,14 @@ captured channels with an explicit qualified source and labeled Companion
 mode3/weight100/cleared-field defaults. Firmware's different Expo1/dynamic-source
 initialization is not inferred. Original block fragments and all other bytes
 remain exact, with count/size/context/history/pending/root guards.
-Eight test-only insertion cases are generated; actual Companion qualification,
-insertion output and collection ownership remain deferred. Existing scalar/line/
-curve ownership and all 56 prior payloads stay unchanged; full C02 remains pending.
+Eight test-only insertion cases are generated. A preparatory bounded comparator
+regenerates fresh strict/full-paired expectations; data equality cannot authenticate
+origin or replace operator checks. All eight insertion cases passed separate
+operator-confirmed Companion 2.12.4 opening/display checks and actual private
+model reexport comparison (native four via the complete pinned paired policy,
+Companion four strictly). Insertion output and collection ownership still require
+separate source-bound implementation/review. Existing scalar/line/curve
+ownership and all 72 prior YAML/ETX payloads stay unchanged; full C02 remains pending.
 A01 provides protected speaker-volume RAM preferences and separate minimal
 app radio profiles with explicit opt-in browser retention; no settings write/export is enabled.
 U01 has an initial explicit official stable-release catalog, Pocket SD manifest

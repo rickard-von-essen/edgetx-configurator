@@ -138,6 +138,9 @@ include required system libraries. Chromium-only checks remain available with
 | Single insertion byte-preservation test            | `npm test -- tests/unit/ModelInputInsertion.test.ts -t "inserts only a new explicit-source default fragment"`            |
 | Inputs insertion RAM browser workflow              | `npm run test:smoke -- tests/smoke/input-insertion.spec.ts --workers=1`                                                  |
 | Generate test-only Inputs insertion cases          | `npm run inputs:insertions:fixtures`                                                                                     |
+| Compare eight private Inputs insertion reexports   | `npm run inputs:insertions:compare -- "/absolute/path/to/private-exports"`                                               |
+| Inputs insertion comparison CLI tests              | `npm test -- tests/unit/ModelInputInsertionVerificationCli.test.ts`                                                      |
+| Single strict insertion-comparison test            | `npm test -- tests/unit/ModelInputInsertionVerificationCli.test.ts -t "builds strict expectations"`                      |
 | Single strict curve-comparison test                | `npm test -- tests/unit/ModelInputCurvesVerificationCli.test.ts -t "builds strict expectations"`                         |
 | Protected radio preferences and app profile tests  | `npm test -- tests/unit/RadioPreferences.test.ts tests/unit/AppRadioProfiles.test.ts tests/unit/RadioProfilesUi.test.ts` |
 | Radio preferences / app profile browser checks     | `npm run test:smoke -- tests/smoke/radio-profiles.spec.ts --workers=1`                                                   |
@@ -1767,9 +1770,43 @@ After browser tests, `npm run inputs:insertions:fixtures` generates eight
 are retained. `expected.json` lists later private reexport names:
 `{native|companion}-insertions-{baseline|first-channel|last-channel|restored}-companion-export.yml`.
 These contain synthetic calibration/identifiers: **never deploy them**.
-Actual Companion insertion opening/display/private reexport qualification is
-**unperformed**; there is no insertion comparator or ownership release.
-All 56 earlier scalar/line/channel/curve payloads remain unchanged.
+All eight insertion cases have now passed operator-confirmed Companion 2.12.4
+opening/display checks and actual private model reexport comparison. The four
+native-origin cases matched the complete pinned paired-corpus policy; the four
+Companion-origin cases matched strictly. The comparator is available:
+
+```sh
+npm run inputs:insertions:compare -- "/absolute/path/to/private-exports"
+```
+
+It builds all eight expectations fresh from the fingerprinted corpus and actual
+RAM insertion engine, never generated YAML/ETX or `expected.json`. Shared private
+I/O reads only the eight named regular YAMLs in an explicit absolute directory
+outside the repository, capped at **1 MiB each**, with contained symlink targets
+and before/after file/namespace checks. No scans, network, uploads or writes to
+either side are performed.
+
+The unchanged whole-model/ordered Inputs comparator checks new and retained
+line counts/order/channels, all fields/defaults, input names/references and
+unrelated scalar/container context without normalization, repairs or defaults.
+Companion-origin cases must match strictly. Native cases may also match only
+the **complete** corresponding pinned Companion form under
+`pocket-2.12.4-input-insertions-paired-corpus-v1`. Literal independently verified
+baseline/first-channel/last-channel/restored model SHA-256 pairs bind exactly
+the same ten non-Inputs metadata differences; partial combinations, changed
+new/retained lines, missing fields or unrelated data fail. Passing cases report
+strict or the named policy; failures return nonzero with bounded case/path
+diagnostics, not private values. All 72 prior scalar/line/channel/curve/insertion
+YAML/ETX payloads remain unchanged.
+
+**Data equality cannot authenticate Companion origin or confirm displayed
+behavior:** copied generated cases can pass. Synthetic checks do not replace
+actual named private reexports and separate operator opening/display confirmation,
+both of which have now been supplied and recorded for these eight insertion cases.
+This evidence applies only to the named pairs, not broader insertion behavior or
+hardware qualification. Insertion output/collection ownership still requires a
+separate source-bound implementation and ownership review; these passes do not
+enable it.
 
 Custom points/graphs, simulation, reference renumbering and source/radio/R04
 writes remain blocked. Full C02 is unfinished.

@@ -40,6 +40,7 @@
     "inputs:curves:fixtures": "node scripts/model-input-curve-verification.mjs",
     "inputs:curves:compare": "node scripts/model-input-curve-verification.mjs --compare",
     "inputs:insertions:fixtures": "node scripts/model-input-insertion-verification.mjs",
+    "inputs:insertions:compare": "node scripts/model-input-insertion-verification.mjs --compare",
     "firmware:verify": "node scripts/firmware-verification.mjs"
   },
   "dependencies": {

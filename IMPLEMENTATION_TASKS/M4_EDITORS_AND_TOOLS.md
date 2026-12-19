@@ -271,9 +271,25 @@ do not emit a partial old-origin plan that silently omits a new line.
 `inputs:insertions:fixtures` generates eight fingerprint-derived native/Companion
 baseline/first-channel/last-channel/restored TEST-ONLY YAML/ETX cases after browser
 tests. Original fields and radio bytes are retained; never deploy them.
-Actual Companion insertion opening/display/private reexport qualification is
-unperformed. Insertion comparison, source-bound output and collection ownership
-require separate tasks. Existing scalar/line/curve APIs and all 56 prior payloads
+The preparatory `inputs:insertions:compare` now shares one fresh fingerprinted-corpus/
+actual RAM insertion case builder and unchanged whole-model/ordered Inputs comparator.
+Shared private I/O reads only eight named regular outside-repository YAMLs, capped
+at 1 MiB with symlink containment and before/after file/namespace checks.
+Generated files/expected.json are never authority; no scans/network/writes/
+defaults/repairs. Native cases may match strictly or only the complete corresponding
+Companion form under `pocket-2.12.4-input-insertions-paired-corpus-v1`, bound by
+literal independent kind-pair model SHA-256 pins and exactly the same ten
+non-Inputs metadata differences. Changed new/retained lines/defaults, count/order,
+input names/references, partial combinations or unrelated data fail.
+Data equality cannot authenticate origin or confirm displayed behavior; copied
+synthetic cases can pass. All eight insertion cases now passed operator-confirmed
+Companion 2.12.4 opening/display checks and actual private model reexport comparison:
+native four via the complete pinned paired-corpus policy, Companion four strictly.
+This evidence is limited to the named pairs and does not authenticate origin or
+qualify broader insertion/hardware behavior. Source-bound insertion output and
+collection ownership still require a separate implementation and ownership
+review; these passes do not enable them.
+Existing scalar/line/curve APIs and all 72 prior YAML/ETX payloads
 remain unchanged; source/radio writes, custom points/graphs and reference mapping
 remain blocked.
 
