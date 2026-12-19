@@ -41,7 +41,10 @@ An exclusive source-backed Inputs curve RAM draft now edits only existing litera
 Diff/Expo -100..100 or built-in function 0..6 pairs, preserving all other bytes
 and unsupported forms without defaults. Eight fingerprint-derived test-only
 curve snapshots are generated; actual Companion curve opening/display/reexport
-qualification is unperformed. Curve output/collection, custom points/graphs,
+qualification is unperformed. A preparatory bounded eight-case comparator
+regenerates fresh strict/full-paired expectations; synthetic data equality
+cannot authenticate Companion origin or replace separate operator checks.
+Curve output/collection, custom points/graphs,
 reference renumbering and source/radio writes remain blocked; full C02 is pending.
 A01 provides protected speaker-volume RAM preferences and separate minimal
 app radio profiles with explicit opt-in browser retention; no settings write/export is enabled.

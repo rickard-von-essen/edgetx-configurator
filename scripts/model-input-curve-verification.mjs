@@ -1,20 +1,45 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { dirname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { zipSync } from "fflate";
 import { isScalar, parseDocument } from "yaml";
+import { resolvePrivateReexportDirectory, readPrivateModelReexport } from "./model-verification-io.mjs";
 
-if (process.argv.length !== 2)
+const args = process.argv.slice(2);
+const compare = args[0] === "--compare" && args.length === 2 && isAbsolute(args[1]);
+if (args.length && !compare)
     throw new Error(
-        "Usage: npm run inputs:curves:fixtures (test-only generation; no curve comparator/output ownership)",
+        "Usage: npm run inputs:curves:fixtures OR npm run inputs:curves:compare -- /absolute/path/to/private-exports",
     );
 const root = await realpath(resolve(dirname(fileURLToPath(import.meta.url)), ".."));
 const corpus = resolve(root, "tests/fixtures/pocket-2.12.4");
 const output = resolve(root, "test-results/c02-input-curves");
 const manifest = JSON.parse(await readFile(resolve(corpus, "manifest.json"), "utf8"));
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
+const compareDirectory = compare ? await resolvePrivateReexportDirectory(root, args[1]) : undefined;
+const normalizationPolicy = {
+    id: "pocket-2.12.4-input-curves-paired-corpus-v1",
+    expectedModelSha256: {
+        baseline: {
+            native: "41bb7010602d9331a15f348ac4cdb2f8ecb449d73777448c154e54ca3f813ae4",
+            companion: "957707a99c5156ab210cd0ee7ea9fa3b1105301481fef39ee20eb89f74da9899",
+        },
+        expo25: {
+            native: "029ea5ca25932860e3f193966f2d8fe2ca5e8a4a70b24f69af4ad8e8cc96f905",
+            companion: "28c0f676925cf0f113f3c9f02ba337f9349477fccd50ca2ae36baca412b95f15",
+        },
+        "diff-minus30": {
+            native: "a5c9d25d4c1421d0dc3a6ec009b9576243f1553b9c7fb4120d7e90c4bb97306d",
+            companion: "3ea827b5f706d0876f37b6ff6d45f22715cc239065e7a56e5b9aa2ef6f867b54",
+        },
+        function3: {
+            native: "c1a2f56dc6165a38acd60d3a5db0b5177a76d33e1a248acefd7c0c32b4b7bece",
+            companion: "09b2f1ca9cf8ffb15698fddec24afb9e8400161150190daf5f8b2205077f89a4",
+        },
+    },
+};
 async function fixture(path) {
     const bytes = await readFile(resolve(corpus, path));
     if (bytes.length > 1024 * 1024 || manifest.files.find((item) => item.path === path)?.sha256 !== hash(bytes))
@@ -39,15 +64,7 @@ function expectedPair(original, pair) {
         expected = expected.slice(0, patch.start) + patch.token + expected.slice(patch.end);
     return Buffer.from(expected);
 }
-const server = await createServer({
-    root,
-    configFile: false,
-    appType: "custom",
-    logLevel: "error",
-    optimizeDeps: { noDiscovery: true, include: [], entries: [] },
-    server: { middlewareMode: true, hmr: false, watch: null },
-});
-try {
+async function buildCases(server) {
     const { createInputCurveDraft, INPUT_CURVE_GATE } = await server.ssrLoadModule(
         "/src/features/models/modelInputCurves.ts",
     );
@@ -100,30 +117,92 @@ try {
             });
         }
     }
-    await mkdir(output, { recursive: true });
-    for (const item of cases) {
-        await writeFile(resolve(output, `${item.name}.yml`), item.bytes);
-        await writeFile(resolve(output, `${item.name}.etx`), item.archive);
+    return { cases, profile, INPUT_CURVE_GATE };
+}
+const server = await createServer({
+    root,
+    configFile: false,
+    appType: "custom",
+    logLevel: "error",
+    optimizeDeps: { noDiscovery: true, include: [], entries: [] },
+    server: { middlewareMode: true, hmr: false, watch: null },
+});
+try {
+    const { cases, profile, INPUT_CURVE_GATE } = await buildCases(server);
+    if (compareDirectory) {
+        const { compareModelInputQualification } = await server.ssrLoadModule(
+            "/src/features/models/modelInputQualification.ts",
+        );
+        const { NativeCodecError } = await server.ssrLoadModule("/src/domain/edgetx/fields.ts");
+        const { NATIVE_YAML_LIMITS } = await server.ssrLoadModule("/src/domain/edgetx/nativeYaml.ts");
+        for (const item of cases) {
+            const name = item.record.actualCompanionReexportRequired;
+            const bytes = await readPrivateModelReexport(compareDirectory, root, name, NATIVE_YAML_LIMITS.bytes);
+            let comparison = "strict";
+            try {
+                try {
+                    compareModelInputQualification(item.bytes, bytes);
+                } catch (error) {
+                    if (
+                        item.record.origin !== "native" ||
+                        !(error instanceof NativeCodecError) ||
+                        error.code !== "inputs-qualification-mismatch"
+                    )
+                        throw error;
+                    const reference = cases.find(
+                        (entry) => entry.record.origin === "companion" && entry.record.kind === item.record.kind,
+                    );
+                    const pins = normalizationPolicy.expectedModelSha256[item.record.kind];
+                    if (
+                        !reference ||
+                        !pins ||
+                        hash(item.bytes) !== pins.native ||
+                        hash(reference.bytes) !== pins.companion
+                    )
+                        throw new Error(
+                            "The paired curve-case normalization reference needs a separate fingerprint review.",
+                            { cause: error },
+                        );
+                    compareModelInputQualification(reference.bytes, bytes);
+                    comparison = normalizationPolicy.id;
+                }
+            } catch (error) {
+                if (!(error instanceof Error)) throw error;
+                const path = "path" in error ? JSON.stringify(error.path).slice(0, 256) : "[]";
+                throw new Error(`${name} at ${path}: ${error.message}`, { cause: error });
+            }
+            console.log(`Inputs curve data comparison passed: ${name} (${comparison})`);
+        }
+        console.log(
+            "DATA COMPARISON ONLY. Companion origin is UNVERIFIED; confirm Companion 2.12.4 opening/display separately. Curve output/collection, custom points/graphs, reference renumbering and source/radio writes remain blocked.",
+        );
+    } else {
+        await mkdir(output, { recursive: true });
+        for (const item of cases) {
+            await writeFile(resolve(output, `${item.name}.yml`), item.bytes);
+            await writeFile(resolve(output, `${item.name}.etx`), item.archive);
+        }
+        await writeFile(
+            resolve(output, "expected.json"),
+            JSON.stringify(
+                {
+                    profileId: profile.id,
+                    sourceCommit: "def35ad324896b45d6607d4778536b1bc5360d20",
+                    warning: "TEST ONLY. Synthetic calibration and identifiers. Never deploy onto a radio.",
+                    status: "Generated RAM-only curve qualification cases, not actual Companion reexports or hardware evidence.",
+                    gate: INPUT_CURVE_GATE,
+                    comparisonNormalizationPolicy: normalizationPolicy,
+                    instructions:
+                        "Open all eight snapshots in Companion 2.12.4 offline. Check explicit type/value and displayed curve behavior, sources/rates/conditions, channel/order/count and all unrelated fields. Keep the named model reexports privately outside the repository; compare with npm run inputs:curves:compare -- /absolute/path/to/private-exports. Data comparison cannot authenticate Companion origin or grant curve output/collection ownership or source/radio-write release.",
+                    cases: cases.map((item) => item.record),
+                },
+                null,
+                2,
+            ) + "\n",
+        );
+        console.log(`Created eight TEST-ONLY RAM curve cases in ${output}`);
+        console.log(INPUT_CURVE_GATE);
     }
-    await writeFile(
-        resolve(output, "expected.json"),
-        JSON.stringify(
-            {
-                profileId: profile.id,
-                sourceCommit: "def35ad324896b45d6607d4778536b1bc5360d20",
-                warning: "TEST ONLY. Synthetic calibration and identifiers. Never deploy onto a radio.",
-                status: "Generated RAM-only curve qualification cases, not actual Companion reexports or hardware evidence.",
-                gate: INPUT_CURVE_GATE,
-                instructions:
-                    "Open all eight snapshots in Companion 2.12.4 offline. Check explicit type/value and displayed curve behavior, sources/rates/conditions, channel/order/count and all unrelated fields. Keep the named model reexports privately outside the repository. Actual comparison and output/collection ownership require a separate task; no comparator or radio/source-write release is provided here.",
-                cases: cases.map((item) => item.record),
-            },
-            null,
-            2,
-        ) + "\n",
-    );
-    console.log(`Created eight TEST-ONLY RAM curve cases in ${output}`);
-    console.log(INPUT_CURVE_GATE);
 } catch (error) {
     if (!(error instanceof Error)) throw error;
     console.error(error.message);

@@ -204,10 +204,24 @@ Do not widen NativeEdit/scalar/line output ownership or add a curve collection A
 baseline/Expo25/Diff-30/function3 test-only YAML/ETX cases after browser tests.
 Exact two-scalar model changes and unchanged radio members are checked. These
 are not actual Companion reexports or hardware evidence; never deploy them.
+The preparatory `inputs:curves:compare` now shares the fresh fingerprinted-corpus/
+actual RAM-engine case builder and unchanged whole-model/ordered Inputs comparator.
+It reads only eight named regular outside-repository YAML reexports through
+shared 1 MiB private I/O, with symlink containment and file/namespace-change checks.
+Generated files/expected.json are never comparison authority; no scans/network/
+writes/defaults/repairs. Native cases may match strictly or only the complete
+corresponding Companion form under `pocket-2.12.4-input-curves-paired-corpus-v1`,
+bound by literal independent kind-pair model SHA-256 pins and exactly the same
+ten non-Inputs metadata differences. Partial combinations, changed curves,
+line order/count/conditions or unrelated data fail. Data equality cannot
+authenticate Companion origin or confirm displayed behavior; copied synthetic
+cases can pass. Focused CLI checks do not constitute actual qualification.
+
 Curve opening/display and actual private reexport qualification are unperformed;
-a comparator, curve output and collection ownership require a separate task.
+no operator confirmation or actual reexports were provided. Curve output and
+collection ownership require a separate review after actual qualification.
 Custom points/graphs, simulation, reference renumbering and source/radio writes
-remain blocked. Prior 40 scalar/line/channel YAML/ETX payloads remain unchanged.
+remain blocked. Prior 56 scalar/line/channel/curve YAML/ETX payloads remain unchanged.
 
 Broader insertion/channel-reference/custom-curve coverage and
 full C02 remain unfinished; R04 public writes remain blocked. See README for

@@ -130,6 +130,9 @@ include required system libraries. Chromium-only checks remain available with
 | Single curve byte-preservation test                | `npm test -- tests/unit/ModelInputCurves.test.ts -t "patches only two captured scalar tokens"`                           |
 | Inputs curve RAM browser workflow                  | `npm run test:smoke -- tests/smoke/input-curves.spec.ts --workers=1`                                                     |
 | Generate test-only Inputs curve cases              | `npm run inputs:curves:fixtures`                                                                                         |
+| Compare eight private Inputs curve reexports       | `npm run inputs:curves:compare -- "/absolute/path/to/private-exports"`                                                   |
+| Inputs curve comparison CLI tests                  | `npm test -- tests/unit/ModelInputCurvesVerificationCli.test.ts`                                                         |
+| Single strict curve-comparison test                | `npm test -- tests/unit/ModelInputCurvesVerificationCli.test.ts -t "builds strict expectations"`                         |
 | Protected radio preferences and app profile tests  | `npm test -- tests/unit/RadioPreferences.test.ts tests/unit/AppRadioProfiles.test.ts tests/unit/RadioProfilesUi.test.ts` |
 | Radio preferences / app profile browser checks     | `npm run test:smoke -- tests/smoke/radio-profiles.spec.ts --workers=1`                                                   |
 | Official catalog / opaque artifact domain and UI   | `npm test -- tests/unit/DownloadCatalog.test.ts tests/unit/DownloadsUi.test.ts`                                          |
@@ -1639,7 +1642,35 @@ two original scalar patches and their saved radio member is unchanged.
 `{native|companion}-curves-{baseline|expo25|diff-minus30|function3}-companion-export.yml`.
 These snapshots contain synthetic calibration/identifiers: **never deploy them**.
 Open/display checks and actual matching-Companion reexport comparison have **not**
-been performed for this curve slice; no curve comparator is supplied.
+been performed for this curve slice. A preparatory comparator is available:
+
+```sh
+npm run inputs:curves:compare -- "/absolute/path/to/private-exports"
+```
+
+It regenerates all eight expectations from the fingerprinted corpus and actual
+RAM engine, never generated YAML/ETX or `expected.json`. Shared private I/O reads
+only the eight named regular YAML reexports in an explicit absolute directory
+outside the repository, capped at **1 MiB each**, with contained symlink targets
+and before/after file/namespace checks. Comparison makes no scans, network
+requests, uploads or writes to either side.
+
+The unchanged whole-model/ordered Inputs comparator checks curve scalars,
+sources/rates/conditions, sequence order/count and all retained context, without
+defaults, repairs or field exceptions. Companion-origin cases must match strictly.
+Native cases may also match only the **complete** corresponding fingerprinted
+Companion form under `pocket-2.12.4-input-curves-paired-corpus-v1`.
+Literal independent baseline/Expo25/Diff-30/function3 model SHA-256 pairs bind
+exactly the same ten non-Inputs metadata differences; partial combinations,
+changed curve parameters or unrelated data fail. Each passing case reports
+strict or the named paired policy; failures return nonzero with bounded
+case/path diagnostics, not private model values. All 56 prior scalar/line/channel/
+curve YAML/ETX payloads remain unchanged.
+
+**Data equality does not authenticate Companion origin or confirm displayed
+behavior:** copied generated YAML can pass. Synthetic comparator tests do not
+replace actual private reexports and separate operator opening/display checks,
+neither of which has been supplied for this slice.
 
 Curve output/collection ownership requires separate actual qualification and
 review. Custom points/graphs, firmware simulation, insertion/defaults, reference
