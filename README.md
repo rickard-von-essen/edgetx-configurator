@@ -134,6 +134,10 @@ include required system libraries. Chromium-only checks remain available with
 | Generate test-only Inputs curve cases              | `npm run inputs:curves:fixtures`                                                                                         |
 | Compare eight private Inputs curve reexports       | `npm run inputs:curves:compare -- "/absolute/path/to/private-exports"`                                                   |
 | Inputs curve comparison CLI tests                  | `npm test -- tests/unit/ModelInputCurvesVerificationCli.test.ts`                                                         |
+| Inputs insertion RAM domain/UI tests               | `npm test -- tests/unit/ModelInputInsertion.test.ts tests/unit/ModelInputInsertionUi.test.ts`                            |
+| Single insertion byte-preservation test            | `npm test -- tests/unit/ModelInputInsertion.test.ts -t "inserts only a new explicit-source default fragment"`            |
+| Inputs insertion RAM browser workflow              | `npm run test:smoke -- tests/smoke/input-insertion.spec.ts --workers=1`                                                  |
+| Generate test-only Inputs insertion cases          | `npm run inputs:insertions:fixtures`                                                                                     |
 | Single strict curve-comparison test                | `npm test -- tests/unit/ModelInputCurvesVerificationCli.test.ts -t "builds strict expectations"`                         |
 | Protected radio preferences and app profile tests  | `npm test -- tests/unit/RadioPreferences.test.ts tests/unit/AppRadioProfiles.test.ts tests/unit/RadioProfilesUi.test.ts` |
 | Radio preferences / app profile browser checks     | `npm run test:smoke -- tests/smoke/radio-profiles.spec.ts --workers=1`                                                   |
@@ -1718,6 +1722,57 @@ npm run test:smoke -- tests/smoke/input-curves.spec.ts tests/smoke/companion-etx
 Custom points/graphs, firmware simulation, insertion/defaults, reference
 renumbering, source/radio writes and R04 release remain blocked. Full C02 is
 unfinished; prior qualified scalar/line/channel output remains unchanged.
+
+### New/default Inputs insertion in RAM (C02)
+
+Under **Models**, explicitly select Pocket ELRS / v2.12.4, inspect a qualified
+model and choose **Start RAM-only Inputs insertion draft**. This separate mode
+appends only into an **already captured channel**, with an explicit qualified
+Inputs source and independent review. Nothing is selected automatically. It does
+not add channels, renumber input names/references, copy/move/delete existing lines
+or default missing original fields. Insertion output and collection commits remain
+**disabled**; existing scalar/line/curve workflows and ownership are unchanged.
+
+At pinned `def35ad324896b45d6607d4778536b1bc5360d20`, Companion
+`input_data.h` clears new line fields to zero and defines `INPUT_MODE_BOTH = 3`;
+`modeledit/inputs.cpp` sets mode 3 and weight 100 after ordered insertion;
+`firmwares/edgetx/yaml_expodata.cpp` writes all fields, including empty name.
+This slice deliberately uses **Companion new-line defaults**: mode 3, weight 100,
+scale/offset 0, switch NONE, nine zero disabled-flight-mode bits, **Diff type 0/
+value 0**, trimSource 0 and empty name. A qualified source is explicitly supplied;
+the cleared NONE source is never a fallback.
+
+Pocket firmware `gui/common/stdlcd/model_inputs.cpp` instead initializes
+**Expo type 1** and finds a source through channel-order/hardware availability.
+That dynamic behavior is not reproduced or inferred from file format, channel,
+AETR order or a filename. Trim behavior and physical source availability are not
+simulated or authenticated.
+
+The shared `modelInputLineSource.ts` preserves exact supported block-sequence/
+mapping CST fragments. The insertion engine adds a new default fragment at the
+selected captured group's end while retaining every original line, unknown field,
+comment, UTF-8/CRLF byte and every other model byte. Native channels, input names
+and references stay unchanged; displayed line indices necessarily shift.
+Missing/ambiguous/flow/unqualified/BOM-prefixed originals remain read-only.
+Preflight **1..64 lines / 1 MiB actual UTF-8** and native/ordered Inputs reinspection
+precede immutable bounded history changes. Rejected commands preserve redo;
+undo/redo/reset retain exact originals. Pending/root/profile/source/busy/cancel/
+stale/read guards remain authoritative. There is no insertion plan/export/
+collection API or partial output that could omit the new line.
+
+After browser tests, `npm run inputs:insertions:fixtures` generates eight
+**TEST-ONLY** native/Companion baseline, first-channel (explicit Ele), last-channel
+(explicit Ail) and restored YAML/ETX snapshots in ignored
+`test-results/c02-input-insertions/`. Original model fields and saved radio bytes
+are retained. `expected.json` lists later private reexport names:
+`{native|companion}-insertions-{baseline|first-channel|last-channel|restored}-companion-export.yml`.
+These contain synthetic calibration/identifiers: **never deploy them**.
+Actual Companion insertion opening/display/private reexport qualification is
+**unperformed**; there is no insertion comparator or ownership release.
+All 56 earlier scalar/line/channel/curve payloads remain unchanged.
+
+Custom points/graphs, simulation, reference renumbering and source/radio/R04
+writes remain blocked. Full C02 is unfinished.
 
 ### Radio preferences and separate app profiles (A01)
 

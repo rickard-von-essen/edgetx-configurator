@@ -248,6 +248,35 @@ pending/root guards and reversible history.
 Custom points/graphs, simulation, reference renumbering and source/radio writes
 remain blocked. Prior 56 scalar/line/channel/curve YAML/ETX payloads remain unchanged.
 
+**Separate new/default-line RAM insertion preparation implemented.**
+Append only into an already captured channel with an explicit qualified Inputs
+source and review; no channel/input-name/reference renumbering or existing-line
+copy/move/delete. Pinned Companion `input_data.h` clears fields to zero;
+`modeledit/inputs.cpp` sets mode3/weight100; native YAML serializes all fields.
+Use labeled Companion defaults: Diff0/value0, scale/offset0, switchNONE, nine zero
+disabled-flight-mode bits, trimSource0 and empty name. Never default the source
+to NONE. Firmware stdlcd insertion instead selects Expo1 and dynamically maps
+channel-order/hardware sources; that different behavior is not inferred here.
+
+Shared block CST capture preserves every original fragment and all other model
+bytes, including unknown metadata and UTF-8/CRLF. Only a new default fragment is
+added at the captured group end. Displayed row positions shift, not native channel/
+input-name/reference IDs. Reject unqualified/missing/flow/ambiguous/BOM originals,
+invalid source/target and actual 1 MiB/1..64 candidate limits before history changes.
+Immutable originals, rejected redo, undo/redo/reset and explicit pending/root/
+profile/source/busy/cancel/stale/read guards remain authoritative.
+The separate exclusive browser draft has no insertion output or collection API;
+do not emit a partial old-origin plan that silently omits a new line.
+
+`inputs:insertions:fixtures` generates eight fingerprint-derived native/Companion
+baseline/first-channel/last-channel/restored TEST-ONLY YAML/ETX cases after browser
+tests. Original fields and radio bytes are retained; never deploy them.
+Actual Companion insertion opening/display/private reexport qualification is
+unperformed. Insertion comparison, source-bound output and collection ownership
+require separate tasks. Existing scalar/line/curve APIs and all 56 prior payloads
+remain unchanged; source/radio writes, custom points/graphs and reference mapping
+remain blocked.
+
 Broader insertion/channel-reference/custom-curve coverage and
 full C02 remain unfinished; R04 public writes remain blocked. See README for
 commands, qualification candidate locations and exact scope.

@@ -8,6 +8,7 @@ import type { ModelCatalogue, ModelRow } from "./catalogue";
 import ModelDraftPanel from "./ModelDraftPanel.vue";
 import ModelInputLinesPanel from "./ModelInputLinesPanel.vue";
 import ModelInputCurvesPanel from "./ModelInputCurvesPanel.vue";
+import ModelInputInsertionPanel from "./ModelInputInsertionPanel.vue";
 import ModelReferenceInspection from "./ModelReferenceInspection.vue";
 import type { DraftGuardState } from "./modelDraft";
 import { qualifyEtx } from "../companion/document";
@@ -18,7 +19,7 @@ const emit = defineEmits<{
     requestDiscard: [label: string, action: () => void];
     busy: [value: boolean];
 }>();
-const draftMode = ref<"scalar" | "input-lines" | "input-curves">();
+const draftMode = ref<"scalar" | "input-lines" | "input-curves" | "input-insertion">();
 const draftGuard = shallowRef<DraftGuardState>();
 const profileId = ref("");
 const catalogue = shallowRef<ModelCatalogue>();
@@ -311,6 +312,23 @@ function selectModel(id: number) {
             >
             <ModelInputCurvesPanel
                 v-if="draftMode === 'input-curves'"
+                :workspace="workspace"
+                :file="detail.file"
+                :profile-id="profileId"
+                :busy="busy"
+                @guard="updateGuard"
+                @close="closeDraft"
+                @request-discard="guarded"
+                @busy="emit('busy', $event)"
+            />
+            <UButton
+                v-if="detail.draftEligible && !draftMode && !loading && !companionIssues.length"
+                :disabled="busy"
+                @click="draftMode = 'input-insertion'"
+                >Start RAM-only Inputs insertion draft</UButton
+            >
+            <ModelInputInsertionPanel
+                v-if="draftMode === 'input-insertion'"
                 :workspace="workspace"
                 :file="detail.file"
                 :profile-id="profileId"

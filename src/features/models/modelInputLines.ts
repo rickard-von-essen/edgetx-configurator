@@ -1,9 +1,10 @@
-import { CST, isMap, isScalar, isSeq, parseDocument } from "yaml";
 import { encodeField, fieldRule, NativeCodecError } from "../../domain/edgetx/fields";
 import { inspectNativeYaml, NATIVE_YAML_LIMITS } from "../../domain/edgetx/nativeYaml";
 import { POCKET_2_12_4 } from "../../domain/edgetx/profile";
 import { inspectModelInputs } from "./modelInputs";
 import type { ModelInputLine } from "./modelInputs";
+import { captureInputLineSource } from "./modelInputLineSource";
+import type { CapturedInputLine } from "./modelInputLineSource";
 
 export const INPUT_LINE_HISTORY_LIMIT = 100;
 export const INPUT_LINE_EXPORT_GATE =
@@ -49,15 +50,7 @@ export interface InputLineDraft {
     redo(): boolean;
     reset(): boolean;
 }
-interface Line {
-    readonly id: number;
-    readonly originIndex: number;
-    readonly channel: string;
-    readonly fragment: string;
-    readonly bytes: number;
-    readonly channelStart: number;
-    readonly channelEnd: number;
-}
+type Line = CapturedInputLine;
 interface Frame {
     readonly lines: readonly Line[];
     readonly label: string;
@@ -84,79 +77,8 @@ export function createInputLineDraft(bytes: Uint8Array, options: { readonly prof
     const original = new Uint8Array(bytes);
     const context = inspect(original);
     const text = new TextDecoder().decode(original);
-    const document = parseDocument(text, {
-        schema: "failsafe",
-        version: "1.2",
-        stringKeys: true,
-        keepSourceTokens: true,
-        uniqueKeys: false,
-    });
-    const sequence = document.get("expoData", true);
-    if (!isSeq(sequence) || sequence.srcToken?.type !== "block-seq" || !sequence.range)
-        throw new NativeCodecError(
-            "input-lines-shape",
-            "Line operations require a captured block sequence; flow or ambiguous shapes remain read-only.",
-            ["expoData"],
-        );
-    const token = sequence.srcToken;
-    const firstOffset = token.items[0]?.start[0]?.offset;
-    if (firstOffset === undefined || token.items.length !== context.rows.length)
-        throw new NativeCodecError("input-lines-shape", "The captured line boundaries are incomplete.", ["expoData"]);
-    const start = text.lastIndexOf("\n", firstOffset - 1) + 1;
-    const indentation = text.slice(start, firstOffset);
-    if (!/^ *$/u.test(indentation) || indentation.length !== token.indent)
-        throw new NativeCodecError("input-lines-shape", "The captured sequence indentation is unsupported.", [
-            "expoData",
-        ]);
-    const prefix = text.slice(0, start);
-    const tail = text.slice(sequence.range[2]);
     const encoder = new TextEncoder();
-    const initialLines = Object.freeze(
-        token.items.map((item, index): Line => {
-            const fragment =
-                (index === 0 ? indentation : "") +
-                CST.stringify({ type: "block-seq", offset: token.offset, indent: token.indent, items: [item] });
-            if (
-                item.value?.type !== "block-map" ||
-                !fragment.startsWith(`${indentation}-`) ||
-                !/\r?\n$/u.test(fragment)
-            )
-                throw new NativeCodecError(
-                    "input-lines-shape",
-                    "Each line requires a consistently indented block mapping with a terminating newline; ambiguous leading trivia remains read-only.",
-                    ["expoData", index],
-                );
-            const node = sequence.items[index];
-            const channel = isMap(node) ? node.get("chn", true) : undefined;
-            const fragmentStart = index === 0 ? start : item.start[0]?.offset;
-            if (
-                !isScalar(channel) ||
-                !channel.range ||
-                fragmentStart === undefined ||
-                channel.range[0] < fragmentStart ||
-                channel.range[1] > fragmentStart + fragment.length
-            )
-                throw new NativeCodecError("input-lines-shape", "The captured channel scalar range is unavailable.", [
-                    "expoData",
-                    index,
-                    "chn",
-                ]);
-            return Object.freeze({
-                id: index,
-                originIndex: index,
-                channel: context.rows[index]!.channel!,
-                fragment,
-                bytes: encoder.encode(fragment).length,
-                channelStart: channel.range[0] - fragmentStart,
-                channelEnd: channel.range[1] - fragmentStart,
-            });
-        }),
-    );
-    if (prefix + initialLines.map((line) => line.fragment).join("") + tail !== text)
-        throw new NativeCodecError("input-lines-shape", "Captured line fragments do not preserve the exact source.", [
-            "expoData",
-        ]);
-    const fixedBytes = encoder.encode(prefix).length + encoder.encode(tail).length;
+    const { prefix, tail, lines: initialLines, fixedBytes } = captureInputLineSource(text, context.rows);
     const initial = Object.freeze({ lines: initialLines, label: "" });
     let frames: readonly Frame[] = [initial];
     let cursor = 0;
