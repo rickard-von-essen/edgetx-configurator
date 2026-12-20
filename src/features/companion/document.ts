@@ -13,6 +13,8 @@ import { prepareInputLineExport } from "../models/modelInputLineExport";
 import type { InputLinePlan } from "../models/modelInputLines";
 import { prepareInputCurveExport } from "../models/modelInputCurveExport";
 import type { InputCurvePlan } from "../models/modelInputCurves";
+import { prepareInputInsertionExport } from "../models/modelInputInsertionExport";
+import type { InputInsertionPlan } from "../models/modelInputInsertion";
 import { prepareModelNotes } from "../models/modelBundle";
 import type { NotesSelection } from "../models/notesDraft";
 
@@ -221,6 +223,18 @@ export async function prepareInputCurveEtxExport(
 ) {
     const document = await exportModelSource(workspace, file, options.profileId, options.signal);
     const model = await prepareInputCurveExport(file, options);
+    const replacements = new Map<string, Blob>();
+    if (!model.noOp) replacements.set(file.path, model.blob);
+    return finishEtxExport(workspace, document, model, replacements, options.signal);
+}
+
+export async function prepareInputInsertionEtxExport(
+    workspace: RawWorkspace,
+    file: WorkspaceFile,
+    options: { readonly profileId: string; readonly plan: InputInsertionPlan; readonly signal?: AbortSignal },
+) {
+    const document = await exportModelSource(workspace, file, options.profileId, options.signal);
+    const model = await prepareInputInsertionExport(file, options);
     const replacements = new Map<string, Blob>();
     if (!model.noOp) replacements.set(file.path, model.blob);
     return finishEtxExport(workspace, document, model, replacements, options.signal);

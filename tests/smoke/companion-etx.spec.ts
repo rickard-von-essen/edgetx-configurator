@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { zipSync, unzipSync } from "fflate";
 import { createInputLineDraft } from "../../src/features/models/modelInputLines";
 import { createInputCurveDraft } from "../../src/features/models/modelInputCurves";
+import { createInputInsertionDraft } from "../../src/features/models/modelInputInsertion";
 
 const original = readFileSync(new URL("../fixtures/pocket-2.12.4/companion/pocket.etx", import.meta.url));
 const baseline = unzipSync(original);
@@ -19,6 +20,58 @@ function captured() {
         "EMPTY/": new Uint8Array(),
     };
 }
+
+test("downloads exact genuine insertion archive no-op and all reviewed insertions with other members retained", async ({
+    page,
+}) => {
+    const members = captured();
+    const input = Buffer.from(zipSync(members, { level: 6 }));
+    const profileId = "pocket-elrs-2.12.4";
+    await page.goto("/");
+    await page
+        .getByLabel("Open Companion .etx document")
+        .setInputFiles({ name: "insertions.etx", mimeType: "application/zip", buffer: input });
+    await page.getByRole("button", { name: "Models", exact: true }).click();
+    await page.getByLabel("Model format context").selectOption(profileId);
+    await page.getByRole("button", { name: "Inspect model file MODELS/model07.yml" }).click();
+    await page.getByRole("button", { name: "Start RAM-only Inputs insertion draft", exact: true }).click();
+    async function output() {
+        await page.getByRole("checkbox", { name: /I reviewed every inserted line/ }).check();
+        await page.getByRole("checkbox", { name: /I will save insertion output/ }).check();
+        await page.getByRole("button", { name: "Prepare Inputs insertion output", exact: true }).click();
+        const [download] = await Promise.all([
+            page.waitForEvent("download"),
+            page.getByRole("button", { name: "Download Inputs insertion output", exact: true }).click(),
+        ]);
+        const path = await download.path();
+        if (!path) throw new Error("Missing source-bound insertion archive");
+        expect(download.suggestedFilename()).toBe("insertions.etx");
+        return readFileSync(path);
+    }
+    expect(await output()).toEqual(input);
+    const expected = createInputInsertionDraft(members["MODELS/model07.yml"]!, { profileId });
+    for (const [channel, source] of [
+        ["3", "Ail"],
+        ["0", "Ele"],
+    ]) {
+        await page.getByLabel("Captured channel for new line", { exact: true }).selectOption(channel!);
+        await page.getByLabel("Explicit source for new Inputs line", { exact: true }).selectOption(source!);
+        await expect(page.getByLabel("Prepared Inputs insertion output")).toHaveCount(0);
+        await page.locator("#input-insertion-reviewed").check();
+        await page.getByRole("button", { name: "Append reviewed Inputs line to RAM", exact: true }).click();
+        expected.append(Number(channel), source!);
+    }
+    const result = unzipSync(await output());
+    expect(Buffer.from(result["MODELS/model07.yml"]!)).toEqual(Buffer.from(expected.draftBytes()));
+    for (const [path, bytes] of Object.entries(members))
+        if (path !== "MODELS/model07.yml") expect(Buffer.from(result[path]!)).toEqual(Buffer.from(bytes));
+    await expect(page.getByLabel("Inputs insertion draft state")).toContainText("Unsaved");
+    await page.getByRole("button", { name: "Inventory", exact: true }).click();
+    await page.getByRole("button", { name: "Keep model draft", exact: true }).click();
+    await page.getByRole("button", { name: "Undo Inputs insertion", exact: true }).click();
+    await expect(page.getByLabel("Prepared Inputs insertion output")).toHaveCount(0);
+    await page.getByRole("button", { name: "Redo Inputs insertion", exact: true }).click();
+});
 
 test("downloads exact genuine curve archive no-op and complete reviewed curve pairs with all other members retained", async ({
     page,

@@ -11,10 +11,12 @@ import {
     prepareEtxExport,
     prepareInputLineEtxExport,
     prepareInputCurveEtxExport,
+    prepareInputInsertionEtxExport,
     qualifyEtx,
 } from "../../src/features/companion/document";
 import { createInputLineDraft } from "../../src/features/models/modelInputLines";
 import { createInputCurveDraft } from "../../src/features/models/modelInputCurves";
+import { createInputInsertionDraft } from "../../src/features/models/modelInputInsertion";
 import { inspectBackup } from "../../src/features/backups/inspection";
 import { readBlobBytes } from "../../src/services/storage/snapshot";
 import { POCKET_2_12_4 } from "../../src/domain/edgetx/profile";
@@ -196,6 +198,45 @@ describe("bounded native Companion ZIP32", () => {
 });
 
 describe("source-qualified native ETX document interchange", () => {
+    it.each([0, 6] as const)(
+        "retains genuine level %s insertion no-op and every unedited member for complete insertion output",
+        async (level) => {
+            const workspace = await document({}, level);
+            const file = model(workspace);
+            const original = await bytes(file.data!);
+            const insertions = createInputInsertionDraft(original, { profileId });
+            const noOp = await prepareInputInsertionEtxExport(workspace, file, { profileId, plan: insertions.plan() });
+            expect(noOp.blob).toBe(originalEtx(workspace).original);
+            insertions.append(3, "Ail");
+            insertions.append(0, "Ele");
+            const output = await prepareInputInsertionEtxExport(workspace, file, {
+                profileId,
+                plan: insertions.plan(),
+            });
+            const members = unzipSync(await bytes(output.blob));
+            equalBytes(members[file.path]!, insertions.draftBytes());
+            for (const [path, data] of Object.entries(files()))
+                if (path !== file.path) equalBytes(members[path]!, data);
+            equalBytes(await bytes(file.data!), original);
+            await expect(
+                prepareInputInsertionEtxExport({ ...workspace }, file, { profileId, plan: insertions.plan() }),
+            ).rejects.toThrow("verified");
+            const stale = { ...insertions.plan(), originalBytes: new Uint8Array(original) };
+            stale.originalBytes[0] = 0;
+            await expect(prepareInputInsertionEtxExport(workspace, file, { profileId, plan: stale })).rejects.toThrow(
+                "exact captured original",
+            );
+            const abort = new AbortController();
+            abort.abort();
+            await expect(
+                prepareInputInsertionEtxExport(workspace, file, {
+                    profileId,
+                    plan: insertions.plan(),
+                    signal: abort.signal,
+                }),
+            ).rejects.toMatchObject({ kind: "cancelled" });
+        },
+    );
     it.each([0, 6] as const)("retains exact genuine level %s curve no-op and every unedited member", async (level) => {
         const workspace = await document({}, level);
         const file = model(workspace);

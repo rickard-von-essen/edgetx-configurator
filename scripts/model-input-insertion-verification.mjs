@@ -48,6 +48,9 @@ async function buildCases(server) {
         "/src/features/models/modelInputInsertion.ts",
     );
     const { POCKET_2_12_4: profile } = await server.ssrLoadModule("/src/domain/edgetx/profile.ts");
+    const { createInputInsertionExportBytes } = await server.ssrLoadModule(
+        "/src/features/models/modelInputInsertionExport.ts",
+    );
     const cases = [];
     for (const origin of ["native", "companion"]) {
         const original = await fixture(`${origin}/MODELS/model07.yml`);
@@ -71,6 +74,15 @@ async function buildCases(server) {
         for (const item of snapshots) {
             if (!Buffer.from(projector.project(item.plan)).equals(Buffer.from(item.bytes)))
                 throw new Error("The source-certified insertion plan must reproduce the complete RAM snapshot.");
+            const publicModel = createInputInsertionExportBytes(original, {
+                filename: "model07.yml",
+                profileId: profile.id,
+                plan: item.plan,
+            });
+            if (!Buffer.from(publicModel.bytes).equals(Buffer.from(item.bytes)))
+                throw new Error(
+                    "The source-bound insertion output must reproduce the complete qualified RAM snapshot.",
+                );
             for (const row of item.state.rows.filter((row) => !row.created)) {
                 const originalRow = baseline.rows[row.originIndex];
                 if (
@@ -166,7 +178,7 @@ try {
             console.log(`Inputs insertion data comparison passed: ${name} (${comparison})`);
         }
         console.log(
-            "DATA COMPARISON ONLY. Companion origin is UNVERIFIED; confirm Companion 2.12.4 opening/display separately. Insertion output/collection, custom points/graphs, reference renumbering and source/radio writes remain blocked.",
+            "DATA COMPARISON ONLY. Companion origin is UNVERIFIED; confirm Companion 2.12.4 opening/display separately. Insertion output/collection requires independent complete-plan review; custom points/graphs, reference renumbering and source/radio writes remain blocked.",
         );
     } else {
         await mkdir(output, { recursive: true });

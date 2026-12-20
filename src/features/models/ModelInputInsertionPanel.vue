@@ -4,17 +4,26 @@ import UButton from "@nuxt/ui/components/Button.vue";
 import NativeReferenceSelect from "../../components/NativeReferenceSelect.vue";
 import { createInputInsertionDraft, INPUT_INSERTION_GATE } from "./modelInputInsertion";
 import type { InputInsertionDraft, InputInsertionState } from "./modelInputInsertion";
+import type { InputInsertionPlan } from "./modelInputInsertion";
+import InputInsertionExportPanel from "./InputInsertionExportPanel.vue";
 import type { DraftGuardState } from "./modelDraft";
 import type { RawWorkspace, WorkspaceFile } from "../workspaces/workspace";
 import { NATIVE_YAML_LIMITS } from "../../domain/edgetx/nativeYaml";
 import { readBlobBytes } from "../../services/storage/snapshot";
 
-const props = defineProps<{ workspace: RawWorkspace; file: WorkspaceFile; profileId: string; busy: boolean }>();
+const props = defineProps<{
+    workspace: RawWorkspace;
+    file: WorkspaceFile;
+    profileId: string;
+    busy: boolean;
+    collectionMode?: boolean;
+}>();
 const emit = defineEmits<{
     guard: [value: DraftGuardState | undefined];
     busy: [value: boolean];
     close: [];
     requestDiscard: [label: string, action: () => void];
+    commit: [value: { plan: InputInsertionPlan }];
 }>();
 const draft = shallowRef<InputInsertionDraft>();
 const state = shallowRef<InputInsertionState>();
@@ -22,13 +31,23 @@ const channel = ref("");
 const source = ref("");
 const reviewed = ref(false);
 const loading = ref(false);
+const exportBusy = ref(false);
+const collectionReviewed = ref(false);
 const errorMessage = ref("");
 const status = ref("");
 let controller: AbortController | undefined;
 let generation = 0;
 const pending = computed(() => channel.value !== "" || source.value !== "");
-const disabled = computed(() => props.busy || loading.value);
-watch(loading, () => emit("busy", loading.value), { flush: "sync" });
+const disabled = computed(() => props.busy || loading.value || exportBusy.value);
+const plan = computed(() => (draft.value && state.value ? draft.value.plan() : undefined));
+watch([loading, exportBusy], () => emit("busy", loading.value || exportBusy.value), { flush: "sync" });
+watch(
+    [state, pending],
+    () => {
+        collectionReviewed.value = false;
+    },
+    { flush: "sync" },
+);
 watch(
     [channel, source],
     () => {
@@ -126,7 +145,7 @@ function append() {
     try {
         draft.value.append(Number(channel.value), source.value);
         sync(
-            "Appended one reviewed Companion default line to RAM only; insertion output and collection commits remain gated.",
+            "Appended one reviewed Companion default line to RAM. Independently review the complete source-bound output or collection commit.",
         );
     } catch (error) {
         errorMessage.value = error instanceof Error ? error.message : "Insertion command rejected.";
@@ -159,6 +178,14 @@ function display(raw: string | undefined) {
         : raw.length > 256
           ? `${raw.slice(0, 256)} (display truncated; complete data retained)`
           : raw;
+}
+function commitCollection() {
+    if (disabled.value || pending.value || !plan.value || !collectionReviewed.value) {
+        errorMessage.value =
+            "Resolve pending insertion choices, review the complete insertion plan and wait for idle state.";
+        return;
+    }
+    emit("commit", { plan: plan.value });
 }
 </script>
 
@@ -213,8 +240,8 @@ function display(raw: string | undefined) {
                     type="checkbox"
                     :disabled="disabled || channel === '' || source === ''"
                 />
-                I reviewed the captured target, explicit source and Companion new-line defaults; RAM only, no output or
-                collection commit.</label
+                I reviewed the captured target, explicit source and Companion new-line defaults; output or collection
+                requires a separate complete-plan review.</label
             >
             <UButton
                 :disabled="disabled || channel === '' || source === '' || !reviewed || state.rows.length >= 64"
@@ -266,6 +293,32 @@ function display(raw: string | undefined) {
             <ol aria-label="Inputs insertion history">
                 <li v-for="(label, index) in state.operations" :key="index">{{ label }}</li>
             </ol>
+            <InputInsertionExportPanel
+                v-if="plan && !collectionMode"
+                :workspace="workspace"
+                :file="file"
+                :profile-id="profileId"
+                :plan="plan"
+                :revision="state.revision"
+                :pending="pending"
+                :busy="disabled"
+                @busy="exportBusy = $event"
+            />
+            <template v-else-if="plan">
+                <label class="block"
+                    ><input
+                        id="collection-insertions-reviewed"
+                        v-model="collectionReviewed"
+                        type="checkbox"
+                        :disabled="disabled || pending"
+                    />
+                    I reviewed the complete insertion plan for this collection model, all new defaults/explicit sources,
+                    retained originals and unchanged channels/input names/references, names/notes/RF data.</label
+                >
+                <UButton :disabled="disabled || pending || !collectionReviewed" @click="commitCollection"
+                    >Apply reviewed Inputs insertions to collection</UButton
+                >
+            </template>
         </template>
         <p role="status" aria-live="polite">{{ status }}</p>
         <p v-if="errorMessage" role="alert" class="text-error">{{ errorMessage }}</p>

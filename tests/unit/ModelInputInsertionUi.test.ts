@@ -40,8 +40,8 @@ async function choose(wrapper: VueWrapper) {
     await wrapper.get("#input-insertion-channel").setValue("0");
     await wrapper.get("#input-insertion-source").setValue("Ele");
 }
-describe("exclusive reviewed RAM-only default insertion", () => {
-    it("requires explicit source/channel/default review, preserves originals and keeps all output/collection controls absent", async () => {
+describe("exclusive reviewed default insertion in RAM", () => {
+    it("requires explicit source/channel/default review, preserves originals and keeps output independently reviewed", async () => {
         const { wrapper, file } = await panel();
         expect(wrapper.get<HTMLSelectElement>("#input-insertion-channel").element.value).toBe("");
         expect(wrapper.get<HTMLSelectElement>("#input-insertion-source").element.value).toBe("");
@@ -57,7 +57,10 @@ describe("exclusive reviewed RAM-only default insertion", () => {
         expect(wrapper.get('[aria-label="RAM inserted Inputs lines"]').findAll("tbody tr")).toHaveLength(2);
         expect(wrapper.text()).toContain("New Companion default line");
         expect(wrapper.get('[aria-label="Inputs insertion qualification gate"]').text()).toContain("remain disabled");
-        expect(wrapper.findAll("button").some((item) => /Prepare|Download|collection/.test(item.text()))).toBe(false);
+        expect(wrapper.find('[aria-label="Reviewed Inputs insertion output"]').exists()).toBe(true);
+        expect(button(wrapper, "Prepare Inputs insertion output").attributes("disabled")).toBeDefined();
+        expect(wrapper.find('[aria-label="Prepared Inputs insertion output"]').exists()).toBe(false);
+        expect(wrapper.find("#collection-insertions-reviewed").exists()).toBe(false);
         expect(wrapper.emitted("commit")).toBeUndefined();
         expect(await blobText(file.data!)).toBe(original);
         await button(wrapper, "Undo Inputs insertion").trigger("click");
@@ -66,6 +69,48 @@ describe("exclusive reviewed RAM-only default insertion", () => {
         expect(wrapper.get('[aria-label="Inputs insertion draft state"]').text()).toContain("Unsaved RAM");
         await button(wrapper, "Reset Inputs insertions to original").trigger("click");
         expect(wrapper.emitted("guard")?.at(-1)).toMatchObject([{ dirty: false }]);
+    });
+    it("emits only an independently reviewed complete collection plan and invalidates pending/history reviews", async () => {
+        const props = await source();
+        const wrapper = mount(ModelInputInsertionPanel, { props: { ...props, collectionMode: true }, global });
+        await vi.waitFor(() => expect(wrapper.find("#input-insertion-channel").exists()).toBe(true));
+        expect(wrapper.find('[aria-label="Reviewed Inputs insertion output"]').exists()).toBe(false);
+        await choose(wrapper);
+        await wrapper.get("#input-insertion-reviewed").setValue(true);
+        await button(wrapper, "Append reviewed Inputs line to RAM").trigger("click");
+        const commit = button(wrapper, "Apply reviewed Inputs insertions to collection");
+        commit.element.removeAttribute("disabled");
+        await commit.trigger("click");
+        expect(wrapper.emitted("commit")).toBeUndefined();
+        await wrapper.get("#collection-insertions-reviewed").setValue(true);
+        await choose(wrapper);
+        expect(wrapper.get<HTMLInputElement>("#collection-insertions-reviewed").element.checked).toBe(false);
+        await commit.trigger("click");
+        expect(wrapper.emitted("commit")).toBeUndefined();
+        await wrapper.get("#input-insertion-reviewed").setValue(true);
+        await button(wrapper, "Append reviewed Inputs line to RAM").trigger("click");
+        await wrapper.get("#collection-insertions-reviewed").setValue(true);
+        await wrapper.setProps({ busy: true });
+        commit.element.removeAttribute("disabled");
+        await commit.trigger("click");
+        expect(wrapper.emitted("commit")).toBeUndefined();
+        await wrapper.setProps({ busy: false });
+        await commit.trigger("click");
+        expect(wrapper.emitted("commit")).toMatchObject([
+            [
+                {
+                    plan: {
+                        insertions: [
+                            { channel: 0, source: "Ele" },
+                            { channel: 0, source: "Ele" },
+                        ],
+                    },
+                },
+            ],
+        ]);
+        await button(wrapper, "Undo Inputs insertion").trigger("click");
+        expect(wrapper.get<HTMLInputElement>("#collection-insertions-reviewed").element.checked).toBe(false);
+        expect(await blobText(props.file.data!)).toBe(original);
     });
     it("rejects forged targets and forced busy/pending history actions without changing the last valid draft", async () => {
         const { wrapper } = await panel();

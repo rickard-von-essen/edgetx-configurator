@@ -6,6 +6,7 @@ import { inspectNativeYaml } from "../../src/domain/edgetx/nativeYaml";
 import { inspectRadioChecksum } from "../../src/domain/edgetx/checksum";
 import { createInputLineDraft } from "../../src/features/models/modelInputLines";
 import { createInputCurveDraft } from "../../src/features/models/modelInputCurves";
+import { createInputInsertionDraft } from "../../src/features/models/modelInputInsertion";
 
 const original = readFileSync(new URL("../fixtures/pocket-2.12.4/companion/pocket.etx", import.meta.url));
 const baseline = unzipSync(original);
@@ -49,6 +50,46 @@ async function download(page: Page) {
     expect(output.suggestedFilename()).toBe("lifecycle.etx");
     return readFileSync(path);
 }
+
+test("commits independently reviewed complete insertion plans and retains earlier collection commands on undo/redo", async ({
+    page,
+}) => {
+    const input = captured();
+    await open(page, Buffer.from(zipSync(input, { level: 6 })));
+    await command(page, "create", "0", "Default");
+    await page.getByRole("button", { name: "Select collection slot 7", exact: true }).click();
+    await page.getByRole("button", { name: "Insert lines in selected collection Inputs", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Prepare Inputs insertion output", exact: true })).toHaveCount(0);
+    await expect(page.getByLabel("RAM Inputs line draft")).toHaveCount(0);
+    await expect(page.getByLabel("RAM Inputs curve draft")).toHaveCount(0);
+    await page.getByLabel("Captured channel for new line", { exact: true }).selectOption("0");
+    await page.getByLabel("Explicit source for new Inputs line", { exact: true }).selectOption("Ele");
+    await page.getByRole("button", { name: "Inventory", exact: true }).click();
+    await page.getByRole("button", { name: "Keep model draft", exact: true }).click();
+    await expect(page.getByLabel("Explicit source for new Inputs line", { exact: true })).toHaveValue("Ele");
+    await page.locator("#input-insertion-reviewed").check();
+    await page.getByRole("button", { name: "Append reviewed Inputs line to RAM", exact: true }).click();
+    await expect(
+        page.getByRole("button", { name: "Apply reviewed Inputs insertions to collection", exact: true }),
+    ).toBeDisabled();
+    await page.locator("#collection-insertions-reviewed").check();
+    await page.getByRole("button", { name: "Apply reviewed Inputs insertions to collection", exact: true }).click();
+    await expect(page.getByLabel("RAM Inputs insertion draft")).toHaveCount(0);
+    const expected = createInputInsertionDraft(input["MODELS/model07.yml"]!, { profileId });
+    expected.append(0, "Ele");
+    const edited = unzipSync(await download(page));
+    expect(Buffer.from(edited["MODELS/model07.yml"]!)).toEqual(Buffer.from(expected.draftBytes()));
+    for (const [path, bytes] of Object.entries(input))
+        if (path !== "MODELS/model07.yml") expect(Buffer.from(edited[path]!)).toEqual(Buffer.from(bytes));
+    expect(edited["MODELS/model00.yml"]).toBeDefined();
+    await page.getByRole("button", { name: "Undo collection command", exact: true }).click();
+    const undone = unzipSync(await download(page));
+    expect(Buffer.from(undone["MODELS/model07.yml"]!)).toEqual(Buffer.from(input["MODELS/model07.yml"]!));
+    expect(undone["MODELS/model00.yml"]).toBeDefined();
+    await page.getByRole("button", { name: "Redo collection command", exact: true }).click();
+    const redone = unzipSync(await download(page));
+    expect(Buffer.from(redone["MODELS/model07.yml"]!)).toEqual(Buffer.from(expected.draftBytes()));
+});
 
 test("commits independently reviewed complete curve plans and preserves earlier collection commands on undo/redo", async ({
     page,

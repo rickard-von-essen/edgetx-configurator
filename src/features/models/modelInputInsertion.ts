@@ -8,7 +8,7 @@ import type { ModelInputLine } from "./modelInputs";
 
 export const INPUT_INSERTION_HISTORY_LIMIT = 100;
 export const INPUT_INSERTION_GATE =
-    "New/default Inputs insertion is RAM-only preparation. Insertion output and collection commits remain disabled pending separate actual Companion qualification and source-bound ownership review. No new channels, input-name/reference renumbering or source/radio writes.";
+    "Only complete source-bound Companion-default insertions into captured channels have separately reviewed offline model/Companion output and reversible RAM collection ownership. No new channels, input-name/reference renumbering, custom curves or simulation. Source/radio writes and broader editing remain disabled.";
 export const INPUT_INSERTION_DEFAULTS = Object.freeze({
     scale: 0,
     mode: 3,

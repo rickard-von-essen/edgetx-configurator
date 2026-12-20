@@ -59,15 +59,21 @@ remain exact, with count/size/context/history/pending/root guards.
 Source-certified RAM projection now binds exact original bytes to a canonical
 final channel/source insertion list, rebuilding only new default fragments while
 retaining all originals. Complete plans survive reset/discarded redo and project
-without history mutation; no output/collection ownership is released.
+without history mutation. Separately reviewed source-bound native YAML/genuine ETX
+output and reversible RAM collection commands now reconstruct the complete plan,
+preserving names/filenames, earlier commands, slots/radio data and notes/assets.
+Independent complete-plan/offline review and pending/source/profile/revision/
+busy/cancel/stale/root guards remain authoritative; saving is unconfirmed.
 Eight test-only insertion cases are generated, with each source plan required to
-reconstruct the complete RAM snapshot. A preparatory bounded comparator
+reconstruct the complete RAM snapshot, including public source-bound output.
+A preparatory bounded comparator
 regenerates fresh strict/full-paired expectations; data equality cannot authenticate
 origin or replace operator checks. All eight insertion cases passed separate
 operator-confirmed Companion 2.12.4 opening/display checks and actual private
 model reexport comparison (native four via the complete pinned paired policy,
-Companion four strictly). Insertion output and collection ownership still require
-separate source-bound implementation/review. Existing scalar/line/curve
+Companion four strictly). Insertion ownership remains limited to the separately
+reviewed exact-source/final-channel-source plan, not broader editing or hardware
+release. Existing scalar/line/curve
 ownership and all 72 prior YAML/ETX payloads stay unchanged; full C02 remains pending.
 A01 provides protected speaker-volume RAM preferences and separate minimal
 app radio profiles with explicit opt-in browser retention; no settings write/export is enabled.

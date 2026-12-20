@@ -135,6 +135,8 @@ include required system libraries. Chromium-only checks remain available with
 | Compare eight private Inputs curve reexports       | `npm run inputs:curves:compare -- "/absolute/path/to/private-exports"`                                                   |
 | Inputs curve comparison CLI tests                  | `npm test -- tests/unit/ModelInputCurvesVerificationCli.test.ts`                                                         |
 | Inputs insertion RAM domain/UI tests               | `npm test -- tests/unit/ModelInputInsertion.test.ts tests/unit/ModelInputInsertionUi.test.ts`                            |
+| Source-bound insertion native output/UI tests      | `npm test -- tests/unit/ModelInputInsertionExport.test.ts tests/unit/InputInsertionExportUi.test.ts`                     |
+| Single complete insertion output test              | `npm test -- tests/unit/ModelInputInsertionExport.test.ts -t "includes every final insertion"`                           |
 | Single insertion byte-preservation test            | `npm test -- tests/unit/ModelInputInsertion.test.ts -t "inserts only a new explicit-source default fragment"`            |
 | Single insertion source-plan test                  | `npm test -- tests/unit/ModelInputInsertion.test.ts -t "reconstructs complete canonical source-certified plans"`         |
 | Inputs insertion RAM browser workflow              | `npm run test:smoke -- tests/smoke/input-insertion.spec.ts --workers=1`                                                  |
@@ -1734,8 +1736,9 @@ model and choose **Start RAM-only Inputs insertion draft**. This separate mode
 appends only into an **already captured channel**, with an explicit qualified
 Inputs source and independent review. Nothing is selected automatically. It does
 not add channels, renumber input names/references, copy/move/delete existing lines
-or default missing original fields. Insertion output and collection commits remain
-**disabled**; existing scalar/line/curve workflows and ownership are unchanged.
+or default missing original fields. Only complete **source-bound offline output
+and reversible RAM collection commands** are available; existing scalar/line/curve
+workflows and ownership are unchanged.
 
 At pinned `def35ad324896b45d6607d4778536b1bc5360d20`, Companion
 `input_data.h` clears new line fields to zero and defines `INPUT_MODE_BOTH = 3`;
@@ -1761,10 +1764,10 @@ Missing/ambiguous/flow/unqualified/BOM-prefixed originals remain read-only.
 Preflight **1..64 lines / 1 MiB actual UTF-8** and native/ordered Inputs reinspection
 precede immutable bounded history changes. Rejected commands preserve redo;
 undo/redo/reset retain exact originals. Pending/root/profile/source/busy/cancel/
-stale/read guards remain authoritative. There is no insertion export/collection
-API or partial output that could omit the new line.
+stale/read guards remain authoritative. Never emit a partial old-origin plan or
+output that could omit a new line.
 
-The domain now exposes **RAM-only source-certified projection groundwork**:
+The domain exposes **source-certified complete insertion projection**:
 `plan()` captures a defensive exact-original byte certificate and a frozen
 canonical final list of `{channel, source}` insertions, not command history.
 `project(plan)` starts from every original fragment in original order and rebuilds
@@ -1775,15 +1778,43 @@ any history changes. Projection is pure; complete saved plans survive reset or
 discarded redo branches, and an empty plan reproduces the exact original.
 No replacement bytes, field overrides, new channels or reference renumbering
 are accepted. A derived plan must reproduce the **complete** current RAM model.
-This is not an application output or collection ownership release; the browser
-and existing scalar/line/curve APIs remain unchanged.
+Existing scalar/line/curve and NativeEdit APIs remain unchanged.
+
+`modelInputInsertionExport.ts` reconstructs from the freshly read captured model,
+preserves its name and numbered filename, then hashes original and output bytes.
+In the browser, independently review **every** new line/default/source and all
+retained data, then acknowledge a new empty offline destination away from source/
+radio/SD and overwrite prompts. **Prepare Inputs insertion output** only prepares
+RAM bytes; **Download Inputs insertion output** requests a browser download.
+Saving, destination and final filename remain unconfirmed; the draft stays unsaved.
+Pending choices block preparation/download. Source/plan/revision/profile changes
+release prepared bytes and acknowledgements; busy/cancel/stale work cannot publish
+late results.
+
+Native file workspaces download one model YAML, not a full backup or notes bundle.
+Genuine captured Companion documents reuse the existing qualification/finalizer
+to produce a native ETX archive with every unedited member exact. No-op keeps the
+**original archive bytes**, including compression; edited ZIP metadata/compression
+may change. Forged archive flags, foreign members and stale source plans fail.
+
+Under **Model lifecycle**, choose **Insert lines in selected collection Inputs**.
+This exclusive leaf editor has a separate complete-plan acknowledgement and
+**Apply reviewed Inputs insertions to collection**, not standalone output controls.
+The validated current-model command reuses source reconstruction and collection
+history, preserving earlier commands, slots/active selection, radio data and
+notes/assets. Undo/redo/reset are reversible; stale, unreviewed or cancelled
+commands do not consume history, and a no-op preserves redo. Collection archive
+preparation/download still requires its own review and offline acknowledgement.
+No mixed scalar/line/curve/insertion session, arbitrary replacement data, notes
+editing/bundle or source/radio ownership is added.
 
 After browser tests, `npm run inputs:insertions:fixtures` generates eight
 **TEST-ONLY** native/Companion baseline, first-channel (explicit Ele), last-channel
 (explicit Ail) and restored YAML/ETX snapshots in ignored
 `test-results/c02-input-insertions/`. Original model fields and saved radio bytes
 are retained. The shared generator/comparison builder requires each source-certified
-plan to reproduce its entire RAM snapshot through a fresh original-bound draft.
+plan and public source-reconstructed output to reproduce its entire RAM snapshot
+through a fresh original-bound draft.
 `expected.json` lists later private reexport names:
 `{native|companion}-insertions-{baseline|first-channel|last-channel|restored}-companion-export.yml`.
 These contain synthetic calibration/identifiers: **never deploy them**.
@@ -1821,9 +1852,9 @@ behavior:** copied generated cases can pass. Synthetic checks do not replace
 actual named private reexports and separate operator opening/display confirmation,
 both of which have now been supplied and recorded for these eight insertion cases.
 This evidence applies only to the named pairs, not broader insertion behavior or
-hardware qualification. Insertion output/collection ownership still requires a
-separate source-bound implementation and ownership review; these passes do not
-enable it.
+hardware qualification. Separately reviewed insertion output/collection ownership
+is limited to the exact-source/final-channel-source projection above; comparison
+alone does not grant broader ownership or hardware release.
 
 Custom points/graphs, simulation, reference renumbering and source/radio/R04
 writes remain blocked. Full C02 is unfinished.

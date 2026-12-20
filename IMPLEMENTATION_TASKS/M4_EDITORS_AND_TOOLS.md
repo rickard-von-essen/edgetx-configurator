@@ -265,10 +265,10 @@ input-name/reference IDs. Reject unqualified/missing/flow/ambiguous/BOM original
 invalid source/target and actual 1 MiB/1..64 candidate limits before history changes.
 Immutable originals, rejected redo, undo/redo/reset and explicit pending/root/
 profile/source/busy/cancel/stale/read guards remain authoritative.
-The separate exclusive browser draft has no insertion output or collection API;
-do not emit a partial old-origin plan that silently omits a new line.
+The separate exclusive browser draft never emits a partial old-origin plan that
+silently omits a new line.
 
-**Source-certified RAM projection groundwork implemented, not ownership release.**
+**Source-certified complete insertion projection implemented.**
 `plan()` retains defensive exact-original bytes and a frozen canonical final
 channel/source insertion list independent of history. Pure `project(plan)` retains
 all original fragments in order and uses the existing Companion-default factory
@@ -277,13 +277,28 @@ order. Reject stale certificates, invalid list/count/channel/source/order/contex
 and actual UTF-8 limits. Complete plans reproduce the whole RAM model and survive
 reset/discarded redo; empty plans reproduce exact originals without history mutation.
 No replacement bytes, overrides, new channels or reference renumbering.
-Browser controls and existing scalar/line/curve ownership remain unchanged.
+Existing scalar/line/curve and NativeEdit ownership remain unchanged.
+
+**Bounded source-bound offline output and reversible RAM collection implemented.**
+Fresh source capture and complete projection preserve names/numbered filenames
+and hash original/output bytes. Native output is one model YAML; genuine captured
+Companion output reuses archive qualification/finalization, retains exact original
+archive bytes on no-op and every unedited member on edits. Separate complete-plan/
+offline review, prepare-before-download and pending/source/profile/plan/revision/
+busy/cancel/stale guards remain authoritative; saving is unconfirmed and the
+draft remains unsaved. Collection mode is exclusive, emits only an independently
+reviewed complete plan to validated current-model source reconstruction, and
+preserves earlier commands, slots/active selection, radio data and notes/assets.
+Undo/redo/reset are reversible; rejected/cancelled/no-op commands preserve history/
+redo. No mixed scalar/line/curve/insertion session, new notes editing/bundle,
+replacement data or source/radio release. Focused domain/output/ETX/collection/UI
+and browser workflows cover complete output and preservation.
 
 `inputs:insertions:fixtures` generates eight fingerprint-derived native/Companion
 baseline/first-channel/last-channel/restored TEST-ONLY YAML/ETX cases after browser
-tests. The shared builder requires every source-certified plan to reconstruct its
-complete RAM snapshot through a fresh original-bound draft. Original fields and
-radio bytes are retained; never deploy them.
+tests. The shared builder requires every source-certified plan and public output
+to reconstruct its complete RAM snapshot through a fresh original-bound draft.
+Original fields and radio bytes are retained; never deploy them.
 The preparatory `inputs:insertions:compare` now shares one fresh fingerprinted-corpus/
 actual RAM insertion case builder and unchanged whole-model/ordered Inputs comparator.
 Shared private I/O reads only eight named regular outside-repository YAMLs, capped
@@ -299,9 +314,9 @@ synthetic cases can pass. All eight insertion cases now passed operator-confirme
 Companion 2.12.4 opening/display checks and actual private model reexport comparison:
 native four via the complete pinned paired-corpus policy, Companion four strictly.
 This evidence is limited to the named pairs and does not authenticate origin or
-qualify broader insertion/hardware behavior. Source-bound insertion output and
-collection ownership still require a separate implementation and ownership
-review; these passes do not enable them.
+qualify broader insertion/hardware behavior. Separate insertion output/collection
+ownership is limited to exact-source/final-channel-source projection, not broader
+editing or hardware release; comparison alone does not grant ownership.
 Existing scalar/line/curve APIs and all 72 prior YAML/ETX payloads
 remain unchanged; source/radio writes, custom points/graphs and reference mapping
 remain blocked.

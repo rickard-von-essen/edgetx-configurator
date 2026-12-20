@@ -15,6 +15,7 @@ import { modelExportSha256 } from "../../src/features/models/modelNameExport";
 import { createModelDraft } from "../../src/features/models/modelDraft";
 import { createInputLineDraft } from "../../src/features/models/modelInputLines";
 import { createInputCurveDraft } from "../../src/features/models/modelInputCurves";
+import { createInputInsertionDraft } from "../../src/features/models/modelInputInsertion";
 
 beforeEach(() => vi.stubGlobal("crypto", webcrypto));
 afterEach(() => vi.unstubAllGlobals());
@@ -74,6 +75,48 @@ describe("qualified Pocket default", () => {
 });
 
 describe("immutable native collection lifecycle", () => {
+    it("commits complete insertions reversibly, preserves earlier commands and rejects stale/unreviewed plans", async () => {
+        const { draft, workspace } = await setup();
+        const id = draft.state().activeId;
+        const insertions = createInputInsertionDraft(fixture("MODELS/model07.yml"), { profileId });
+        insertions.append(3, "Ail");
+        insertions.append(0, "Ele");
+        await draft.create(0, edit);
+        await expect(draft.insertInputLines(id, { reviewed: false, plan: insertions.plan() })).rejects.toThrow(
+            "review",
+        );
+        const abort = new AbortController();
+        abort.abort();
+        await expect(
+            draft.insertInputLines(id, { ...review, plan: insertions.plan(), signal: abort.signal }),
+        ).rejects.toMatchObject({ kind: "cancelled" });
+        expect(draft.state().undoSteps).toBe(1);
+        await draft.insertInputLines(id, { ...review, plan: insertions.plan() });
+        const members = unzipSync(await read((await draft.prepareExport(exportReview)).blob));
+        expect(Array.from(members["MODELS/model07.yml"]!)).toEqual(Array.from(insertions.draftBytes()));
+        const original = unzipSync(await read(originalEtx(workspace).original));
+        for (const [path, bytes] of Object.entries(original))
+            if (path !== "MODELS/model07.yml") expect(Array.from(members[path]!)).toEqual(Array.from(bytes));
+        expect(draft.state().models.some((model) => model.slot === 0)).toBe(true);
+        await expect(draft.insertInputLines(id, { ...review, plan: insertions.plan() })).rejects.toThrow(
+            "exact captured original",
+        );
+        expect(draft.state().undoSteps).toBe(2);
+        draft.undo();
+        expect(draft.state().models.some((model) => model.slot === 0)).toBe(true);
+        expect(
+            Array.from(unzipSync(await read((await draft.prepareExport(exportReview)).blob))["MODELS/model07.yml"]!),
+        ).toEqual(Array.from(fixture("MODELS/model07.yml")));
+        expect(draft.state().redoSteps).toBe(1);
+        const noOp = createInputInsertionDraft(fixture("MODELS/model07.yml"), { profileId }).plan();
+        expect(await draft.insertInputLines(id, { ...review, plan: noOp })).toBe(false);
+        expect(draft.state().redoSteps).toBe(1);
+        draft.redo();
+        expect(draft.state().undoSteps).toBe(2);
+        draft.reset();
+        expect(draft.state().undoSteps).toBe(0);
+        expect((await draft.prepareExport(exportReview)).blob).toBe(originalEtx(workspace).original);
+    });
     it("commits complete source-bound curves reversibly, preserves prior frames and rejects stale/unreviewed plans", async () => {
         const { draft, workspace } = await setup();
         const id = draft.state().activeId;

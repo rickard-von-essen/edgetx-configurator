@@ -15,6 +15,8 @@ import { prepareInputLineExport } from "./modelInputLineExport";
 import type { InputLinePlan } from "./modelInputLines";
 import { prepareInputCurveExport } from "./modelInputCurveExport";
 import type { InputCurvePlan } from "./modelInputCurves";
+import { prepareInputInsertionExport } from "./modelInputInsertionExport";
+import type { InputInsertionPlan } from "./modelInputInsertion";
 import type { NotesSelection } from "./notesDraft";
 
 export const MODEL_LIFECYCLE_LIMITS = Object.freeze({ slots: POCKET_2_12_4.modelSlots, history: 100 });
@@ -483,6 +485,29 @@ export async function createModelLifecycle(workspace: RawWorkspace, profileId: s
             return command("Apply reviewed source-bound Inputs curve plan", options, async () => {
                 const model = selected(id);
                 const prepared = await prepareInputCurveExport(model.file, { profileId, ...options });
+                const file = prepared.noOp ? model.file : fileWith(model.file, model.file.path, prepared.blob);
+                const nextWorkspace = workspaceWith(
+                    workspace,
+                    current().workspace.entries.map((entry) => (entry.id === id ? file : entry)),
+                );
+                const doc = qualified(
+                    new Uint8Array(await readBlobBytes(file.data!, options.signal)),
+                    profileId,
+                    "model",
+                );
+                return {
+                    workspace: nextWorkspace,
+                    models: current().models.map((item) =>
+                        item.id === id ? modelRecord(file, model.slot, doc) : item,
+                    ),
+                    activeId: current().activeId,
+                };
+            });
+        },
+        async insertInputLines(id: number, options: LifecycleReview & { readonly plan: InputInsertionPlan }) {
+            return command("Apply reviewed source-bound Inputs insertion plan", options, async () => {
+                const model = selected(id);
+                const prepared = await prepareInputInsertionExport(model.file, { profileId, ...options });
                 const file = prepared.noOp ? model.file : fileWith(model.file, model.file.path, prepared.blob);
                 const nextWorkspace = workspaceWith(
                     workspace,
