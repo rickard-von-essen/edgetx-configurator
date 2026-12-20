@@ -128,6 +128,8 @@ include required system libraries. Chromium-only checks remain available with
 | Inputs channel comparison CLI tests                | `npm test -- tests/unit/ModelInputChannelsVerificationCli.test.ts`                                                       |
 | Inputs curve RAM domain/UI tests                   | `npm test -- tests/unit/ModelInputCurves.test.ts tests/unit/ModelInputCurvesUi.test.ts`                                  |
 | Source-bound curve native output/UI tests          | `npm test -- tests/unit/ModelInputCurveExport.test.ts tests/unit/InputCurveExportUi.test.ts`                             |
+| Read-only curve preview math/UI tests              | `npm test -- tests/unit/ModelInputCurvePreview.test.ts tests/unit/InputCurvePreviewUi.test.ts`                           |
+| Single pinned integer curve preview test           | `npm test -- tests/unit/ModelInputCurvePreview.test.ts -t "matches independent pinned Diff/Expo vectors"`                |
 | Single exact-source curve plan test                | `npm test -- tests/unit/ModelInputCurves.test.ts -t "reconstructs complete ordered final pair plans"`                    |
 | Single curve byte-preservation test                | `npm test -- tests/unit/ModelInputCurves.test.ts -t "patches only two captured scalar tokens"`                           |
 | Inputs curve RAM browser workflow                  | `npm run test:smoke -- tests/smoke/input-curves.spec.ts --workers=1`                                                     |
@@ -1646,6 +1648,36 @@ their exact token spelling. Candidates stay within **1 MiB** and are reinspected
 against native and ordered Inputs context before changing 100-step bounded history.
 Rejected/no-op commands preserve redo; undo/redo/reset and pending/root/profile/
 busy/cancel/stale/read guards preserve immutable originals.
+
+**Read-only applied curve previews** are available after explicitly selecting a
+supported existing line in the curve draft or collection curve editor. No line is
+selected automatically. The SVG and native-value table use the **applied RAM pair**,
+not pending type/value text; apply, undo and redo update the preview, and reset or
+unsupported/custom/source pairs remove it. Previewing does not edit data or clear
+dirty state, and does not change scalar/line/curve/export/collection ownership.
+
+The new Configurator view uses pinned `def35ad324896b45d6607d4778536b1bc5360d20`
+firmware math: `radio/src/mixer.cpp` `expou`/`expo`, `radio/src/curves.cpp`
+`applyCurve`, and the RESX/nearest-coefficient rounding helpers in `edgetx.h`/
+`edgetx_helpers.h`. Only **non-extended Expo** and literal Diff/Expo -100..100 or
+function 0..6 are represented. Every native integer input -1024..1024 and allowed
+parameter was checked against the compiled pinned functions (**838,041 results**)
+using a literal-only adapter, not a full firmware build or source/GVar evaluator.
+Diff keeps C++ truncation and Expo keeps each integer shift and coefficient
+rounding; a floating-point cubic is not an equivalent replacement.
+
+Axes show curve-only output (%) against input (%), with **67 native samples**
+(step 32 plus -1/0/+1). Connecting lines are a sampled display, not continuous
+simulation. Built-in step jumps are split rather than interpolated: pinned
+`f<0` returns -1024 below zero, and `|f|` returns -1024 **at zero** and +1024 only
+above zero. Native anchor values remain visible in the accessible table.
+Companion `curvereference.cpp` only shows an image for nonzero custom references;
+these literal plots are new Configurator views, not claimed Companion screenshots.
+
+**Curve math is not firmware simulation:** weights/offsets, source/GVar references,
+activation modes/switches, trims, ordered line combination, mixes, outputs, custom
+points and physical/hardware behavior are not evaluated. Out-of-domain inputs or
+unsupported pairs are rejected, never extrapolated or given an identity fallback.
 
 After browser tests, `npm run inputs:curves:fixtures` generates eight **TEST-ONLY**
 native/Companion baseline, Expo 25, Diff -30 and function 3 YAML/ETX snapshots in

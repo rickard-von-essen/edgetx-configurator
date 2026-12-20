@@ -5,6 +5,7 @@ import { createInputCurveDraft, INPUT_CURVE_TYPES, INPUT_CURVE_FUNCTIONS, INPUT_
 import type { InputCurveDraft, InputCurveState } from "./modelInputCurves";
 import type { InputCurvePlan } from "./modelInputCurves";
 import InputCurveExportPanel from "./InputCurveExportPanel.vue";
+import InputCurvePreview from "./InputCurvePreview.vue";
 import type { DraftGuardState } from "./modelDraft";
 import type { RawWorkspace, WorkspaceFile } from "../workspaces/workspace";
 import { NATIVE_YAML_LIMITS } from "../../domain/edgetx/nativeYaml";
@@ -314,6 +315,13 @@ function commitCollection() {
                     </tbody>
                 </table>
             </div>
+            <InputCurvePreview v-if="row?.pair" :pair="row.pair" />
+            <p v-if="row?.pair && pending">
+                Preview uses the applied RAM pair only; pending curve text is not plotted.
+            </p>
+            <p v-else-if="!row?.pair">
+                Choose an existing supported line for a read-only applied curve preview; no default or custom fallback.
+            </p>
             <ol aria-label="Inputs curve command history">
                 <li v-for="(label, index) in state.operations" :key="index">{{ label }}</li>
             </ol>

@@ -69,8 +69,9 @@ const equalBytes = (a: Uint8Array, b: Uint8Array) =>
     a.length === b.length && a.every((byte, index) => byte === b[index]);
 const literal = (raw: string | undefined) =>
     raw !== undefined && /^-?(0|[1-9]\d*)$/u.test(raw) && Number.isSafeInteger(Number(raw)) ? Number(raw) : undefined;
-function supported(pair: InputCurvePair): boolean {
+export function isSupportedInputCurvePair(pair: InputCurvePair): boolean {
     return (
+        Boolean(pair) &&
         Number.isSafeInteger(pair.type) &&
         Number.isSafeInteger(pair.value) &&
         (pair.type === 0 || pair.type === 1
@@ -123,7 +124,7 @@ export function createInputCurveDraft(
             const type = literal(rawType);
             const value = literal(rawValue);
             const pair =
-                type !== undefined && value !== undefined && supported({ type, value })
+                type !== undefined && value !== undefined && isSupportedInputCurvePair({ type, value })
                     ? Object.freeze({ type, value })
                     : undefined;
             const spans: Span[] = [];
@@ -255,7 +256,7 @@ export function createInputCurveDraft(
                     "input-curves-plan-index",
                     "Only existing editable curve indices in strictly increasing order may appear once in a plan.",
                 );
-            if (!supported(change))
+            if (!isSupportedInputCurvePair(change))
                 throw new NativeCodecError(
                     "input-curves-plan-pair",
                     "Every planned pair must be an explicit Diff/Expo literal -100..100 or built-in function 0..6.",
@@ -301,7 +302,7 @@ export function createInputCurveDraft(
         set(index: number, pair: InputCurvePair) {
             if (!Number.isSafeInteger(index) || !captured[index]?.row.pair)
                 throw new NativeCodecError("input-curves-selection", "Select an existing editable curve pair.");
-            if (!pair || !supported(pair))
+            if (!pair || !isSupportedInputCurvePair(pair))
                 throw new NativeCodecError(
                     "input-curves-pair",
                     "Choose an explicit Diff/Expo literal -100..100 or built-in function 0..6 pair.",

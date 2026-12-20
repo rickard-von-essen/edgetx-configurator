@@ -201,6 +201,26 @@ pending/root/profile/source/busy/cancel/stale guards remain authoritative.
 Do not widen NativeEdit or existing scalar/line ownership. The separate source-bound
 curve output and collection API below accepts only complete validated plans.
 
+**Read-only applied literal curve previews implemented.**
+Explicitly select an existing supported line; graph only its applied RAM pair,
+never pending type/value text. Apply/undo/redo update the preview, reset or
+unsupported/custom/source pairs remove it, and no data/dirty/export/collection
+ownership changes. Accessible SVG/native anchors show curve-only input/output
+percent over native -1024..1024, with 67 samples (step32 plus -1/0/+1).
+Step jumps are split, not interpolated. Pinned f<0 has negative output below zero;
+|f| is -1024 at zero and +1024 only above zero.
+
+Pinned def35ad `mixer.cpp` expou/expo, `curves.cpp` applyCurve and edgetx.h/
+edgetx_helpers.h resolution/rounding helpers define the non-extended integer math.
+All 838,041 allowed integer inputs/parameters matched compiled pinned functions
+through a literal-only adapter, not a firmware build/source/GVar evaluator.
+Preserve Diff truncation, Expo coefficient rounding and each native shift.
+Companion's curve-reference image is custom-only; these literal previews are
+new Configurator views, not Companion screenshot parity. The preview is not
+firmware simulation: no rates/offsets, modes/switches, trim, combined lines,
+mixes/outputs, custom points or hardware evaluation. Reject unsupported input/
+pairs without extrapolation or identity defaults.
+
 `inputs:curves:fixtures` generates eight fingerprint-derived native/Companion
 baseline/Expo25/Diff-30/function3 test-only YAML/ETX cases after browser tests.
 Exact two-scalar model changes and unchanged radio members are checked. These

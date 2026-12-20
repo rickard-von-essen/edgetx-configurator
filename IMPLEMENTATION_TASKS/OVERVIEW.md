@@ -49,6 +49,11 @@ behavior. A separately reviewed exact-source/final-literal-pair projection now
 admits bounded native YAML/genuine ETX output and reversible RAM collection
 commands, reproducing all eight qualified RAM model payloads exactly. Existing
 scalar/line APIs, names, radio data and notes/assets remain unchanged.
+Explicitly selected supported lines now have read-only applied Diff/Expo/function
+previews using pinned non-extended integer curve math, verified for all 838,041
+allowed input/parameter combinations. Accessible sampled SVG/native anchors
+exclude pending text, custom/source pairs and full firmware/hardware simulation;
+previewing changes no model data or export/collection ownership.
 Custom points/graphs,
 reference renumbering and source/radio writes remain blocked; full C02 is pending.
 An exclusive new/default Inputs insertion RAM draft now appends only into already

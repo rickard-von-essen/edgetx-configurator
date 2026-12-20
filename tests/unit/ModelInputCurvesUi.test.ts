@@ -43,6 +43,32 @@ async function choices(wrapper: VueWrapper, type = "1", value = "25") {
     await wrapper.get("#input-curve-value").setValue(value);
 }
 describe("exclusive RAM-only Inputs curve UI", () => {
+    it("previews only an explicitly selected applied pair, never pending/custom values, and follows reversible history", async () => {
+        const { wrapper, file } = await panel();
+        expect(wrapper.find('[aria-label="Applied Inputs curve graph"]').exists()).toBe(false);
+        await wrapper.get("#input-curve-line").setValue("0");
+        expect(wrapper.get('[aria-label="Applied curve preview pair"]').text()).toContain("Expo; value 0");
+        expect(wrapper.emitted("guard")?.at(-1)).toMatchObject([{ dirty: false }]);
+        await wrapper.get("#input-curve-type").setValue("1");
+        await wrapper.get("#input-curve-value").setValue("25");
+        expect(wrapper.get('[aria-label="Applied curve preview pair"]').text()).toContain("Expo; value 0");
+        expect(wrapper.text()).toContain("pending curve text is not plotted");
+        await wrapper.get("#input-curve-reviewed").setValue(true);
+        await button(wrapper, "Apply reviewed Inputs curve pair to RAM").trigger("click");
+        expect(wrapper.get('[aria-label="Applied curve preview pair"]').text()).toContain("Expo; value 25");
+        await button(wrapper, "Undo Inputs curve edit").trigger("click");
+        expect(wrapper.get('[aria-label="Applied curve preview pair"]').text()).toContain("Expo; value 0");
+        await button(wrapper, "Redo Inputs curve edit").trigger("click");
+        expect(wrapper.get('[aria-label="Applied curve preview pair"]').text()).toContain("Expo; value 25");
+        await button(wrapper, "Reset Inputs curves to original").trigger("click");
+        expect(wrapper.find('[aria-label="Applied Inputs curve graph"]').exists()).toBe(false);
+        const custom = wrapper.get<HTMLSelectElement>("#input-curve-line").element.options[2]!;
+        custom.disabled = false;
+        await wrapper.get("#input-curve-line").setValue("1");
+        expect(wrapper.find('[aria-label="Applied Inputs curve graph"]').exists()).toBe(false);
+        expect(wrapper.get('[aria-label="RAM Inputs curve parameters"]').text()).toContain("Read-only");
+        expect(await blobText(file.data!)).toBe(original);
+    });
     it("requires explicit pairs/review, clears value on type change, and separately reviews complete source-bound output", async () => {
         const { wrapper, file } = await panel();
         expect(wrapper.get<HTMLSelectElement>("#input-curve-line").element.value).toBe("");
