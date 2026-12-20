@@ -11,6 +11,9 @@ export interface InputDefinitionLocation {
 }
 export interface InputReferenceLocation extends InputDefinitionLocation {
     readonly inverted: boolean;
+    readonly operandOneBased?: 1 | 2;
+    readonly operandRaw?: string;
+    readonly functionRaw?: string;
 }
 export interface UnresolvedInputLocation {
     readonly path: NativePath;
@@ -25,6 +28,27 @@ export interface ModelInputReferenceInventory {
     readonly unresolved: readonly UnresolvedInputLocation[];
     readonly notices: readonly string[];
 }
+
+const logicalSourceOperandCounts: Readonly<Record<string, 0 | 1 | 2>> = Object.freeze({
+    FUNC_VEQUAL: 1,
+    FUNC_VALMOSTEQUAL: 1,
+    FUNC_VPOS: 1,
+    FUNC_VNEG: 1,
+    FUNC_APOS: 1,
+    FUNC_ANEG: 1,
+    FUNC_DIFFEGREATER: 1,
+    FUNC_ADIFFEGREATER: 1,
+    FUNC_EQUAL: 2,
+    FUNC_GREATER: 2,
+    FUNC_LESS: 2,
+    FUNC_NONE: 0,
+    FUNC_AND: 0,
+    FUNC_OR: 0,
+    FUNC_XOR: 0,
+    FUNC_EDGE: 0,
+    FUNC_TIMER: 0,
+    FUNC_STICKY: 0,
+});
 
 export function inspectModelInputReferences(
     document: NativeDocument,
@@ -41,7 +65,8 @@ export function inspectModelInputReferences(
     const unresolved: UnresolvedInputLocation[] = [];
     const notices = [
         "Coverage is partial, never a complete reference-update or renumbering plan. Counts describe captured original data, not a pending or applied RAM draft.",
-        "Only active expoData channel declarations and existing C01 srcRaw/weight/offset paths in expoData/mixData are recognized. Input names, curve source parameters, logical-switch operands, special functions, heli, telemetry, scripts and all other fields remain unclassified.",
+        "Only active expoData channel declarations, existing C01 srcRaw/weight/offset paths in expoData/mixData and pinned function-declared source operands in logicalSw.def are recognized. Input names, curve source parameters, unknown logical-switch functions, special functions, heli, telemetry, scripts and all other fields remain unclassified.",
+        "Logical-switch source operands are counted individually at the original def scalar path with a one-based operand number. Switch/threshold/timer operands and andsw are never mapped as Input sources; no logical function, threshold, timing or firmware behavior is evaluated.",
         "Missing definitions or zero recognized references do not prove an unused Input, complete coverage, or physical/model availability. No source/radio writes or data changes are enabled.",
     ];
     const reject = (path: NativePath, raw: string | undefined, reason: string) =>
@@ -85,9 +110,97 @@ export function inspectModelInputReferences(
             }
         }
     }
+    const logicalKeys = document.childKeys(["logicalSw"]);
+    const logicalSupported =
+        logicalKeys !== undefined &&
+        logicalKeys.length <= profile.logicalSwitchCount &&
+        logicalKeys.every(
+            (key) =>
+                typeof key === "string" &&
+                /^(0|[1-9]\d*)$/u.test(key) &&
+                Number(key) < profile.logicalSwitchCount &&
+                document.childKeys(["logicalSw", key])?.every((field) => typeof field === "string"),
+        );
+    if (!logicalSupported)
+        notices.push(
+            "logicalSw is absent or not a bounded canonical zero-based mapping; no logical-switch references or defaults are inferred from it.",
+        );
+    else
+        for (const key of logicalKeys ?? []) {
+            for (const field of ["func", "def"]) {
+                if (
+                    document.scalarText(["logicalSw", key, field]) === undefined &&
+                    !(field === "def" && document.scalarText(["logicalSw", key, "func"]) === "FUNC_NONE")
+                )
+                    reject(
+                        ["logicalSw", key, field],
+                        undefined,
+                        "Missing/non-scalar logical-switch field remains unclassified; no default is inferred.",
+                    );
+            }
+        }
     for (const scalar of scalars.slice(0, 500)) {
         const { path, text: raw } = scalar;
         const [container, row, field] = path;
+        if (path.length === 3 && container === "logicalSw" && row !== undefined && field === "def") {
+            if (!contextQualified || !logicalSupported) {
+                reject(
+                    path,
+                    raw,
+                    "Logical-switch definition has unqualified context or collection; raw operands are not mapped.",
+                );
+                continue;
+            }
+            const functionRaw = document.scalarText([container, row, "func"]);
+            const count =
+                functionRaw !== undefined && Object.hasOwn(logicalSourceOperandCounts, functionRaw)
+                    ? logicalSourceOperandCounts[functionRaw]
+                    : undefined;
+            if (count === undefined) {
+                if (functionRaw !== undefined)
+                    reject(
+                        [container, row, "func"],
+                        functionRaw,
+                        "Unknown pinned native logical-switch function; no operand family is guessed.",
+                    );
+                reject(path, raw, "Missing/unknown pinned logical-switch function; raw operands remain unclassified.");
+                continue;
+            }
+            if (count === 0) continue;
+            const operands = raw.split(",");
+            if (operands.length !== 2 || /[\r\n]/u.test(raw)) {
+                reject(
+                    path,
+                    raw,
+                    "Only two explicit single-line operands are inspected; malformed, Lua/comma-bearing or other unsupported definitions remain raw.",
+                );
+                continue;
+            }
+            const problems: string[] = [];
+            const threshold = operands[1];
+            if (count === 1 && (threshold === undefined || !/^-?\d+$/u.test(threshold)))
+                problems.push("Threshold operand is not a numeric literal and is never mapped as an Input source.");
+            for (const [index, operandRaw] of operands.entries()) {
+                if (index >= count) break;
+                const choice = nativeReferenceView("source", profileId, operandRaw);
+                if (choice.reference.kind === "unknown")
+                    problems.push(`Source operand ${index + 1}: ${choice.reference.reason}`);
+                else if (choice.reference.kind === "input")
+                    references.push(
+                        Object.freeze({
+                            path: Object.freeze([...path]),
+                            raw,
+                            indexZeroBased: choice.reference.indexZeroBased,
+                            inverted: choice.reference.inverted,
+                            operandOneBased: index === 0 ? 1 : 2,
+                            operandRaw,
+                            functionRaw,
+                        }),
+                    );
+            }
+            if (problems.length) reject(path, raw, problems.join(" "));
+            continue;
+        }
         if (path.length === 3 && container === "expoData" && row !== undefined && field === "chn") {
             const mode = document.scalarText([container, row, "mode"]);
             const source = document.scalarText([container, row, "srcRaw"]);

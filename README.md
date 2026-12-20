@@ -120,6 +120,7 @@ include required system libraries. Chromium-only checks remain available with
 | Reference inspection and timer integration tests   | `npm test -- tests/unit/ModelBrowser.test.ts tests/unit/TimerNotesUi.test.ts`                                            |
 | Read-only Inputs reference domain/UI tests         | `npm test -- tests/unit/ModelInputReferences.test.ts tests/unit/ModelInputReferencesUi.test.ts`                          |
 | Single native Inputs reference identity test       | `npm test -- tests/unit/ModelInputReferences.test.ts -t "matches native index identity and inversion"`                   |
+| Single two-source logical reference test           | `npm test -- tests/unit/ModelInputReferences.test.ts -t "keeps both source operands of FUNC_EQUAL"`                      |
 | Inputs reference and model browser workflows       | `npm run test:smoke -- tests/smoke/models.spec.ts --workers=1`                                                           |
 | Existing Inputs RAM domain and UI tests            | `npm test -- tests/unit/ModelInputs.test.ts tests/unit/ModelInputsUi.test.ts`                                            |
 | Generate test-only Inputs qualification candidates | `npm run inputs:fixtures`                                                                                                |
@@ -1318,7 +1319,9 @@ Coverage is **always partial**, even when there are no unresolved rows:
   source context; Inputs percent references retain qualified virtual Inputs.
   `I0`..`I31` and inverted forms identify native indices, not display names,
   physical controls or row positions.
-- Input names, curve source parameters, logical-switch operands, special
+- Logical-switch references use the separately pinned function-dependent
+  source operand classification below.
+- Input names, curve source parameters, unknown logical-switch functions, special
   functions, heli, telemetry, scripts and every other path remain unclassified.
   Their source-like text is not guessed into a reference by token alone.
   Missing definitions or zero recognized references do not prove absence,
@@ -1332,7 +1335,8 @@ The pinned Companion source at
 also inspect source-valued Inputs/mix weights and offsets, Diff/Expo parameters
 and additional function-dependent operands. `companion/src/modeledit/inputs.cpp`
 separately changes channel declarations and names when inserting/deleting an
-Input. This inspector deliberately implements only the existing-codec subset;
+Input. This inspector deliberately implements only the existing-codec subset
+and separately pinned logical-switch source operands;
 it neither reproduces those updates nor claims complete Companion parity.
 
 The panel reuses the browser's first-500-scalar capture; retained rows remain
@@ -1343,9 +1347,43 @@ version/profile/kind/structure cannot acquire Input identities. Text exceeding
 and original bytes remain intact. The inventory never grants edit eligibility.
 Full C02/reference updates, custom curves and R04 physical writes remain pending.
 
+**Logical-switch source operands are read-only.** Native `logicalSw` must be
+a bounded numbered mapping with canonical zero-based string slots 0..63,
+not a sequence or guessed one-based numbering. Source-function rows require explicit
+scalar `func` and `def`; no missing function/operand defaults are created.
+Pinned Companion `logicalswitchdata.h/.cpp`,
+`edgetx/yaml_logicalswitchdata.cpp` and `edgetx/yaml_modeldata.cpp` define the
+function families, exact `FUNC_*` tokens and comma-separated `def` encoding:
+
+| Pinned functions                                                                                                                  | Input-source operands in `def`                                  |
+| --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `FUNC_VEQUAL`, `FUNC_VALMOSTEQUAL`, `FUNC_VPOS`, `FUNC_VNEG`, `FUNC_APOS`, `FUNC_ANEG`, `FUNC_DIFFEGREATER`, `FUNC_ADIFFEGREATER` | First operand only; second is a numeric threshold               |
+| `FUNC_EQUAL`, `FUNC_GREATER`, `FUNC_LESS`                                                                                         | First and second operands                                       |
+| `FUNC_NONE`, `FUNC_AND`, `FUNC_OR`, `FUNC_XOR`, `FUNC_STICKY`, `FUNC_EDGE`, `FUNC_TIMER`                                          | None; disabled, switch or timing operands are not Input sources |
+
+References retain the **entire original `def` scalar**, exact source operand
+text, raw function token and a separate one-based operand number at the real
+native path. For example, `def: "I0,!I0"` under `FUNC_EQUAL` yields two
+recognized source locations at `["logicalSw","0","def"]`, not fabricated YAML
+child paths; both count independently for native I0 and retain inversion.
+Repeated locations have distinct UI keys. Existing native source decoders
+provide the Input identity; no `NativeEdit` field or export ownership is added.
+
+Only two explicit single-line operands are inspected for source functions.
+Unknown/missing functions, unavailable source tokens, missing/non-scalar fields,
+malformed arity, multiline or comma-bearing Lua source forms remain explicitly
+unclassified. A recognized source operand can remain visible alongside an
+unresolved other operand. A nonnumeric threshold stays unresolved and is
+**never** interpreted as another Input reference. Switch/timer operands and
+`andsw` are never mapped as sources, even when their text resembles `I0`.
+Functions absent from the native lookup table are not guessed from C++ enum
+values. No logical function, threshold unit/range, timing or firmware behavior
+is evaluated; all other coverage and write gates remain unchanged.
+
 ```sh
 npm test -- tests/unit/ModelInputReferences.test.ts tests/unit/ModelInputReferencesUi.test.ts
 npm test -- tests/unit/ModelInputReferences.test.ts -t "matches native index identity and inversion"
+npm test -- tests/unit/ModelInputReferences.test.ts -t "keeps both source operands of FUNC_EQUAL"
 npm run test:smoke -- tests/smoke/models.spec.ts --workers=1
 ```
 

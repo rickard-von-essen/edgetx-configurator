@@ -4,6 +4,56 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { unzipSync } from "fflate";
 
+test("inspects function-declared logical Input operands without guessing switches thresholds or unknown definitions", async ({
+    page,
+}) => {
+    const original =
+        'semver: 2.12.4\nheader:\n  name: Trainer\nlogicalSw:\n  0:\n    func: FUNC_EQUAL\n    def: "I0,!I0"\n  1:\n    func: FUNC_VPOS\n    def: "!I31,7"\n  2:\n    func: FUNC_AND\n    def: I0,I31\n  3:\n    func: FUNC_TIMER\n    def: I0,I31\n  4:\n    func: FUNC_FUTURE\n    def: I0,I31\n  5:\n    func: FUNC_VPOS\n    def: I0,I31\n  6:\n    func: FUNC_EQUAL\n    def: lua(0,0),I0\n';
+    await page.goto("/");
+    await page.getByLabel("Select files or archives").setInputFiles({
+        name: "model07.yml",
+        mimeType: "application/yaml",
+        buffer: Buffer.from(original),
+    });
+    await page.getByRole("button", { name: "Models", exact: true }).click();
+    await page.getByLabel("Model format context").selectOption("pocket-elrs-2.12.4");
+    await page.getByRole("button", { name: "Inspect model file model07.yml" }).click();
+    const inventory = page.getByLabel("Read-only Inputs reference inventory", { exact: true });
+    await expect(inventory.getByLabel("Recognized Inputs location counts")).toContainText(
+        "4 recognized Input references",
+    );
+    await expect(inventory).toContainText("counted individually at the original def scalar path");
+    const choice = inventory.getByLabel("Native Input for read-only affected-location inspection");
+    await expect(choice).toHaveValue("");
+    await choice.selectOption("0");
+    await expect(inventory.getByLabel("Selected Input recognized impact")).toContainText(
+        "3 recognized affected reference locations",
+    );
+    const references = inventory.getByRole("table", { name: "Recognized Inputs definitions and references" });
+    await expect(references).toContainText('["logicalSw","0","def"]');
+    await expect(references).toContainText("Source operand 1 / FUNC_EQUAL");
+    await expect(references).toContainText("Source operand 2 / FUNC_EQUAL");
+    await expect(references).toContainText("Operand raw value: !I0");
+    await expect(references).not.toContainText("FUNC_AND");
+    await expect(references).not.toContainText("FUNC_TIMER");
+    const unresolved = inventory.getByRole("table", { name: "Unresolved Inputs reference locations" });
+    await expect(unresolved).toContainText("FUNC_FUTURE");
+    await expect(unresolved).toContainText("Threshold operand is not a numeric literal");
+    await expect(unresolved).toContainText("lua(0,0),I0");
+    await choice.selectOption("31");
+    await expect(inventory.getByLabel("Selected Input recognized impact")).toContainText(
+        "1 recognized affected reference locations",
+    );
+    await page.getByRole("button", { name: "Inventory", exact: true }).click();
+    const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("button", { name: "Download model07.yml", exact: true }).click(),
+    ]);
+    const path = await download.path();
+    if (!path) throw new Error("Missing unchanged logical-switch reference source download");
+    expect(readFileSync(path, "utf8")).toBe(original);
+});
+
 test("inspects partial Inputs reference impact with explicit indices, original bytes and unchanged dirty guards", async ({
     page,
 }) => {

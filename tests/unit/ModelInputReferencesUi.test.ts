@@ -82,6 +82,28 @@ describe("read-only Inputs reference inventory UI", () => {
         expect(wrapper.find("b").exists()).toBe(false);
         expect(unknown.unresolved[0]!.raw).toBe(raw);
     });
+    it("shows repeated source operands at their real def path with raw function/operand identity", async () => {
+        const raw = "I0,!I0";
+        const data = inventory(
+            `semver: 2.12.4\nheader:\n  name: Trainer\nlogicalSw:\n  0:\n    func: FUNC_EQUAL\n    def: ${JSON.stringify(raw)}\n  1:\n    func: FUNC_FUTURE\n    def: I0,I31\n`,
+        );
+        const wrapper = mount(ModelInputReferencesPanel, {
+            props: { inventory: data, prefix: "logical", busy: false },
+        });
+        await wrapper.get("select").setValue("0");
+        expect(wrapper.get('[aria-label="Selected Input recognized impact"]').text()).toContain(
+            "2 recognized affected reference locations",
+        );
+        const rows = wrapper.get('[aria-label="Recognized Inputs definitions and references"]').findAll("tbody tr");
+        expect(rows).toHaveLength(2);
+        expect(rows[0]!.text()).toContain('["logicalSw","0","def"]');
+        expect(rows[0]!.text()).toContain("Source operand 1 / FUNC_EQUAL");
+        expect(rows[1]!.text()).toContain("Source operand 2 / FUNC_EQUAL");
+        expect(rows[1]!.text()).toContain("I0,!I0 / I0 (inverted)");
+        expect(rows[1]!.text()).toContain("Operand raw value: !I0");
+        expect(wrapper.get('[aria-label="Unresolved Inputs reference locations"]').text()).toContain("FUNC_FUTURE");
+        expect(wrapper.text()).toContain("Switch/threshold/timer operands");
+    });
     it("resets browser impact on model/profile/source changes without acquiring a draft or altering captured bytes", async () => {
         const workspace = await captureWorkspace({
             kind: "files",

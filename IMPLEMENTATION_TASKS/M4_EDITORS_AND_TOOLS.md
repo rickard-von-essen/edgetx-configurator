@@ -63,7 +63,7 @@ selection, name/default inference, renumbering/write plan or model mutation.
 Coverage is always partial. Pinned def35ad Companion modeldata.cpp/h source/
 source-number reference updates and inputs.cpp channel/name updates confirm
 broader paths, including curve parameters and function-dependent operands.
-Input names, curves, logical switches, special functions, heli, telemetry,
+Input names, curves, unknown logical-switch functions, special functions, heli, telemetry,
 scripts and all other fields stay unclassified instead of guessing by token.
 Missing definitions or zero recognized references do not prove unused Inputs,
 complete coverage, firmware behavior or hardware availability.
@@ -77,6 +77,28 @@ explicit/forged/busy selections, repeated/native endpoint/inverted references,
 partial/unknown/capped views and unchanged original downloads. All prior
 YAML/ETX payloads remain exact. Full C02/reference updates and R04 writes remain
 pending; no actual private/hardware qualification is claimed for this inspector.
+
+**Read-only logical-switch source operand coverage implemented.** Matching
+def35ad `logicalswitchdata.h/.cpp`, `edgetx/yaml_logicalswitchdata.cpp` and
+`yaml_modeldata.cpp` pin native logicalSw string-keyed slots0..63, FUNC_* tokens
+and the comma-separated def scalar. The eight threshold functions identify
+only the first source operand; FUNC_EQUAL/GREATER/LESS identify both.
+NONE/AND/OR/XOR/STICKY/EDGE/TIMER have no recognized Input-source operands.
+Preserve entire raw def/function tokens, exact operand text and one-based
+operand metadata at the real scalar path. Repeated operands remain distinct
+recognized locations, not fabricated YAML child paths or unique-field counts.
+
+Only two explicit single-line operands are inspected for source families;
+unknown/missing functions, non-scalar fields, unavailable source tokens and
+malformed/multiline/Lua comma-bearing definitions remain raw/unresolved.
+Known source operands can remain visible beside an unresolved other operand.
+Threshold, switch/timer operands and andsw never become Inputs by token shape.
+No threshold units/ranges, logical function, timing or firmware behavior is
+evaluated. NativeEdit/edit/export ownership and always-partial coverage remain
+unchanged; no complete reference-update/Companion-parity claim or renumbering.
+Focused domain/UI and three-browser checks exercise family distinctions, raw
+inversion/repeated paths, unknown/capped/context handling and exact originals.
+Full C02, all remaining mappings and source/radio/R04 release remain pending.
 
 **Existing-line RAM editing and scoped offline export implemented; full C02
 remains pending.** Existing ordered `expoData` sequences of 1..64 lines are inspected

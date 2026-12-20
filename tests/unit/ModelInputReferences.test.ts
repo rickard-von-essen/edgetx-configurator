@@ -23,7 +23,7 @@ describe("read-only recognized Inputs references", () => {
             line("0", "Ele", "!I0") +
             line("31", "Thr") +
             'mixData:\n  - srcRaw: "!I0"\n    weight: I0\n    offset: "!I31"\n  - srcRaw: ch(0)\n    weight: gv(0)\n    offset: -00100\n' +
-            "inputNames:\n  0: I31\nlogicalSw:\n  0:\n    val1: I0\nfuture:\n  srcRaw: I0\n";
+            "inputNames:\n  0: I31\nlogicalSw:\n  0:\n    func: FUNC_AND\n    def: I0,I0\nfuture:\n  srcRaw: I0\n";
         const { document, inventory } = inspect(original);
         expect(inventory.contextQualified).toBe(true);
         expect(inventory.definitions.map((row) => row.indexZeroBased)).toEqual([0, 0, 31]);
@@ -40,7 +40,7 @@ describe("read-only recognized Inputs references", () => {
         expect(inspectInputReferenceImpact(inventory, 30).references).toEqual([]);
         expect(inventory.unresolved).toEqual([]);
         expect(inventory.notices.join(" ")).toContain("Coverage is partial");
-        expect(inventory.notices.join(" ")).toContain("logical-switch operands");
+        expect(inventory.notices.join(" ")).toContain("unknown logical-switch functions");
         expect(new TextDecoder().decode(document.originalBytes())).toBe(original);
         expect(Object.isFrozen(inventory.references[0]!.path)).toBe(true);
         expect(Object.isFrozen(impact.references)).toBe(true);
@@ -120,5 +120,122 @@ describe("read-only recognized Inputs references", () => {
             expect(() => inspectInputReferenceImpact(inventory, index)).toThrow("zero-based Pocket Input");
         expect(inspectInputReferenceImpact(inventory, 0).definitions).toEqual([]);
         expect(inventory.notices.join(" ")).toContain("no empty/default collection");
+    });
+    it.each([
+        "FUNC_VEQUAL",
+        "FUNC_VALMOSTEQUAL",
+        "FUNC_VPOS",
+        "FUNC_VNEG",
+        "FUNC_APOS",
+        "FUNC_ANEG",
+        "FUNC_DIFFEGREATER",
+        "FUNC_ADIFFEGREATER",
+    ])("maps only the declared source operand of %s and retains the raw threshold", (func) => {
+        const raw = "!I31,-00100";
+        const { inventory, document } = inspect(
+            head + `logicalSw:\n  63:\n    func: ${func}\n    def: ${JSON.stringify(raw)}\n    andsw: I0\n`,
+        );
+        expect(inventory.references).toEqual([
+            {
+                path: ["logicalSw", "63", "def"],
+                raw,
+                indexZeroBased: 31,
+                inverted: true,
+                operandOneBased: 1,
+                operandRaw: "!I31",
+                functionRaw: func,
+            },
+        ]);
+        expect(inventory.unresolved).toEqual([]);
+        expect(inspectInputReferenceImpact(inventory, 31).references).toHaveLength(1);
+        expect(document.scalarText(["logicalSw", "63", "def"])).toBe(raw);
+    });
+    it.each(["FUNC_EQUAL", "FUNC_GREATER", "FUNC_LESS"])(
+        "keeps both source operands of %s distinct at one scalar path",
+        (func) => {
+            const raw = "I0,!I0";
+            const { inventory } = inspect(
+                head + `logicalSw:\n  0:\n    func: ${func}\n    def: ${JSON.stringify(raw)}\n`,
+            );
+            expect(
+                inventory.references.map((row) => [
+                    row.path,
+                    row.raw,
+                    row.operandOneBased,
+                    row.operandRaw,
+                    row.inverted,
+                ]),
+            ).toEqual([
+                [["logicalSw", "0", "def"], raw, 1, "I0", false],
+                [["logicalSw", "0", "def"], raw, 2, "!I0", true],
+            ]);
+            expect(inspectInputReferenceImpact(inventory, 0).references).toHaveLength(2);
+        },
+    );
+    it.each(["FUNC_NONE", "FUNC_AND", "FUNC_OR", "FUNC_XOR", "FUNC_STICKY", "FUNC_EDGE", "FUNC_TIMER"])(
+        "does not guess Input identities from non-source %s operands",
+        (func) => {
+            expect(
+                inspect(head + `logicalSw:\n  0:\n    func: ${func}\n    def: I0,I31\n    andsw: I0\n`).inventory
+                    .references,
+            ).toEqual([]);
+        },
+    );
+    it("keeps malformed/unknown families and unsupported source operands visibly partial without guessing Lua splits", () => {
+        const { inventory } = inspect(
+            head +
+                "logicalSw:\n  0:\n    func: FUNC_VPOS\n    def: I0,I31\n  1:\n    func: FUNC_EQUAL\n    def: I31,future(0)\n  2:\n    func: FUNC_NEQUAL\n    def: I0,I31\n  3:\n    func: FUNC_EQUAL\n    def: lua(0,0),I0\n  4:\n    func: constructor\n    def: I0,I31\n  5:\n    func: FUNC_EQUAL\n    def: I0\n",
+        );
+        expect(inventory.references.map((row) => [row.path[1], row.operandRaw])).toEqual([
+            ["0", "I0"],
+            ["1", "I31"],
+        ]);
+        expect(inventory.unresolved).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    path: ["logicalSw", "0", "def"],
+                    raw: "I0,I31",
+                    reason: expect.stringContaining("Threshold operand"),
+                }),
+                expect.objectContaining({
+                    path: ["logicalSw", "1", "def"],
+                    reason: expect.stringContaining("Source operand 2"),
+                }),
+                expect.objectContaining({ path: ["logicalSw", "2", "func"], raw: "FUNC_NEQUAL" }),
+                expect.objectContaining({ path: ["logicalSw", "3", "def"], raw: "lua(0,0),I0" }),
+                expect.objectContaining({ path: ["logicalSw", "4", "func"], raw: "constructor" }),
+                expect.objectContaining({ path: ["logicalSw", "5", "def"], raw: "I0" }),
+            ]),
+        );
+    });
+    it("requires canonical logical mapping slots, explicit function/def scalars and matching bounded context", () => {
+        const row = "    func: FUNC_EQUAL\n    def: I0,I31\n";
+        for (const key of ["01", "64"]) {
+            const data = inspect(head + `logicalSw:\n  ${key}:\n${row}`).inventory;
+            expect(data.references).toEqual([]);
+            expect(data.notices.join(" ")).toContain("bounded canonical zero-based mapping");
+        }
+        expect(inspect(head + "logicalSw:\n  - func: FUNC_EQUAL\n    def: I0,I31\n").inventory.references).toEqual([]);
+        const missing = inspect(
+            head +
+                "logicalSw:\n  0:\n    func: [FUNC_EQUAL]\n    def: I0,I31\n  1:\n    func: FUNC_EQUAL\n    def: [I0,I31]\n  2:\n    func: FUNC_VPOS\n",
+        ).inventory;
+        expect(missing.references).toEqual([]);
+        expect(missing.unresolved).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ path: ["logicalSw", "0", "func"], raw: undefined }),
+                expect.objectContaining({ path: ["logicalSw", "1", "def"], raw: undefined }),
+                expect.objectContaining({ path: ["logicalSw", "2", "def"], raw: undefined }),
+            ]),
+        );
+        expect(inspect(head + "logicalSw:\n  0:\n" + row, "").inventory.references).toEqual([]);
+        const capped = inspect(
+            head +
+                Array.from({ length: 501 }, (_, index) => `future${index}: keep\n`).join("") +
+                "logicalSw:\n  0:\n" +
+                row,
+        ).inventory;
+        expect(capped.scalarLimitReached).toBe(true);
+        expect(capped.references).toEqual([]);
     });
 });

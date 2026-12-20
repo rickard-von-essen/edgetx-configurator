@@ -92,9 +92,20 @@ function display(value: string) {
                     <td>{{ display(row.raw) }} / I{{ row.indexZeroBased }}</td>
                     <td>{{ impact?.indexZeroBased === row.indexZeroBased ? "Selected definition" : "" }}</td>
                 </tr>
-                <tr v-for="row in inventory.references" :key="JSON.stringify(row.path)">
-                    <td>Input reference / {{ display(JSON.stringify(row.path)) }}</td>
-                    <td>{{ display(row.raw) }} / I{{ row.indexZeroBased }} {{ row.inverted ? "(inverted)" : "" }}</td>
+                <tr
+                    v-for="row in inventory.references"
+                    :key="`${JSON.stringify(row.path)}:${row.operandOneBased ?? ''}`"
+                >
+                    <td>
+                        Input reference / {{ display(JSON.stringify(row.path)) }}
+                        <p v-if="row.operandOneBased">
+                            Source operand {{ row.operandOneBased }} / {{ row.functionRaw }}
+                        </p>
+                    </td>
+                    <td>
+                        {{ display(row.raw) }} / I{{ row.indexZeroBased }} {{ row.inverted ? "(inverted)" : "" }}
+                        <p v-if="row.operandRaw !== undefined">Operand raw value: {{ display(row.operandRaw) }}</p>
+                    </td>
                     <td>{{ impact?.indexZeroBased === row.indexZeroBased ? "Recognized affected location" : "" }}</td>
                 </tr>
             </tbody>
@@ -114,7 +125,7 @@ function display(value: string) {
                 <tr v-for="row in inventory.unresolved" :key="JSON.stringify(row.path)">
                     <td>
                         {{ display(JSON.stringify(row.path)) }} /
-                        {{ row.raw === undefined ? "(non-scalar; original retained)" : display(row.raw) }}
+                        {{ row.raw === undefined ? "(absent/non-scalar; original retained)" : display(row.raw) }}
                     </td>
                     <td>{{ row.reason }}</td>
                 </tr>

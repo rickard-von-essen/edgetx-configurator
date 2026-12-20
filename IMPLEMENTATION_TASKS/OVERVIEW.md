@@ -85,10 +85,16 @@ expoData/mixData source/percent references and active native channel declaration
 in captured originals. Explicit native Input selection marks recognized affected
 locations/counts without changing draft/history/export/collection ownership.
 Unknown/non-scalar/unsupported/capped coverage is explicit and always partial;
-names, curves, function-dependent operands and all other paths stay unclassified.
+names, curves, unknown function-dependent operands and all other paths stay unclassified.
 Pinned Companion source confirms the broader reference-update scope but this
 inspector creates no renumbering/write plan. Full C02/reference updates and
 source/radio/hardware release remain pending.
+The separately pinned logical-switch extension recognizes only source operands
+declared by native FUNC_* semantics in a canonical logicalSw mapping. Whole def/
+function tokens and one-based source operand metadata remain exact, including
+repeated source locations. Switch/timer/threshold operands, andsw and unsupported
+function/shape/Lua forms are never guessed into Inputs. No function or firmware
+behavior is evaluated and no edit/export/reference-update ownership is added.
 A01 provides protected speaker-volume RAM preferences and separate minimal
 app radio profiles with explicit opt-in browser retention; no settings write/export is enabled.
 U01 has an initial explicit official stable-release catalog, Pocket SD manifest
