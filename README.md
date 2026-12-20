@@ -136,6 +136,7 @@ include required system libraries. Chromium-only checks remain available with
 | Inputs curve comparison CLI tests                  | `npm test -- tests/unit/ModelInputCurvesVerificationCli.test.ts`                                                         |
 | Inputs insertion RAM domain/UI tests               | `npm test -- tests/unit/ModelInputInsertion.test.ts tests/unit/ModelInputInsertionUi.test.ts`                            |
 | Single insertion byte-preservation test            | `npm test -- tests/unit/ModelInputInsertion.test.ts -t "inserts only a new explicit-source default fragment"`            |
+| Single insertion source-plan test                  | `npm test -- tests/unit/ModelInputInsertion.test.ts -t "reconstructs complete canonical source-certified plans"`         |
 | Inputs insertion RAM browser workflow              | `npm run test:smoke -- tests/smoke/input-insertion.spec.ts --workers=1`                                                  |
 | Generate test-only Inputs insertion cases          | `npm run inputs:insertions:fixtures`                                                                                     |
 | Compare eight private Inputs insertion reexports   | `npm run inputs:insertions:compare -- "/absolute/path/to/private-exports"`                                               |
@@ -1760,14 +1761,30 @@ Missing/ambiguous/flow/unqualified/BOM-prefixed originals remain read-only.
 Preflight **1..64 lines / 1 MiB actual UTF-8** and native/ordered Inputs reinspection
 precede immutable bounded history changes. Rejected commands preserve redo;
 undo/redo/reset retain exact originals. Pending/root/profile/source/busy/cancel/
-stale/read guards remain authoritative. There is no insertion plan/export/
-collection API or partial output that could omit the new line.
+stale/read guards remain authoritative. There is no insertion export/collection
+API or partial output that could omit the new line.
+
+The domain now exposes **RAM-only source-certified projection groundwork**:
+`plan()` captures a defensive exact-original byte certificate and a frozen
+canonical final list of `{channel, source}` insertions, not command history.
+`project(plan)` starts from every original fragment in original order and rebuilds
+new lines only through the same Companion-default factory used by append.
+Multiple insertions retain same-channel source order. Source/list/count/channel/
+order/context and actual UTF-8 size guards reject stale or invalid plans before
+any history changes. Projection is pure; complete saved plans survive reset or
+discarded redo branches, and an empty plan reproduces the exact original.
+No replacement bytes, field overrides, new channels or reference renumbering
+are accepted. A derived plan must reproduce the **complete** current RAM model.
+This is not an application output or collection ownership release; the browser
+and existing scalar/line/curve APIs remain unchanged.
 
 After browser tests, `npm run inputs:insertions:fixtures` generates eight
 **TEST-ONLY** native/Companion baseline, first-channel (explicit Ele), last-channel
 (explicit Ail) and restored YAML/ETX snapshots in ignored
 `test-results/c02-input-insertions/`. Original model fields and saved radio bytes
-are retained. `expected.json` lists later private reexport names:
+are retained. The shared generator/comparison builder requires each source-certified
+plan to reproduce its entire RAM snapshot through a fresh original-bound draft.
+`expected.json` lists later private reexport names:
 `{native|companion}-insertions-{baseline|first-channel|last-channel|restored}-companion-export.yml`.
 These contain synthetic calibration/identifiers: **never deploy them**.
 All eight insertion cases have now passed operator-confirmed Companion 2.12.4

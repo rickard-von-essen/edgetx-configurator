@@ -20,11 +20,17 @@ export const INPUT_INSERTION_DEFAULTS = Object.freeze({
     trimSource: 0,
     name: "",
 });
-interface Line {
+type Line = {
     readonly fragment: string;
     readonly bytes: number;
     readonly channel: string;
-    readonly originIndex: number | undefined;
+} & ({ readonly originIndex: number } | { readonly originIndex: undefined; readonly source: string });
+export interface InputInsertionPlan {
+    readonly originalBytes: Uint8Array;
+    readonly insertions: readonly {
+        readonly channel: number;
+        readonly source: string;
+    }[];
 }
 interface Frame {
     readonly lines: readonly Line[];
@@ -48,6 +54,8 @@ export interface InputInsertionDraft {
     state(): InputInsertionState;
     originalBytes(): Uint8Array<ArrayBuffer>;
     draftBytes(): Uint8Array<ArrayBuffer>;
+    plan(): InputInsertionPlan;
+    project(plan: InputInsertionPlan): Uint8Array<ArrayBuffer>;
     append(channel: number, source: string): boolean;
     undo(): boolean;
     redo(): boolean;
@@ -122,6 +130,81 @@ export function createInputInsertionDraft(
             );
         return { candidate, context: checked };
     }
+    function makeLine(channel: number, source: string): Line {
+        if (!Number.isSafeInteger(channel) || !channels.includes(String(channel)))
+            throw new NativeCodecError(
+                "input-insertion-channel",
+                "Choose an already captured input channel; no new channel or reference is inferred.",
+            );
+        if (typeof source !== "string" || !nativeReferenceView("source", profileId, source, "input-source").available)
+            throw new NativeCodecError(
+                "input-insertion-source",
+                "Choose an explicit qualified Inputs source; no NONE, virtual Input or unknown-source fallback.",
+            );
+        const channelRule = fieldRule("model", ["expoData", 0, "chn"]);
+        const sourceRule = fieldRule("model", ["expoData", 0, "srcRaw"]);
+        if (!channelRule || !sourceRule)
+            throw new NativeCodecError("input-insertion-rule", "The pinned channel/source codecs are unavailable.");
+        const channelToken = encodeField(channelRule, channel, ["expoData", 0, "chn"]).token;
+        const sourceToken = encodeField(sourceRule, source, ["expoData", 0, "srcRaw"]).token;
+        const defaults = INPUT_INSERTION_DEFAULTS;
+        const fields = [
+            `mode: ${defaults.mode}`,
+            `chn: ${channelToken}`,
+            `srcRaw: ${sourceToken}`,
+            `scale: ${defaults.scale}`,
+            `swtch: ${JSON.stringify(defaults.swtch)}`,
+            `flightModes: ${JSON.stringify(defaults.flightModes)}`,
+            `weight: ${defaults.weight}`,
+            `offset: ${defaults.offset}`,
+            `curve: {type: ${defaults.curve.type}, value: ${defaults.curve.value}}`,
+            `trimSource: ${defaults.trimSource}`,
+            `name: ${JSON.stringify(defaults.name)}`,
+        ];
+        const fragment =
+            `${captured.indentation}-${captured.newline}` +
+            fields.map((field) => `${captured.indentation}  ${field}${captured.newline}`).join("");
+        return Object.freeze({
+            fragment,
+            bytes: encoder.encode(fragment).length,
+            channel: String(channel),
+            originIndex: undefined,
+            source,
+        });
+    }
+    function project(plan: InputInsertionPlan) {
+        if (
+            !plan ||
+            !(plan.originalBytes instanceof Uint8Array) ||
+            !equalBytes(original, plan.originalBytes) ||
+            !Array.isArray(plan.insertions)
+        )
+            throw new NativeCodecError(
+                "input-insertion-stale-plan",
+                "The insertion plan does not match the exact captured original. Reopen and review the draft.",
+            );
+        if (plan.insertions.length > POCKET_2_12_4.inputLineCount - initial.lines.length)
+            throw new NativeCodecError("input-insertion-limit", "Insertion plans must retain 1..64 Inputs lines.");
+        const lines = [...initial.lines];
+        let previous = -1;
+        for (const insertion of plan.insertions) {
+            if (!insertion)
+                throw new NativeCodecError(
+                    "input-insertion-plan",
+                    "Every insertion requires a captured channel and explicit qualified source.",
+                );
+            const line = makeLine(insertion.channel, insertion.source);
+            if (insertion.channel < previous)
+                throw new NativeCodecError(
+                    "input-insertion-plan-order",
+                    "Insertions must retain nondecreasing captured channel order.",
+                );
+            previous = insertion.channel;
+            const after = lines.findLastIndex((item) => item.channel === line.channel);
+            lines.splice(after + 1, 0, line);
+        }
+        return prepare(lines).candidate;
+    }
     function snapshot(): InputInsertionState {
         return Object.freeze({
             revision,
@@ -158,49 +241,27 @@ export function createInputInsertionDraft(
         state: () => state,
         originalBytes: () => new Uint8Array(original),
         draftBytes: () => new Uint8Array(currentBytes),
-        append(channel: number, source: string) {
-            if (!Number.isSafeInteger(channel) || !channels.includes(String(channel)))
-                throw new NativeCodecError(
-                    "input-insertion-channel",
-                    "Choose an already captured input channel; no new channel or reference is inferred.",
-                );
-            if (
-                typeof source !== "string" ||
-                !nativeReferenceView("source", profileId, source, "input-source").available
-            )
-                throw new NativeCodecError(
-                    "input-insertion-source",
-                    "Choose an explicit qualified Inputs source; no NONE, virtual Input or unknown-source fallback.",
-                );
-            const channelRule = fieldRule("model", ["expoData", 0, "chn"]);
-            const sourceRule = fieldRule("model", ["expoData", 0, "srcRaw"]);
-            if (!channelRule || !sourceRule)
-                throw new NativeCodecError("input-insertion-rule", "The pinned channel/source codecs are unavailable.");
-            const channelToken = encodeField(channelRule, channel, ["expoData", 0, "chn"]).token;
-            const sourceToken = encodeField(sourceRule, source, ["expoData", 0, "srcRaw"]).token;
-            const defaults = INPUT_INSERTION_DEFAULTS;
-            const fields = [
-                `mode: ${defaults.mode}`,
-                `chn: ${channelToken}`,
-                `srcRaw: ${sourceToken}`,
-                `scale: ${defaults.scale}`,
-                `swtch: ${JSON.stringify(defaults.swtch)}`,
-                `flightModes: ${JSON.stringify(defaults.flightModes)}`,
-                `weight: ${defaults.weight}`,
-                `offset: ${defaults.offset}`,
-                `curve: {type: ${defaults.curve.type}, value: ${defaults.curve.value}}`,
-                `trimSource: ${defaults.trimSource}`,
-                `name: ${JSON.stringify(defaults.name)}`,
-            ];
-            const fragment =
-                `${captured.indentation}-${captured.newline}` +
-                fields.map((field) => `${captured.indentation}  ${field}${captured.newline}`).join("");
-            const line = Object.freeze({
-                fragment,
-                bytes: encoder.encode(fragment).length,
-                channel: String(channel),
-                originIndex: undefined,
+        plan() {
+            const plan = Object.freeze({
+                originalBytes: new Uint8Array(original),
+                insertions: Object.freeze(
+                    current().lines.flatMap((line) =>
+                        line.originIndex === undefined
+                            ? [Object.freeze({ channel: Number(line.channel), source: line.source })]
+                            : [],
+                    ),
+                ),
             });
+            if (!equalBytes(currentBytes, project(plan)))
+                throw new NativeCodecError(
+                    "input-insertion-plan-boundary",
+                    "The insertion plan must reproduce the complete RAM draft.",
+                );
+            return plan;
+        },
+        project,
+        append(channel: number, source: string) {
+            const line = makeLine(channel, source);
             const after = current().lines.findLastIndex((item) => item.channel === line.channel);
             const lines = [...current().lines];
             lines.splice(after + 1, 0, line);

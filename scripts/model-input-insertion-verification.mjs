@@ -56,18 +56,21 @@ async function buildCases(server) {
         const baseline = draft.state();
         if (baseline.rows.length !== 4 || baseline.channels.length !== 4)
             throw new Error("Expected four reviewed original Inputs channels/lines.");
-        const snapshots = [{ kind: "baseline", bytes: draft.draftBytes(), state: baseline }];
+        const snapshots = [{ kind: "baseline", bytes: draft.draftBytes(), state: baseline, plan: draft.plan() }];
         draft.append(Number(baseline.channels[0]), "Ele");
-        snapshots.push({ kind: "first-channel", bytes: draft.draftBytes(), state: draft.state() });
+        snapshots.push({ kind: "first-channel", bytes: draft.draftBytes(), state: draft.state(), plan: draft.plan() });
         draft.reset();
         draft.append(Number(baseline.channels.at(-1)), "Ail");
-        snapshots.push({ kind: "last-channel", bytes: draft.draftBytes(), state: draft.state() });
+        snapshots.push({ kind: "last-channel", bytes: draft.draftBytes(), state: draft.state(), plan: draft.plan() });
         draft.reset();
         if (!Buffer.from(draft.draftBytes()).equals(original))
             throw new Error("Restored insertion source must remain byte-for-byte original.");
-        snapshots.push({ kind: "restored", bytes: draft.draftBytes(), state: draft.state() });
+        snapshots.push({ kind: "restored", bytes: draft.draftBytes(), state: draft.state(), plan: draft.plan() });
+        const projector = createInputInsertionDraft(original, { profileId: profile.id });
         const rawFields = (row) => row.fields.map(({ key, raw }) => [key, raw]);
         for (const item of snapshots) {
+            if (!Buffer.from(projector.project(item.plan)).equals(Buffer.from(item.bytes)))
+                throw new Error("The source-certified insertion plan must reproduce the complete RAM snapshot.");
             for (const row of item.state.rows.filter((row) => !row.created)) {
                 const originalRow = baseline.rows[row.originIndex];
                 if (

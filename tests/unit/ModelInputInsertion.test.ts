@@ -56,7 +56,7 @@ describe("bounded source-backed Companion default insertion in RAM", () => {
         current.reset();
         expect(decode(current.draftBytes())).toBe(text);
     });
-    it("appends to captured group ends, preserves rejected redo and never exposes partial output/collection plans", () => {
+    it("appends to captured group ends, preserves rejected redo and leaves output/collection APIs absent", () => {
         const current = draft();
         current.append(1, "Ail");
         current.append(0, "Ele");
@@ -73,8 +73,8 @@ describe("bounded source-backed Companion default insertion in RAM", () => {
         current.originalBytes().fill(0);
         current.draftBytes().fill(0);
         expect(decode(current.originalBytes())).toBe(original);
-        expect(current).not.toHaveProperty("plan");
-        expect(current).not.toHaveProperty("project");
+        expect(Array.from(current.project(current.plan()))).toEqual(Array.from(current.draftBytes()));
+        expect(current).not.toHaveProperty("export");
         expect(current).not.toHaveProperty("commit");
         current.reset();
         expect(current.state()).toMatchObject({ dirty: false, undoSteps: 0, redoSteps: 0 });
@@ -84,13 +84,23 @@ describe("bounded source-backed Companion default insertion in RAM", () => {
         const full = draft(padded);
         const state = full.state();
         expect(() => full.append(0, "Ail")).toThrow("1 MiB");
+        expect(() =>
+            full.project({ originalBytes: full.originalBytes(), insertions: [{ channel: 0, source: "Ail" }] }),
+        ).toThrow("1 MiB");
         expect(full.state()).toBe(state);
         const single = "semver: 2.12.4\nheader: {name: Trainer}\nexpoData:\n" + line("Ail", 0);
         const current = draft(single);
         for (let index = 0; index < 63; index++) current.append(0, "Ele");
         expect(current.state().rows).toHaveLength(64);
+        expect(Array.from(draft(single).project(current.plan()))).toEqual(Array.from(current.draftBytes()));
         const limit = current.state();
         expect(() => current.append(0, "Ail")).toThrow("64");
+        expect(() =>
+            current.project({
+                originalBytes: current.originalBytes(),
+                insertions: [...current.plan().insertions, { channel: 0, source: "Ail" }],
+            }),
+        ).toThrow("64");
         expect(current.state()).toBe(limit);
         current.undo();
         const redo = current.state();
@@ -99,6 +109,104 @@ describe("bounded source-backed Companion default insertion in RAM", () => {
         expect(current.redo()).toBe(true);
         current.reset();
         expect(decode(current.draftBytes())).toBe(single);
+    });
+    it("reconstructs complete canonical source-certified plans without losing originals or same-channel source order", () => {
+        const text = original.replaceAll("\n", "\r\n");
+        const current = draft(text);
+        current.append(1, "Ail");
+        current.append(0, "Thr");
+        current.append(0, "Ele");
+        const plan = current.plan();
+        expect(plan.insertions).toEqual([
+            { channel: 0, source: "Thr" },
+            { channel: 0, source: "Ele" },
+            { channel: 1, source: "Ail" },
+        ]);
+        const fresh = draft(text);
+        const state = fresh.state();
+        const projected = fresh.project(plan);
+        expect(Array.from(projected)).toEqual(Array.from(current.draftBytes()));
+        expect(fresh.state()).toBe(state);
+        expect(decode(fresh.draftBytes())).toBe(text);
+        expect(decode(projected).replace(/ {2}-\r\n(?: {4}[^\r]*\r\n)+/g, "")).toBe(text);
+        expect(Reflect.set(plan.insertions[0]!, "source", "Ail")).toBe(false);
+        expect(Reflect.set(plan.insertions, "0", { channel: 0, source: "Ail" })).toBe(false);
+        expect(plan.insertions[0]!.source).toBe("Thr");
+        plan.originalBytes.fill(0);
+        projected.fill(0);
+        expect(() => fresh.project(plan)).toThrow("exact captured original");
+        expect(Array.from(fresh.project(current.plan()))).toEqual(Array.from(current.draftBytes()));
+        expect(decode(current.originalBytes())).toBe(text);
+    });
+    it("keeps complete saved plans independent of reset, undo, discarded redo and no-op projection", () => {
+        const current = draft();
+        const empty = current.plan();
+        current.append(0, "Thr");
+        const first = current.plan();
+        const firstBytes = current.draftBytes();
+        current.append(1, "Ail");
+        const complete = current.plan();
+        const completeBytes = current.draftBytes();
+        current.undo();
+        const redo = current.state();
+        expect(Array.from(current.project(empty))).toEqual(Array.from(encode(original)));
+        expect(Array.from(current.project(complete))).toEqual(Array.from(completeBytes));
+        expect(current.state()).toBe(redo);
+        expect(current.plan().insertions).toEqual(first.insertions);
+        current.append(0, "Ele");
+        expect(current.redo()).toBe(false);
+        expect(current.plan().insertions).toEqual([
+            { channel: 0, source: "Thr" },
+            { channel: 0, source: "Ele" },
+        ]);
+        current.reset();
+        expect(current.plan().insertions).toEqual([]);
+        expect(Array.from(current.project(first))).toEqual(Array.from(firstBytes));
+        expect(Array.from(current.project(complete))).toEqual(Array.from(completeBytes));
+        expect(Array.from(current.project(empty))).toEqual(Array.from(encode(original)));
+        expect(current.state()).toMatchObject({ dirty: false, undoSteps: 0, redoSteps: 0 });
+    });
+    it("rejects stale, malformed and noncanonical plans without changing RAM source or redo", () => {
+        const current = draft();
+        current.append(0, "Thr");
+        current.undo();
+        const state = current.state();
+        const source = current.draftBytes();
+        const project = (plan: unknown) => Reflect.apply(current.project, current, [plan]);
+        const staleBytes = current.originalBytes();
+        staleBytes[0] = 0;
+        const base = { originalBytes: current.originalBytes(), insertions: [] };
+        for (const plan of [
+            undefined,
+            null,
+            {},
+            { ...base, originalBytes: Array.from(base.originalBytes) },
+            { ...base, originalBytes: staleBytes },
+            { ...base, insertions: undefined },
+            { ...base, insertions: {} },
+            { ...base, insertions: [null] },
+            { ...base, insertions: new Array(1) },
+            ...[-1, 2, 32, 0.5, NaN, "0"].map((channel) => ({
+                ...base,
+                insertions: [{ channel, source: "Ail" }],
+            })),
+            ...["", "NONE", "I0", "future(001)", "Ail\nweight: 1", undefined, 0].map((source) => ({
+                ...base,
+                insertions: [{ channel: 0, source }],
+            })),
+            {
+                ...base,
+                insertions: [
+                    { channel: 1, source: "Ail" },
+                    { channel: 0, source: "Ele" },
+                ],
+            },
+        ]) {
+            expect(() => project(plan)).toThrow();
+            expect(current.state()).toBe(state);
+            expect(current.draftBytes()).toEqual(source);
+        }
+        expect(current.redo()).toBe(true);
     });
     it("rejects missing/unqualified/flow/ambiguous original shapes instead of repairing or defaulting them", () => {
         for (const text of [

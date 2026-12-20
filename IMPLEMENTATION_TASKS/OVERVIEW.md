@@ -56,7 +56,12 @@ captured channels with an explicit qualified source and labeled Companion
 mode3/weight100/cleared-field defaults. Firmware's different Expo1/dynamic-source
 initialization is not inferred. Original block fragments and all other bytes
 remain exact, with count/size/context/history/pending/root guards.
-Eight test-only insertion cases are generated. A preparatory bounded comparator
+Source-certified RAM projection now binds exact original bytes to a canonical
+final channel/source insertion list, rebuilding only new default fragments while
+retaining all originals. Complete plans survive reset/discarded redo and project
+without history mutation; no output/collection ownership is released.
+Eight test-only insertion cases are generated, with each source plan required to
+reconstruct the complete RAM snapshot. A preparatory bounded comparator
 regenerates fresh strict/full-paired expectations; data equality cannot authenticate
 origin or replace operator checks. All eight insertion cases passed separate
 operator-confirmed Companion 2.12.4 opening/display checks and actual private
