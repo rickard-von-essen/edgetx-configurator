@@ -63,7 +63,7 @@ selection, name/default inference, renumbering/write plan or model mutation.
 Coverage is always partial. Pinned def35ad Companion modeldata.cpp/h source/
 source-number reference updates and inputs.cpp channel/name updates confirm
 broader paths, including curve parameters and function-dependent operands.
-Input names, curves, unknown logical-switch functions, special functions, heli, telemetry,
+Input names, other curve contexts, unknown logical-switch functions, special functions, heli, telemetry,
 scripts and all other fields stay unclassified instead of guessing by token.
 Missing definitions or zero recognized references do not prove unused Inputs,
 complete coverage, firmware behavior or hardware availability.
@@ -99,6 +99,26 @@ unchanged; no complete reference-update/Companion-parity claim or renumbering.
 Focused domain/UI and three-browser checks exercise family distinctions, raw
 inversion/repeated paths, unknown/capped/context handling and exact originals.
 Full C02, all remaining mappings and source/radio/R04 release remain pending.
+
+**Read-only Diff/Expo source-parameter references implemented.** Canonical native
+curve.type0/1 qualifies only symbolic Input references in existing expoData/mixData
+curve.value scalar paths under the same bounded sequence/profile/version context.
+Pinned def35ad curvereference.h/.cpp, sourcenumref.h/.cpp and
+edgetx/yaml_mixdata.cpp/yaml_expodata.cpp define type and shared source-number
+encoding; modeldata updateCurveRef confirms Diff/Expo source-reference scope.
+Retain raw type/value, real path, native index and inversion with explicit
+Diff/Expo parameter-source labels. NONE ambiguity remains unresolved, never zero.
+
+Bare numeric values are not decoded into Input IDs, including possible numeric
+source encodings. Function/custom/noncanonical/unknown/missing/non-scalar and
+unsupported symbolic forms remain raw/unclassified. No generic curve-ID/unit
+mapping, source/GVar calculation, source-valued graph, normalization, default or
+firmware evaluation. Existing literal pair editing/math/preview, NativeEdit,
+source-certified output and collection ownership remain unchanged. Focused
+domain/UI and three-browser cases cover supported endpoints/inversion, excluded
+forms/context/caps, exact original downloads and all prior payloads. Coverage
+remains partial; full C02/remaining mappings/renumbering/source-radio/R04 remain
+pending. See README for the single source-parameter test and workflow commands.
 
 **Existing-line RAM editing and scoped offline export implemented; full C02
 remains pending.** Existing ordered `expoData` sequences of 1..64 lines are inspected

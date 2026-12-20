@@ -121,6 +121,7 @@ include required system libraries. Chromium-only checks remain available with
 | Read-only Inputs reference domain/UI tests         | `npm test -- tests/unit/ModelInputReferences.test.ts tests/unit/ModelInputReferencesUi.test.ts`                          |
 | Single native Inputs reference identity test       | `npm test -- tests/unit/ModelInputReferences.test.ts -t "matches native index identity and inversion"`                   |
 | Single two-source logical reference test           | `npm test -- tests/unit/ModelInputReferences.test.ts -t "keeps both source operands of FUNC_EQUAL"`                      |
+| Single Diff source-parameter reference test        | `npm test -- tests/unit/ModelInputReferences.test.ts -t "recognizes only canonical expoData.*type 0"`                    |
 | Inputs reference and model browser workflows       | `npm run test:smoke -- tests/smoke/models.spec.ts --workers=1`                                                           |
 | Existing Inputs RAM domain and UI tests            | `npm test -- tests/unit/ModelInputs.test.ts tests/unit/ModelInputsUi.test.ts`                                            |
 | Generate test-only Inputs qualification candidates | `npm run inputs:fixtures`                                                                                                |
@@ -1321,7 +1322,9 @@ Coverage is **always partial**, even when there are no unresolved rows:
   physical controls or row positions.
 - Logical-switch references use the separately pinned function-dependent
   source operand classification below.
-- Input names, curve source parameters, unknown logical-switch functions, special
+- Diff/Expo parameter references use the separately pinned source-number
+  context below, not a generic curve-ID mapping.
+- Input names, other curve contexts, unknown logical-switch functions, special
   functions, heli, telemetry, scripts and every other path remain unclassified.
   Their source-like text is not guessed into a reference by token alone.
   Missing definitions or zero recognized references do not prove absence,
@@ -1336,7 +1339,7 @@ also inspect source-valued Inputs/mix weights and offsets, Diff/Expo parameters
 and additional function-dependent operands. `companion/src/modeledit/inputs.cpp`
 separately changes channel declarations and names when inserting/deleting an
 Input. This inspector deliberately implements only the existing-codec subset
-and separately pinned logical-switch source operands;
+and separately pinned logical-switch and Diff/Expo parameter source contexts;
 it neither reproduces those updates nor claims complete Companion parity.
 
 The panel reuses the browser's first-500-scalar capture; retained rows remain
@@ -1380,10 +1383,37 @@ Functions absent from the native lookup table are not guessed from C++ enum
 values. No logical function, threshold unit/range, timing or firmware behavior
 is evaluated; all other coverage and write gates remain unchanged.
 
+**Diff/Expo parameter sources are read-only.** Recognize only
+`expoData[N].curve.value` / `mixData[N].curve.value` under explicit canonical
+`curve.type: 0` (Diff) or `1` (Expo), in the existing bounded ordered native
+sequences and matching profile/version context. The panel retains the real
+value path, raw source token, raw type, native Input index and inversion, and
+labels the specific Diff/Expo source-parameter context. No Input is selected
+automatically; affected counts still describe only captured originals.
+
+Pinned Companion `curvereference.h/.cpp`, `sourcenumref.h/.cpp`,
+`edgetx/yaml_mixdata.cpp` and `edgetx/yaml_expodata.cpp` establish numeric
+type encoding and shared source-number value conversion. The already pinned
+`modeldata.cpp` `updateCurveRef` updates source-number references only for
+Diff/Expo. `SourceNumRef` distinguishes literal/source encoding and excludes
+NONE because it is ambiguous with literal zero; the inspector retains `NONE`
+as unresolved rather than inventing a zero/default or Input reference.
+
+Bare numeric parameters, including potential numeric source encodings, are
+retained **without decoding them into Input IDs**. Function/custom/noncanonical/
+unknown types, missing/non-scalar parameters and unavailable or malformed
+symbolic sources remain raw/unclassified. No normalization, integer-prefix
+conversion, generic curve ID/unit mapping, source/GVar evaluation or firmware
+simulation is added. Recognizing a parameter source does not permit changing
+it in the existing literal curve editor, preview or change plans. Their math,
+source-bound outputs, collection ownership and all write gates remain unchanged;
+coverage is still partial even when no unresolved rows are present.
+
 ```sh
 npm test -- tests/unit/ModelInputReferences.test.ts tests/unit/ModelInputReferencesUi.test.ts
 npm test -- tests/unit/ModelInputReferences.test.ts -t "matches native index identity and inversion"
 npm test -- tests/unit/ModelInputReferences.test.ts -t "keeps both source operands of FUNC_EQUAL"
+npm test -- tests/unit/ModelInputReferences.test.ts -t "recognizes only canonical expoData.*type 0"
 npm run test:smoke -- tests/smoke/models.spec.ts --workers=1
 ```
 

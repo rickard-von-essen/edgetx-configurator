@@ -104,6 +104,29 @@ describe("read-only Inputs reference inventory UI", () => {
         expect(wrapper.get('[aria-label="Unresolved Inputs reference locations"]').text()).toContain("FUNC_FUTURE");
         expect(wrapper.text()).toContain("Switch/threshold/timer operands");
     });
+    it("labels Diff/Expo parameter references at their real native value paths without adding a graph or edit controls", async () => {
+        const data = inventory(
+            'semver: 2.12.4\nheader:\n  name: Trainer\nexpoData:\n  - curve: {type: 0, value: I0}\nmixData:\n  - curve: {type: 1, value: "!I31"}\n  - curve: {type: 3, value: I0}\n',
+        );
+        const wrapper = mount(ModelInputReferencesPanel, {
+            props: { inventory: data, prefix: "curve", busy: false },
+        });
+        expect(wrapper.get<HTMLSelectElement>("select").element.value).toBe("");
+        await wrapper.get("select").setValue("0");
+        const table = wrapper.get('[aria-label="Recognized Inputs definitions and references"]');
+        expect(table.text()).toContain('["expoData",0,"curve","value"]');
+        expect(table.text()).toContain("Curve parameter source / Diff (native type 0)");
+        expect(table.text()).toContain("Curve parameter source / Expo (native type 1)");
+        expect(table.text()).toContain("!I31 / I31 (inverted)");
+        expect(wrapper.get('[aria-label="Selected Input recognized impact"]').text()).toContain(
+            "1 recognized affected reference locations",
+        );
+        expect(wrapper.get('[aria-label="Unresolved Inputs reference locations"]').text()).toContain(
+            "Function/custom/missing/unknown curve context",
+        );
+        expect(wrapper.findAll("button,input,textarea,svg,img")).toHaveLength(0);
+        expect(wrapper.emitted("draftGuard")).toBeUndefined();
+    });
     it("resets browser impact on model/profile/source changes without acquiring a draft or altering captured bytes", async () => {
         const workspace = await captureWorkspace({
             kind: "files",

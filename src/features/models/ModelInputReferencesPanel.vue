@@ -101,6 +101,10 @@ function display(value: string) {
                         <p v-if="row.operandOneBased">
                             Source operand {{ row.operandOneBased }} / {{ row.functionRaw }}
                         </p>
+                        <p v-if="row.curveTypeRaw !== undefined">
+                            Curve parameter source / {{ row.curveTypeRaw === "0" ? "Diff" : "Expo" }} (native type
+                            {{ row.curveTypeRaw }})
+                        </p>
                     </td>
                     <td>
                         {{ display(row.raw) }} / I{{ row.indexZeroBased }} {{ row.inverted ? "(inverted)" : "" }}

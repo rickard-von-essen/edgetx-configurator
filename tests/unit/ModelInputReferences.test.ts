@@ -109,7 +109,12 @@ describe("read-only recognized Inputs references", () => {
                 line(),
         );
         expect(inventory.scalarLimitReached).toBe(true);
-        expect(inventory.references).toHaveLength(1);
+        expect(inventory.references).toHaveLength(2);
+        expect(inventory.references[1]).toMatchObject({
+            path: ["mixData", 0, "curve", "value"],
+            raw: "I0",
+            curveTypeRaw: "1",
+        });
         expect(inventory.definitions).toEqual([]);
         expect(inventory.notices.join(" ")).toContain("first 500 scalar fields");
         expect(inventory.notices.join(" ")).toContain("curve source parameters");
@@ -234,6 +239,100 @@ describe("read-only recognized Inputs references", () => {
                 Array.from({ length: 501 }, (_, index) => `future${index}: keep\n`).join("") +
                 "logicalSw:\n  0:\n" +
                 row,
+        ).inventory;
+        expect(capped.scalarLimitReached).toBe(true);
+        expect(capped.references).toEqual([]);
+    });
+    it.each([
+        ["expoData", "0"],
+        ["expoData", "1"],
+        ["mixData", "0"],
+        ["mixData", "1"],
+    ])(
+        "recognizes only canonical %s Diff/Expo source parameters with exact raw identity (type %s)",
+        (container, curveTypeRaw) => {
+            const original =
+                head +
+                `${container}:\n  - curve: {type: ${curveTypeRaw}, value: I0}\n  - curve: {type: ${curveTypeRaw}, value: "!I31"}\n`;
+            const { inventory, document } = inspect(original);
+            expect(inventory.references).toEqual([
+                { path: [container, 0, "curve", "value"], raw: "I0", indexZeroBased: 0, inverted: false, curveTypeRaw },
+                {
+                    path: [container, 1, "curve", "value"],
+                    raw: "!I31",
+                    indexZeroBased: 31,
+                    inverted: true,
+                    curveTypeRaw,
+                },
+            ]);
+            expect(inventory.unresolved).toEqual([]);
+            expect(inspectInputReferenceImpact(inventory, 0).references).toHaveLength(1);
+            expect(new TextDecoder().decode(document.originalBytes())).toBe(original);
+        },
+    );
+    it("keeps numeric, function/custom, unavailable and ambiguous curve parameters unclassified without source defaults", () => {
+        const curves = [
+            "{type: 0, value: -00100}",
+            "{type: 1, value: 65537}",
+            "{type: 0, value: gv(0)}",
+            "{type: 1, value: Ail}",
+            "{type: 2, value: I0}",
+            "{type: 3, value: I31}",
+            "{type: 01, value: I0}",
+            "{type: -0, value: I0}",
+            "{type: 1, value: NONE}",
+            "{type: 0, value: I32}",
+            "{type: 1, value: I01}",
+            "{type: 0, value: future(0)}",
+            '{type: 1, value: "I0\\n"}',
+            "{type: 0, value: 1.5}",
+            "{value: I0}",
+        ];
+        const { inventory } = inspect(head + "mixData:\n" + curves.map((curve) => `  - curve: ${curve}\n`).join(""));
+        expect(inventory.references).toEqual([]);
+        expect(inventory.unresolved).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ path: ["mixData", 4, "curve", "type"], raw: "2" }),
+                expect.objectContaining({ path: ["mixData", 5, "curve", "type"], raw: "3" }),
+                expect.objectContaining({ path: ["mixData", 6, "curve", "type"], raw: "01" }),
+                expect.objectContaining({ path: ["mixData", 7, "curve", "type"], raw: "-0" }),
+                expect.objectContaining({
+                    path: ["mixData", 8, "curve", "value"],
+                    raw: "NONE",
+                    reason: expect.stringContaining("ambiguous with literal zero"),
+                }),
+                expect.objectContaining({ path: ["mixData", 9, "curve", "value"], raw: "I32" }),
+                expect.objectContaining({ path: ["mixData", 14, "curve", "type"], raw: undefined }),
+            ]),
+        );
+        expect(inventory.notices.join(" ")).toContain("Bare numeric values are retained without decoding Input IDs");
+    });
+    it("requires explicit curve metadata shape and matching bounded context without hiding retained raw data", () => {
+        const { inventory } = inspect(
+            head +
+                "expoData:\n  - curve: I0\n  - curve: {type: [1], value: I0}\n  - curve: {type: 0, value: [I0]}\n  - curve: {type: 1}\n",
+        );
+        expect(inventory.references).toEqual([]);
+        expect(inventory.unresolved).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ path: ["expoData", 0, "curve"], raw: "I0" }),
+                expect.objectContaining({ path: ["expoData", 1, "curve", "type"], raw: undefined }),
+                expect.objectContaining({ path: ["expoData", 2, "curve", "value"], raw: undefined }),
+                expect.objectContaining({ path: ["expoData", 3, "curve", "value"], raw: undefined }),
+            ]),
+        );
+        const raw = head + "mixData:\n  - curve: {type: 1, value: I0}\n";
+        expect(inspect(raw, "").inventory.references).toEqual([]);
+        expect(inspect(raw.replace("2.12.4", "2.13.0")).inventory.references).toEqual([]);
+        const mapping = inspect(head + "mixData:\n  0:\n    curve: {type: 1, value: I0}\n").inventory;
+        expect(mapping.references).toEqual([]);
+        expect(mapping.unresolved).toContainEqual(
+            expect.objectContaining({ path: ["mixData", "0", "curve", "value"], raw: "I0" }),
+        );
+        const capped = inspect(
+            head +
+                Array.from({ length: 501 }, (_, index) => `future${index}: keep\n`).join("") +
+                "mixData:\n  - curve: {type: 1, value: I0}\n",
         ).inventory;
         expect(capped.scalarLimitReached).toBe(true);
         expect(capped.references).toEqual([]);

@@ -14,6 +14,7 @@ export interface InputReferenceLocation extends InputDefinitionLocation {
     readonly operandOneBased?: 1 | 2;
     readonly operandRaw?: string;
     readonly functionRaw?: string;
+    readonly curveTypeRaw?: "0" | "1";
 }
 export interface UnresolvedInputLocation {
     readonly path: NativePath;
@@ -65,8 +66,9 @@ export function inspectModelInputReferences(
     const unresolved: UnresolvedInputLocation[] = [];
     const notices = [
         "Coverage is partial, never a complete reference-update or renumbering plan. Counts describe captured original data, not a pending or applied RAM draft.",
-        "Only active expoData channel declarations, existing C01 srcRaw/weight/offset paths in expoData/mixData and pinned function-declared source operands in logicalSw.def are recognized. Input names, curve source parameters, unknown logical-switch functions, special functions, heli, telemetry, scripts and all other fields remain unclassified.",
+        "Only active expoData channel declarations, existing C01 srcRaw/weight/offset paths and canonical Diff/Expo curve source parameters in expoData/mixData, plus pinned function-declared source operands in logicalSw.def, are recognized. Input names, other curve contexts, unknown logical-switch functions, special functions, heli, telemetry, scripts and all other fields remain unclassified.",
         "Logical-switch source operands are counted individually at the original def scalar path with a one-based operand number. Switch/threshold/timer operands and andsw are never mapped as Input sources; no logical function, threshold, timing or firmware behavior is evaluated.",
+        "Curve source parameters require explicit canonical type 0 (Diff) or 1 (Expo). Bare numeric values are retained without decoding Input IDs; function/custom/unknown curve contexts stay unclassified. No source-valued curve, GVar, threshold or firmware behavior is evaluated or graphed.",
         "Missing definitions or zero recognized references do not prove an unused Input, complete coverage, or physical/model availability. No source/radio writes or data changes are enabled.",
     ];
     const reject = (path: NativePath, raw: string | undefined, reason: string) =>
@@ -108,6 +110,24 @@ export function inspectModelInputReferences(
                 )
                     reject([name, key, field], undefined, "Non-scalar known-path field remains unclassified.");
             }
+            if (document.childKeys([name, key])?.includes("curve")) {
+                const curvePath = [name, key, "curve"];
+                const curveKeys = document.childKeys(curvePath);
+                if (!curveKeys || curveKeys.some((field) => typeof field !== "string"))
+                    reject(
+                        curvePath,
+                        document.scalarText(curvePath),
+                        "Curve metadata is not a mapping; no parameter defaults are inferred.",
+                    );
+                else
+                    for (const field of ["type", "value"])
+                        if (document.scalarText([...curvePath, field]) === undefined)
+                            reject(
+                                [...curvePath, field],
+                                undefined,
+                                "Missing/non-scalar curve parameter remains unclassified; no default is inferred.",
+                            );
+            }
         }
     }
     const logicalKeys = document.childKeys(["logicalSw"]);
@@ -142,6 +162,57 @@ export function inspectModelInputReferences(
     for (const scalar of scalars.slice(0, 500)) {
         const { path, text: raw } = scalar;
         const [container, row, field] = path;
+        if (
+            path.length === 4 &&
+            (container === "expoData" || container === "mixData") &&
+            row !== undefined &&
+            field === "curve" &&
+            path[3] === "value"
+        ) {
+            if (/^-?\d+$/u.test(raw)) continue;
+            if (!contextQualified || !collections.get(container)) {
+                reject(
+                    path,
+                    raw,
+                    "Curve source parameter has unqualified context or collection; raw value is not mapped.",
+                );
+                continue;
+            }
+            const curveTypeRaw = document.scalarText([container, row, "curve", "type"]);
+            if (curveTypeRaw !== "0" && curveTypeRaw !== "1") {
+                if (curveTypeRaw !== undefined)
+                    reject(
+                        [container, row, "curve", "type"],
+                        curveTypeRaw,
+                        "Only canonical Diff 0 / Expo 1 types qualify source-parameter references.",
+                    );
+                reject(
+                    path,
+                    raw,
+                    "Function/custom/missing/unknown curve context remains unclassified; no Input reference is inferred.",
+                );
+                continue;
+            }
+            const choice = nativeReferenceView("source", profileId, raw);
+            if (choice.reference.kind === "unknown") reject(path, raw, choice.reference.reason);
+            else if (choice.reference.kind === "none")
+                reject(
+                    path,
+                    raw,
+                    "NONE is ambiguous with literal zero in pinned source-number parameters; no reference/default is inferred.",
+                );
+            else if (choice.reference.kind === "input")
+                references.push(
+                    Object.freeze({
+                        path: Object.freeze([...path]),
+                        raw,
+                        indexZeroBased: choice.reference.indexZeroBased,
+                        inverted: choice.reference.inverted,
+                        curveTypeRaw,
+                    }),
+                );
+            continue;
+        }
         if (path.length === 3 && container === "logicalSw" && row !== undefined && field === "def") {
             if (!contextQualified || !logicalSupported) {
                 reject(

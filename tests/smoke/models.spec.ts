@@ -4,6 +4,59 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { unzipSync } from "fflate";
 
+test("inspects Diff Expo source parameters read-only while leaving literal function custom and unknown curve forms unmapped", async ({
+    page,
+}) => {
+    const original =
+        'semver: 2.12.4\nheader:\n  name: Trainer\nexpoData:\n  - mode: 3\n    chn: 0\n    srcRaw: Ail\n    weight: 100\n    curve: {type: 0, value: I0}\n  - mode: 3\n    chn: 31\n    srcRaw: Ele\n    weight: 100\n    curve: {type: 1, value: "!I31"}\nmixData:\n  - srcRaw: Ail\n    curve: {type: 1, value: I0}\n  - srcRaw: Thr\n    curve: {type: 2, value: I0}\n  - srcRaw: Rud\n    curve: {type: 3, value: I31}\n  - srcRaw: Ail\n    curve: {type: 1, value: 65537}\n  - srcRaw: Ele\n    curve: {type: 01, value: I0}\n  - srcRaw: Thr\n    curve: {type: 1, value: NONE}\n';
+    await page.goto("/");
+    await page.getByLabel("Select files or archives").setInputFiles({
+        name: "model07.yml",
+        mimeType: "application/yaml",
+        buffer: Buffer.from(original),
+    });
+    await page.getByRole("button", { name: "Models", exact: true }).click();
+    await page.getByRole("button", { name: "Inspect model file model07.yml" }).click();
+    let inventory = page.getByLabel("Read-only Inputs reference inventory", { exact: true });
+    const label = "Native Input for read-only affected-location inspection";
+    await expect(inventory.getByLabel(label)).toBeDisabled();
+    await expect(inventory).toContainText("Unqualified context");
+    await page.getByLabel("Model format context").selectOption("pocket-elrs-2.12.4");
+    await page.getByRole("button", { name: "Inspect model file model07.yml" }).click();
+    inventory = page.getByLabel("Read-only Inputs reference inventory", { exact: true });
+    await expect(inventory.getByLabel("Recognized Inputs location counts")).toContainText(
+        "3 recognized Input references",
+    );
+    await expect(inventory.getByLabel(label)).toHaveValue("");
+    await inventory.getByLabel(label).selectOption("0");
+    await expect(inventory.getByLabel("Selected Input recognized impact")).toContainText(
+        "2 recognized affected reference locations",
+    );
+    const table = inventory.getByRole("table", { name: "Recognized Inputs definitions and references" });
+    await expect(table).toContainText('["expoData",0,"curve","value"]');
+    await expect(table).toContainText("Curve parameter source / Diff (native type 0)");
+    await expect(table).toContainText("Curve parameter source / Expo (native type 1)");
+    await expect(table).toContainText("!I31 / I31 (inverted)");
+    await expect(table).not.toContainText("65537");
+    const unresolved = inventory.getByRole("table", { name: "Unresolved Inputs reference locations" });
+    await expect(unresolved).toContainText("Function/custom/missing/unknown curve context");
+    await expect(unresolved).toContainText("NONE is ambiguous with literal zero");
+    await expect(inventory).toContainText("Bare numeric values are retained without decoding Input IDs");
+    await expect(page.getByRole("img", { name: "Applied Inputs curve graph" })).toHaveCount(0);
+    await inventory.getByLabel(label).selectOption("31");
+    await expect(inventory.getByLabel("Selected Input recognized impact")).toContainText(
+        "1 recognized affected reference locations",
+    );
+    await page.getByRole("button", { name: "Inventory", exact: true }).click();
+    const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("button", { name: "Download model07.yml", exact: true }).click(),
+    ]);
+    const path = await download.path();
+    if (!path) throw new Error("Missing unchanged curve source-parameter model download");
+    expect(readFileSync(path, "utf8")).toBe(original);
+});
+
 test("inspects function-declared logical Input operands without guessing switches thresholds or unknown definitions", async ({
     page,
 }) => {
