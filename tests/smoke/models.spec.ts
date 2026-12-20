@@ -4,6 +4,62 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { unzipSync } from "fflate";
 
+test("inspects partial Inputs reference impact with explicit indices, original bytes and unchanged dirty guards", async ({
+    page,
+}) => {
+    const original =
+        'semver: 2.12.4\nheader:\n  name: Trainer\nexpoData:\n  - chn: 0\n    mode: 3\n    srcRaw: Ail\n    weight: I0\nmixData:\n  - srcRaw: "!I0"\n  - srcRaw: I31\nlogicalSw:\n  0:\n    val1: I0\n';
+    await page.goto("/");
+    await page.getByLabel("Select files or archives").setInputFiles([
+        { name: "model07.yml", mimeType: "application/yaml", buffer: Buffer.from(original) },
+        { name: "model08.yml", mimeType: "application/yaml", buffer: Buffer.from(original) },
+    ]);
+    await page.getByRole("button", { name: "Models", exact: true }).click();
+    await page.getByRole("button", { name: "Inspect model file model07.yml" }).click();
+    let inventory = page.getByLabel("Read-only Inputs reference inventory", { exact: true });
+    const label = "Native Input for read-only affected-location inspection";
+    await expect(inventory.getByLabel(label)).toBeDisabled();
+    await expect(inventory).toContainText("Unqualified context");
+    await page.getByLabel("Model format context").selectOption("pocket-elrs-2.12.4");
+    await page.getByRole("button", { name: "Inspect model file model07.yml" }).click();
+    inventory = page.getByLabel("Read-only Inputs reference inventory", { exact: true });
+    await expect(inventory.getByLabel(label)).toHaveValue("");
+    await expect(inventory).toContainText("Coverage is partial");
+    await expect(inventory.getByLabel("Recognized Inputs location counts")).toContainText(
+        "3 recognized Input references",
+    );
+    await inventory.getByLabel(label).selectOption("0");
+    await expect(inventory.getByLabel("Selected Input recognized impact")).toContainText(
+        "2 recognized affected reference locations",
+    );
+    await expect(inventory.getByRole("table", { name: "Recognized Inputs definitions and references" })).toContainText(
+        "!I0 / I0 (inverted)",
+    );
+    await page.getByRole("button", { name: "Start RAM-only model draft", exact: true }).click();
+    await page.getByLabel("Draft model name", { exact: true }).fill("Pending");
+    await inventory.getByLabel(label).selectOption("31");
+    await expect(inventory.getByLabel("Selected Input recognized impact")).toContainText(
+        "1 recognized affected reference locations",
+    );
+    await expect(page.getByLabel("Draft model name", { exact: true })).toHaveValue("Pending");
+    await expect(inventory).toContainText("captured original");
+    await page.getByRole("button", { name: "Inspect model file model08.yml" }).click();
+    await expect(page.getByRole("alert", { name: "Discard unsaved model draft?" })).toBeVisible();
+    await page.getByRole("button", { name: "Keep model draft", exact: true }).click();
+    await expect(inventory.getByLabel(label)).toHaveValue("31");
+    await page.getByRole("button", { name: "Reset draft to original", exact: true }).click();
+    await page.getByRole("button", { name: "Inspect model file model08.yml" }).click();
+    await expect(inventory.getByLabel(label)).toHaveValue("");
+    await page.getByRole("button", { name: "Inventory", exact: true }).click();
+    const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("button", { name: "Download model07.yml", exact: true }).click(),
+    ]);
+    const path = await download.path();
+    if (!path) throw new Error("Missing unchanged Inputs reference source download");
+    expect(readFileSync(path, "utf8")).toBe(original);
+});
+
 test("exports reviewed existing Inputs with atomic notes/history, pending-text guards and unchanged originals", async ({
     page,
 }) => {

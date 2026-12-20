@@ -11,6 +11,7 @@ and directory access, RAM-only raw workspaces, backup scope/inventory review,
 ZIP export, verified read-only restore previews, new-folder offline restoration
 and manual-extraction output, read-only model browsing, reversible RAM-only
 model/timer drafts, typed Pocket reference inspection and timer-trigger pickers,
+bounded read-only Inputs reference inventory and affected-location inspection,
 an existing-line Inputs RAM editor with scoped reviewed offline export,
 a separate same-channel Inputs-line draft with reviewed YAML/Companion output
 and reversible RAM collection commits,
@@ -117,6 +118,9 @@ include required system libraries. Chromium-only checks remain available with
 | Protected settings browser checks                  | `npm run test:smoke -- tests/smoke/radio-settings.spec.ts --workers=1`                                                   |
 | Typed reference options and picker tests           | `npm test -- tests/unit/NativeReferenceOptions.test.ts tests/unit/NativeReferenceSelect.test.ts`                         |
 | Reference inspection and timer integration tests   | `npm test -- tests/unit/ModelBrowser.test.ts tests/unit/TimerNotesUi.test.ts`                                            |
+| Read-only Inputs reference domain/UI tests         | `npm test -- tests/unit/ModelInputReferences.test.ts tests/unit/ModelInputReferencesUi.test.ts`                          |
+| Single native Inputs reference identity test       | `npm test -- tests/unit/ModelInputReferences.test.ts -t "matches native index identity and inversion"`                   |
+| Inputs reference and model browser workflows       | `npm run test:smoke -- tests/smoke/models.spec.ts --workers=1`                                                           |
 | Existing Inputs RAM domain and UI tests            | `npm test -- tests/unit/ModelInputs.test.ts tests/unit/ModelInputsUi.test.ts`                                            |
 | Generate test-only Inputs qualification candidates | `npm run inputs:fixtures`                                                                                                |
 | Compare named private Inputs reexports (data only) | `npm run inputs:compare -- "/absolute/path/to/private-exports"`                                                          |
@@ -1289,6 +1293,61 @@ bounded read-only inspection, timer atomic history/notes/export guards and
 unchanged originals. Chromium, Firefox and WebKit exercise typed timer choices,
 exact reviewed exports and read-only reference/download workflows; unrelated
 native-picker/beforeunload limitations remain explicit skips.
+
+### Read-only Inputs reference inventory (C02)
+
+In **Models**, inspect a captured model and explicitly choose the Pocket
+ELRS/v2.12.4 context. **Read-only Inputs reference inventory (captured original)**
+lists recognized active channel declarations and Input references with exact
+native paths, raw values, zero-based indices and inversion. Select an explicit
+native Input to mark its recognized affected locations and show their count.
+There is no automatic first selection, inferred definition/name/channel order,
+renumbering proposal, edit, export, collection command or source/radio write.
+This always describes the **captured original**, not pending or applied RAM
+draft data; existing dirty/profile/model/source/busy guards remain unchanged.
+
+Coverage is **always partial**, even when there are no unresolved rows:
+
+- Recognized definitions are existing `expoData[N].chn` declarations with a
+  canonical index 0..31, explicit active mode 1..3 and a supported Inputs source.
+  Multiple active lines for the same native Input remain separate locations.
+- Recognized reference paths are existing C01 `srcRaw`, `weight` and `offset`
+  scalar fields in bounded ordered `expoData`/`mixData` sequences of mappings.
+  Source-valued weights/offsets use the shared source decoder, not numeric
+  literals. `expoData.srcRaw` excludes virtual Inputs, matching its existing
+  source context; Inputs percent references retain qualified virtual Inputs.
+  `I0`..`I31` and inverted forms identify native indices, not display names,
+  physical controls or row positions.
+- Input names, curve source parameters, logical-switch operands, special
+  functions, heli, telemetry, scripts and every other path remain unclassified.
+  Their source-like text is not guessed into a reference by token alone.
+  Missing definitions or zero recognized references do not prove absence,
+  unused Inputs, complete impact coverage or runtime/hardware availability.
+
+The pinned Companion source at
+`def35ad324896b45d6607d4778536b1bc5360d20`,
+`companion/src/firmwares/modeldata.cpp` (`updateAllReferences`,
+`updateReference`, `updateSourceNumRef`, `updateCurveRef`) and `modeldata.h`
+(`updateSourceRef`, `updateSourceIntRef`) confirms that virtual-Input updates
+also inspect source-valued Inputs/mix weights and offsets, Diff/Expo parameters
+and additional function-dependent operands. `companion/src/modeledit/inputs.cpp`
+separately changes channel declarations and names when inserting/deleting an
+Input. This inspector deliberately implements only the existing-codec subset;
+it neither reproduces those updates nor claims complete Companion parity.
+
+The panel reuses the browser's first-500-scalar capture; retained rows remain
+visible at the cap. Known non-scalar fields and invalid/unavailable tokens are
+explicitly unresolved, unsupported collections remain unmapped, and unsupported
+version/profile/kind/structure cannot acquire Input identities. Text exceeding
+256 characters is visibly display-truncated while the underlying raw values
+and original bytes remain intact. The inventory never grants edit eligibility.
+Full C02/reference updates, custom curves and R04 physical writes remain pending.
+
+```sh
+npm test -- tests/unit/ModelInputReferences.test.ts tests/unit/ModelInputReferencesUi.test.ts
+npm test -- tests/unit/ModelInputReferences.test.ts -t "matches native index identity and inversion"
+npm run test:smoke -- tests/smoke/models.spec.ts --workers=1
+```
 
 ### Existing-line Inputs editing and offline export (C02)
 

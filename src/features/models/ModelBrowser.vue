@@ -10,6 +10,7 @@ import ModelInputLinesPanel from "./ModelInputLinesPanel.vue";
 import ModelInputCurvesPanel from "./ModelInputCurvesPanel.vue";
 import ModelInputInsertionPanel from "./ModelInputInsertionPanel.vue";
 import ModelReferenceInspection from "./ModelReferenceInspection.vue";
+import ModelInputReferencesPanel from "./ModelInputReferencesPanel.vue";
 import type { DraftGuardState } from "./modelDraft";
 import { qualifyEtx } from "../companion/document";
 
@@ -367,6 +368,12 @@ function selectModel(id: number) {
                 :profile-id="detail.version === POCKET_2_12_4.version ? profileId : undefined"
                 :prefix="`model-${detail.file.id}`"
                 :scalar-limit-reached="detail.scalarLimitReached"
+            />
+            <ModelInputReferencesPanel
+                v-if="detail.inputReferences"
+                :inventory="detail.inputReferences"
+                :prefix="`model-${detail.file.id}`"
+                :busy="busy"
             />
             <p>
                 Labels/list files are raw organization declarations, not a supported color-radio profile or reordering

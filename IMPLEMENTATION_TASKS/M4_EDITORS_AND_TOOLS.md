@@ -48,6 +48,36 @@ activation conditions and copy/insert/move/delete.
 Reference updates and ordered multiline behavior match pinned firmware/Companion
 fixtures; preview graphs are labeled with their supported scope. [S4, S9]
 
+**Bounded read-only Inputs reference inventory implemented; updates remain
+pending.** Model details reuse their first-500-scalar capture and the existing
+C01/native source codecs for `expoData`/`mixData` srcRaw/weight/offset paths.
+Only explicit bounded ordered sequences of mappings are recognized. Active
+channel declarations require canonical native chn 0..31, explicit mode1..3 and
+a supported Inputs source; repeated definitions remain separate locations.
+Inputs srcRaw retains its virtual-Input exclusion, while percent references
+retain qualified virtual Inputs. Native IDs/inversion/raw values and paths stay
+exact; unavailable, non-scalar or unsupported known-path fields remain unresolved.
+
+Explicit Input selection marks recognized affected locations/counts; no first
+selection, name/default inference, renumbering/write plan or model mutation.
+Coverage is always partial. Pinned def35ad Companion modeldata.cpp/h source/
+source-number reference updates and inputs.cpp channel/name updates confirm
+broader paths, including curve parameters and function-dependent operands.
+Input names, curves, logical switches, special functions, heli, telemetry,
+scripts and all other fields stay unclassified instead of guessing by token.
+Missing definitions or zero recognized references do not prove unused Inputs,
+complete coverage, firmware behavior or hardware availability.
+
+The browser panel describes captured originals, never pending/applied drafts,
+and resets on model/profile/source changes without altering dirty/busy guards
+or export/collection ownership. Cap/256-character notices retain visible rows
+and underlying raw data. Unsupported context cannot gain mapped identities or
+edit eligibility. Focused domain/UI and three-browser model workflows cover
+explicit/forged/busy selections, repeated/native endpoint/inverted references,
+partial/unknown/capped views and unchanged original downloads. All prior
+YAML/ETX payloads remain exact. Full C02/reference updates and R04 writes remain
+pending; no actual private/hardware qualification is claimed for this inspector.
+
 **Existing-line RAM editing and scoped offline export implemented; full C02
 remains pending.** Existing ordered `expoData` sequences of 1..64 lines are inspected
 under explicit Pocket context, with captured active-mode/channel/source bounds

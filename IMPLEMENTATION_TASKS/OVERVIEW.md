@@ -80,6 +80,15 @@ Companion four strictly). Insertion ownership remains limited to the separately
 reviewed exact-source/final-channel-source plan, not broader editing or hardware
 release. Existing scalar/line/curve
 ownership and all 72 prior YAML/ETX payloads stay unchanged; full C02 remains pending.
+Read-only Inputs reference inventory now identifies only existing-codec
+expoData/mixData source/percent references and active native channel declarations
+in captured originals. Explicit native Input selection marks recognized affected
+locations/counts without changing draft/history/export/collection ownership.
+Unknown/non-scalar/unsupported/capped coverage is explicit and always partial;
+names, curves, function-dependent operands and all other paths stay unclassified.
+Pinned Companion source confirms the broader reference-update scope but this
+inspector creates no renumbering/write plan. Full C02/reference updates and
+source/radio/hardware release remain pending.
 A01 provides protected speaker-volume RAM preferences and separate minimal
 app radio profiles with explicit opt-in browser retention; no settings write/export is enabled.
 U01 has an initial explicit official stable-release catalog, Pocket SD manifest
