@@ -458,6 +458,20 @@ ownership is unchanged. No Mixes export/Companion/collection/reference-update or
 source/radio writer is enabled; no graph or firmware simulation is claimed.
 Full C03 remains pending for the work and oracle acceptance below.
 
+**Test-only qualification preparation:** `mixes:fixtures` produces ten
+fingerprint-derived native/Companion baseline/source-rates/conditions/MUL/REPL
+YAML/minimal ETX cases in ignored `test-results/c03-mixes`, with independent
+original-scalar-span checks and unchanged radio bytes. `mixes:compare` reads
+only ten exact named regular model reexports from an explicitly supplied private
+outside-repository directory, using fresh in-memory complete-model typed
+expectations and existing bounded I/O. No generated authority or paired-metadata
+normalization; changed fields, channels/order/count, unowned data and counterpart
+substitutions fail. Actual Companion2.12.4 opening/display and private comparison
+are still pending; copied generated cases cannot authenticate origin or qualify
+Mixes behavior/output/collection/hardware. These are synthetic test archives,
+never public export or radio-deployment artifacts. See README for commands,
+single-test invocation and the ten-case operator workflow.
+
 **Work:** Edit channel-assigned ordered mixes, sources, weights/offsets, trims,
 switches, modes, multiplex behavior, delays and speeds.
 

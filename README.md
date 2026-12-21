@@ -127,6 +127,10 @@ include required system libraries. Chromium-only checks remain available with
 | Existing Mixes RAM domain/UI tests                 | `npm test -- tests/unit/ModelMixes.test.ts tests/unit/ModelMixesUi.test.ts`                                              |
 | Single Mixes byte-preservation test                | `npm test -- tests/unit/ModelMixes.test.ts -t "changes only six existing scalar spans"`                                  |
 | Existing Mixes RAM browser workflow                | `npm run test:smoke -- tests/smoke/mixes.spec.ts --workers=1`                                                            |
+| Generate ten test-only Mixes cases                 | `npm run mixes:fixtures`                                                                                                 |
+| Compare named Mixes reexports (strict data only)   | `npm run mixes:compare -- "/absolute/path/to/private-exports"`                                                           |
+| Mixes verification tooling tests                   | `npm test -- tests/unit/ModelMixesVerificationCli.test.ts`                                                               |
+| Single complete Mixes comparison test              | `npm test -- tests/unit/ModelMixesVerificationCli.test.ts -t "compares freshly reconstructed complete models"`           |
 | Existing Inputs RAM domain and UI tests            | `npm test -- tests/unit/ModelInputs.test.ts tests/unit/ModelInputsUi.test.ts`                                            |
 | Generate test-only Inputs qualification candidates | `npm run inputs:fixtures`                                                                                                |
 | Compare named private Inputs reexports (data only) | `npm run inputs:compare -- "/absolute/path/to/private-exports"`                                                          |
@@ -2097,6 +2101,56 @@ plan, mixing graph/evaluation, firmware simulation or source/radio write path.
 Existing output whitelists are unchanged; the Mixes draft has no route to those
 output APIs. Multiplex ordering, timing and copy/move/delete semantics still need
 separate fixture/oracle coverage before broader C03 ownership.
+
+#### Test-only Mixes Companion verification cases
+
+Run `npm run mixes:fixtures` **after browser tests** (which clear `test-results/`).
+The new `test-results/c03-mixes/` directory contains ten named native YAML files,
+ten minimal two-member test ETX ZIPs and `expected.json`. Each origin (`native`
+and `companion`) has five variants:
+
+| Case suffix    | Explicit change to captured mix line 0               |
+| -------------- | ---------------------------------------------------- |
+| `baseline`     | No changes; exact original model bytes               |
+| `rates-source` | Source `!I1`, weight `75`, offset `-12`              |
+| `conditions`   | Switch `!SB0`, disabled-flight-mode bits `100000001` |
+| `multiply`     | Native multiplex `MUL`                               |
+| `replace`      | Native multiplex `REPL`                              |
+
+Cases are built from the fingerprinted public corpus through the RAM editor,
+independently checked against only the intended original scalar-span patches.
+Channels, every retained line and unowned bytes remain exact; each test ZIP
+contains the unchanged corresponding `RADIO/radio.yml` and edited
+`MODELS/model07.yml`. These ZIPs are **test-only**, not public model export or
+byte-preserving copies of a complete original Companion archive.
+**Synthetic calibration/identifiers: never deploy these cases onto a radio.**
+
+Open all ten snapshots offline with **Companion 2.12.4** and check the first
+mix's source, rates, switch, disabled modes and ADD/MUL/REPL display, alongside
+unchanged line count/order/channels, trim, timing, curves, names and other fields.
+Retain the actual model reexports privately **outside the repository** as
+`<origin>-mixes-<suffix>-companion-export.yml`; supply that directory explicitly
+before any private-file inspection. No directory is selected or scanned
+automatically.
+
+`npm run mixes:compare -- "/absolute/path/to/private-exports"` reconstructs all
+expectations in memory from fresh fingerprinted originals, not generated
+candidate files or `expected.json`. It reuses strict complete-model typed
+comparison, including the corpus's ordered Inputs context, and bounded private
+I/O: ten exact named regular files, at most 1 MiB each, contained symlinks and
+file/namespace-change checks. It reads only, returning nonzero with bounded
+case/path diagnostics on missing/changed/unsupported data.
+**There is no paired-metadata normalization policy for these Mixes cases.**
+Even a complete Companion-counterpart substitution or native-origin metadata
+change fails strict comparison; report mismatches for separate investigation,
+not automatic repairs or relaxed expectations.
+
+Synthetic equality can pass for copied generated candidates; it cannot
+authenticate Companion origin, replace separate operator opening/display
+confirmation, prove firmware mixing/order/timing behavior or qualify hardware.
+**Actual ten-case Companion verification is still pending.** Generation or a
+data-only pass does not enable Mixes export, collection commits, reference
+updates, simulation or source/radio writes.
 
 ### Radio preferences and separate app profiles (A01)
 

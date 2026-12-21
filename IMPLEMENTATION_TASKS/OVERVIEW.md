@@ -118,6 +118,14 @@ root/profile/source/busy/cancel/stale guards preserve originals.
 No Mixes model/Companion output, collection commits, reference updates or
 source/radio writes are enabled; existing output ownership is unchanged.
 Multiplex/order/timing/structural oracle coverage and full C03 remain pending.
+Ten fingerprint-derived test-only native/Companion Mixes snapshots now cover
+baseline, source/rates, conditions, MUL and REPL parameters. Independent original
+scalar-span checks retain every unowned byte and corresponding radio ZIP member.
+A strict read-only named-reexport comparator reconstructs complete-model
+expectations in memory and admits no paired-metadata normalization or generated
+authority. Actual Companion2.12.4 opening/display and private ten-case reexports
+remain pending; synthetic equality is not origin or firmware/hardware evidence.
+No Mixes output/collection/reference-update or source/radio release is enabled.
 A01 provides protected speaker-volume RAM preferences and separate minimal
 app radio profiles with explicit opt-in browser retention; no settings write/export is enabled.
 U01 has an initial explicit official stable-release catalog, Pocket SD manifest
