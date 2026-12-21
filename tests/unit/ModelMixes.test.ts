@@ -182,4 +182,95 @@ describe("bounded existing Mixes RAM fields", () => {
             }),
         ).toThrow("Only existing");
     });
+    it("projects every final field across lines after bounded history, redo discard and reset without mutation", () => {
+        const draft = create(original, 1);
+        draft.apply([edit("mltpx", "MUL", 1), edit("offset", -12)]);
+        draft.apply([edit("weight", 75), edit("srcRaw", "!I1")]);
+        draft.apply([edit("flightModes", "100000001"), edit("swtch", "!SB0", 1)]);
+        const bytes = draft.draftBytes();
+        const state = draft.state();
+        const plan = draft.plan();
+        expect(plan.edits.map((item) => item.path)).toEqual([
+            ["mixData", 0, "srcRaw"],
+            ["mixData", 0, "weight"],
+            ["mixData", 0, "offset"],
+            ["mixData", 0, "flightModes"],
+            ["mixData", 1, "swtch"],
+            ["mixData", 1, "mltpx"],
+        ]);
+        expect(state.discardedUndoSteps).toBe(2);
+        expect(draft.project(plan)).toEqual(bytes);
+        expect(draft.state()).toEqual(state);
+        draft.undo();
+        draft.apply([edit("weight", 60)]);
+        expect(draft.state().redoSteps).toBe(0);
+        const changed = draft.draftBytes();
+        expect(draft.project(plan)).toEqual(bytes);
+        expect(draft.draftBytes()).toEqual(changed);
+        draft.reset();
+        expect(draft.project(plan)).toEqual(bytes);
+        expect(draft.state().dirty).toBe(false);
+        expect(create().project(plan)).toEqual(bytes);
+    });
+    it("keeps plans defensive and restores original spelling through no-op, undo and final revert", () => {
+        const draft = create();
+        expect(draft.project(draft.plan())).toEqual(encode(original));
+        draft.apply([edit("weight", 75)]);
+        const plan = draft.plan();
+        plan.originalBytes.fill(0);
+        expect(() => draft.project(plan)).toThrow("exact captured original");
+        expect(draft.originalBytes()).toEqual(encode(original));
+        draft.apply([edit("weight", 100)]);
+        expect(draft.plan().edits).toEqual([]);
+        expect(draft.project(draft.plan())).toEqual(encode(original));
+        draft.undo();
+        expect(draft.project(draft.plan())).toEqual(draft.draftBytes());
+        draft.redo();
+        expect(draft.project(draft.plan())).toEqual(encode(original));
+    });
+    it("rejects stale, duplicate, unordered, unowned, invalid and absent plan fields without mutating history", () => {
+        const draft = create();
+        draft.apply([edit("weight", 75)]);
+        draft.undo();
+        const state = draft.state();
+        for (const edits of [
+            [edit("weight", 75), edit("weight", 60)],
+            [edit("offset", 7), edit("srcRaw", "!I1")],
+            [edit("weight", 75, "0")],
+            [edit("weight", 75, -1)],
+            [edit("weight", 75, 64)],
+            [edit("destCh", 1)],
+            [edit("delayUp", 1)],
+            [edit("weight", 501)],
+            [edit("weight", "75")],
+            [edit("srcRaw", "NONE")],
+            [edit("flightModes", "0000")],
+        ]) {
+            expect(() => draft.project({ originalBytes: draft.originalBytes(), edits })).toThrow();
+            expect(draft.state()).toEqual(state);
+            expect(draft.draftBytes()).toEqual(encode(original));
+        }
+        expect(() => draft.project({ originalBytes: encode(original + "\r\n"), edits: [] })).toThrow(
+            "exact captured original",
+        );
+        const missing = create(original.replace("offset: 0, ", ""));
+        expect(() => missing.project({ originalBytes: missing.originalBytes(), edits: [edit("offset", 1)] })).toThrow(
+            "Absent mix fields",
+        );
+        const inactive = create(original.replace('"I0"', '"NONE"'));
+        expect(() =>
+            inactive.project({ originalBytes: inactive.originalBytes(), edits: [edit("weight", 75)] }),
+        ).toThrow("read-only");
+        expect(draft.redo()).toBe(true);
+    });
+    it("preflights the complete projected UTF-8 model size", () => {
+        const base = original + "opaque: ";
+        const text = base + "x".repeat(1024 * 1024 - encode(base).length);
+        const draft = create(text);
+        expect(() =>
+            draft.project({ originalBytes: draft.originalBytes(), edits: [edit("srcRaw", "ch(31)")] }),
+        ).toThrow("The edited bytes failed native qualification checks.");
+        expect(draft.state().dirty).toBe(false);
+        expect(draft.draftBytes()).toEqual(encode(text));
+    });
 });

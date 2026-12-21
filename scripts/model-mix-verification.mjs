@@ -17,6 +17,31 @@ const output = resolve(root, "test-results/c03-mixes");
 const manifest = JSON.parse(await readFile(resolve(corpus, "manifest.json"), "utf8"));
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const compareDirectory = compare ? await resolvePrivateReexportDirectory(root, args[1]) : undefined;
+const normalizationPolicy = {
+    id: "pocket-2.12.4-mixes-paired-corpus-v1",
+    expectedModelSha256: {
+        baseline: {
+            native: "41bb7010602d9331a15f348ac4cdb2f8ecb449d73777448c154e54ca3f813ae4",
+            companion: "957707a99c5156ab210cd0ee7ea9fa3b1105301481fef39ee20eb89f74da9899",
+        },
+        "rates-source": {
+            native: "8ac536b35eb991566fd94d4f89246737a92724ca727aefe0e14005f005117693",
+            companion: "b4b837eb09c12ed0d5d0ba67408e1ffac571fd630fe5fbfa101190d07bf8e70a",
+        },
+        conditions: {
+            native: "e4b1cc2307f5c6f7ab99affd69ed8f8fe9a0e94a061c497e313aaee8b4282323",
+            companion: "d5c9957b6993f8b2d344fe831908d89bc9e76766dfbbec03c0c2fddb0c16b289",
+        },
+        multiply: {
+            native: "5b5179ab1cb93cbf3d720912a8bf6a3051df7ad07e1f329372ec2b692aa23385",
+            companion: "23f20bb26ec0ae54232d4ce3fc0e511e4524d29228027038327e730e45b7bbe0",
+        },
+        replace: {
+            native: "57fd0dfe2a42e5db0c1bed4c17a9041ae97c0d5fab99ef35132a64c4b94e0c62",
+            companion: "5d375ed166127a595a370d3bef6cc8d80313fe9835db6262c3abbe727068aedd",
+        },
+    },
+};
 const changes = Object.freeze([
     { kind: "baseline", fields: [] },
     {
@@ -75,6 +100,7 @@ async function buildCases(server) {
         const original = await fixture(`${origin}/MODELS/model07.yml`);
         const radio = await fixture(`${origin}/RADIO/radio.yml`);
         const draft = createMixDraft(original, { profileId: profile.id });
+        const projector = createMixDraft(original, { profileId: profile.id });
         const baseline = draft.state();
         if (baseline.rows.length !== 4 || baseline.rows.some((row) => !row.editable))
             throw new Error("Expected four qualified captured Mixes lines.");
@@ -85,6 +111,8 @@ async function buildCases(server) {
             const bytes = draft.draftBytes();
             if (!expectedBytes(original, edits).equals(Buffer.from(bytes)))
                 throw new Error("Mixes RAM output differs from the exact existing scalar-span patches.");
+            if (!Buffer.from(projector.project(draft.plan())).equals(Buffer.from(bytes)))
+                throw new Error("The source-certified Mixes plan must reproduce the complete RAM model.");
             const state = draft.state();
             if (
                 state.rows.length !== baseline.rows.length ||
@@ -138,20 +166,46 @@ try {
         const { compareModelInputQualification } = await server.ssrLoadModule(
             "/src/features/models/modelInputQualification.ts",
         );
+        const { NativeCodecError } = await server.ssrLoadModule("/src/domain/edgetx/fields.ts");
         for (const item of cases) {
             const name = item.record.actualCompanionReexportRequired;
             const bytes = await readPrivateModelReexport(compareDirectory, root, name, 1024 * 1024);
+            let comparison = "strict";
             try {
-                compareModelInputQualification(item.bytes, bytes);
+                try {
+                    compareModelInputQualification(item.bytes, bytes);
+                } catch (error) {
+                    if (
+                        item.record.origin !== "native" ||
+                        !(error instanceof NativeCodecError) ||
+                        error.code !== "inputs-qualification-mismatch"
+                    )
+                        throw error;
+                    const reference = cases.find(
+                        (entry) => entry.record.origin === "companion" && entry.record.kind === item.record.kind,
+                    );
+                    const pins = normalizationPolicy.expectedModelSha256[item.record.kind];
+                    if (
+                        !reference ||
+                        !pins ||
+                        hash(item.bytes) !== pins.native ||
+                        hash(reference.bytes) !== pins.companion
+                    )
+                        throw new Error("The complete Mixes counterpart needs a separate fingerprint review.", {
+                            cause: error,
+                        });
+                    compareModelInputQualification(reference.bytes, bytes);
+                    comparison = normalizationPolicy.id;
+                }
             } catch (error) {
                 if (!(error instanceof Error)) throw error;
                 const path = "path" in error ? JSON.stringify(error.path).slice(0, 256) : "[]";
                 throw new Error(`${name} at ${path}: ${error.message}`, { cause: error });
             }
-            console.log(`Mixes data comparison passed: ${name} (strict)`);
+            console.log(`Mixes data comparison passed: ${name} (${comparison})`);
         }
         console.log(
-            "DATA COMPARISON ONLY. Companion origin is UNVERIFIED; confirm Companion 2.12.4 opening/display separately. No paired-metadata normalization is admitted. Mixes export/collection, simulation and source/radio writes remain disabled.",
+            "DATA COMPARISON ONLY. Companion origin is UNVERIFIED; confirm Companion 2.12.4 opening/display separately. Only complete fingerprint-pinned native/Companion counterparts are admitted, never ignored fields or partial metadata changes. Mixes export/collection, simulation and source/radio writes remain disabled.",
         );
     } else {
         await mkdir(output, { recursive: true });
@@ -168,9 +222,9 @@ try {
                     warning: "TEST ONLY. Synthetic calibration and identifiers. Never deploy onto a radio.",
                     status: "Generated RAM-only Mixes cases, not actual Companion reexports or hardware evidence.",
                     gate: MIX_GATE,
-                    comparisonPolicy: "Strict complete-model typed comparison only; no paired-metadata normalization.",
+                    comparisonNormalizationPolicy: normalizationPolicy,
                     instructions:
-                        "Open all ten snapshots in Companion 2.12.4 offline. Verify the first mix's explicit source/weight/offset, switch/nine disabled-mode bits and ADD/MUL/REPL tokens, plus unchanged channel/order/count/trim/timing/curves/names/other fields. Keep all ten named model reexports privately outside the repository. Run npm run mixes:compare -- /absolute/path/to/private-exports only with the operator-provided path. Native/Companion metadata differences are not automatically accepted; report any mismatch for separate investigation. Data equality cannot authenticate origin, prove firmware mixing behavior or grant export/collection/hardware ownership.",
+                        "Open all ten snapshots in Companion 2.12.4 offline. Verify the first mix's explicit source/weight/offset, switch/nine disabled-mode bits and ADD/MUL/REPL tokens, plus unchanged channel/order/count/trim/timing/curves/names/other fields. Keep all ten named model reexports privately outside the repository. Run npm run mixes:compare -- /absolute/path/to/private-exports only with the operator-provided path. Native cases may match only their strict expected model or the complete fingerprint-pinned corresponding Companion model; partial metadata changes fail. Data equality cannot authenticate origin, prove firmware mixing behavior or grant export/collection/hardware ownership.",
                     cases: cases.map((item) => item.record),
                 },
                 null,

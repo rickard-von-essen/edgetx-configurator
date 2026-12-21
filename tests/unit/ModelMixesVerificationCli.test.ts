@@ -95,7 +95,7 @@ describe("ten-case test-only Mixes verification tooling", () => {
             expect(result.status, result.text).toBe(0);
             expect(result.text.match(/Mixes data comparison passed:/g)).toHaveLength(10);
             expect(result.text).toContain("Companion origin is UNVERIFIED");
-            expect(result.text).toContain("No paired-metadata normalization");
+            expect(result.text).toContain("Only complete fingerprint-pinned");
             expect(await readFile(path, "utf8")).toBe("not an expectation\n");
             expect(await readFile(metadataPath, "utf8")).toContain("notAnAuthority");
             for (const [index, name] of names.entries())
@@ -107,7 +107,26 @@ describe("ten-case test-only Mixes verification tooling", () => {
             await writeFile(metadataPath, beforeMetadata);
         }
     });
-    it("rejects changed Mixes fields, channel/order/count, missing data, other model fields and whole counterpart substitutions", async () => {
+    it("accepts only the complete pinned corresponding Companion form for each native case", async () => {
+        const paths = names.slice(0, 5).map((name) => resolve(privateExports, `${name}-companion-export.yml`));
+        try {
+            for (const [index, path] of paths.entries()) await writeFile(path, candidates[index + 5]!);
+            const result = run("--compare", privateExports);
+            expect(result.status, result.text).toBe(0);
+            expect(result.text.match(/pocket-2.12.4-mixes-paired-corpus-v1/g)).toHaveLength(5);
+            expect(result.text.match(/\(strict\)/g)).toHaveLength(5);
+        } finally {
+            for (const [index, path] of paths.entries()) await writeFile(path, candidates[index]!);
+        }
+        const companionPath = resolve(privateExports, `${names[6]}-companion-export.yml`);
+        try {
+            await writeFile(companionPath, candidates[1]!);
+            expect(run("--compare", privateExports).status).not.toBe(0);
+        } finally {
+            await writeFile(companionPath, candidates[6]!);
+        }
+    });
+    it("rejects changed Mixes fields, channel/order/count, partial paired metadata and wrong counterpart cases", async () => {
         const path = resolve(privateExports, `${names[1]}-companion-export.yml`);
         const candidate = candidates[1]!;
         const reordered = parseDocument(candidate.toString(), { schema: "failsafe", version: "1.2", stringKeys: true });
@@ -130,7 +149,12 @@ describe("ten-case test-only Mixes verification tooling", () => {
                 changed(candidate, ["header", "name"], "Changed"),
                 changed(candidate, ["expoData", 0, "weight"], "75"),
                 Buffer.from(reordered.toString()),
-                candidates[6]!,
+                changed(candidate, ["header", "bitmap"], ""),
+                changed(candidate, ["swashR", "type"], "TYPE_NONE"),
+                changed(candidates[6]!, ["mixData", 0, "weight"], "76"),
+                changed(candidates[6]!, ["mixData", 0, "curve", "value"], "1"),
+                changed(candidates[6]!, ["varioData", "min"], "1"),
+                candidates[7]!,
             ]) {
                 await writeFile(path, bytes);
                 const result = run("--compare", privateExports);

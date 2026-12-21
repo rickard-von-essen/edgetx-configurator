@@ -464,13 +464,26 @@ YAML/minimal ETX cases in ignored `test-results/c03-mixes`, with independent
 original-scalar-span checks and unchanged radio bytes. `mixes:compare` reads
 only ten exact named regular model reexports from an explicitly supplied private
 outside-repository directory, using fresh in-memory complete-model typed
-expectations and existing bounded I/O. No generated authority or paired-metadata
-normalization; changed fields, channels/order/count, unowned data and counterpart
-substitutions fail. Actual Companion2.12.4 opening/display and private comparison
-are still pending; copied generated cases cannot authenticate origin or qualify
-Mixes behavior/output/collection/hardware. These are synthetic test archives,
+expectations and existing bounded I/O. A comparison-only
+`pocket-2.12.4-mixes-paired-corpus-v1` exception admits only each native case's
+strict expected model or complete corresponding Companion model, guarded by
+literal independently derived byte-fingerprint pairs. Partial metadata, wrong
+cases and changed fields/channels/order/count/unowned data still fail; no fields
+are ignored or private files modified. All ten actual named reexports pass
+(native five via the pinned policy, Companion five strictly).
+The operator reports error-free Companion opening; separate field-display
+confirmation remains outstanding. Copied generated cases cannot authenticate
+origin or qualify Mixes behavior/output/collection/hardware. These are synthetic test archives,
 never public export or radio-deployment artifacts. See README for commands,
 single-test invocation and the ten-case operator workflow.
+
+**Next RAM-only foundation:** `MixPlan` binds exact original bytes to all final
+existing six-field edits in canonical line/field order. `plan/project` must
+reproduce the complete RAM model despite discarded history/reset; projection is
+pure, validates source/count/order/context/field/value/native-size bounds and
+preserves every unowned byte. Test tooling requires all ten case projections to
+equal their complete snapshots. No replacement bytes, export/collection UI or
+source/radio ownership is added. Full C03 remains pending.
 
 **Work:** Edit channel-assigned ordered mixes, sources, weights/offsets, trims,
 switches, modes, multiplex behavior, delays and speeds.

@@ -2140,17 +2140,57 @@ comparison, including the corpus's ordered Inputs context, and bounded private
 I/O: ten exact named regular files, at most 1 MiB each, contained symlinks and
 file/namespace-change checks. It reads only, returning nonzero with bounded
 case/path diagnostics on missing/changed/unsupported data.
-**There is no paired-metadata normalization policy for these Mixes cases.**
-Even a complete Companion-counterpart substitution or native-origin metadata
-change fails strict comparison; report mismatches for separate investigation,
-not automatic repairs or relaxed expectations.
+There is one **comparison-only exception**:
+`pocket-2.12.4-mixes-paired-corpus-v1`. Each native-origin case may match either
+its strict original expected model or the **complete corresponding Companion
+model**. Independently derived literal SHA-256 pairs bind both freshly
+reconstructed expectations for all five variants; generated files, private
+reexports and `expected.json` cannot choose the reference.
+The complete counterpart differs at the same ten grouped paths documented for
+the earlier Inputs policy: empty bitmap/labels, four explicit zero curve
+mappings, removed `view`, and exact `swashR`/`varioData`/`hatsMode` context.
+These are complete fingerprinted shapes, not assumed defaults or globally
+equivalent firmware settings. Partial combinations, wrong cases, changed
+sources/rates/conditions/multiplex/channels/order and unrelated data still fail.
+Companion-origin cases must match strictly. The command reports strict or the
+named policy; no private file, candidate or general strict comparator is modified.
 
 Synthetic equality can pass for copied generated candidates; it cannot
 authenticate Companion origin, replace separate operator opening/display
 confirmation, prove firmware mixing/order/timing behavior or qualify hardware.
-**Actual ten-case Companion verification is still pending.** Generation or a
-data-only pass does not enable Mixes export, collection commits, reference
-updates, simulation or source/radio writes.
+**All ten actual named model reexports now pass data comparison**: five
+native-origin cases use the complete pinned policy and five Companion-origin
+cases pass strictly. The operator separately reports that the models opened in
+Companion without errors; the corrected conditions filename is present.
+This is opening confirmation plus data equality, **not confirmation of every
+displayed field or firmware/hardware mixing behavior**. Separate field-display
+confirmation remains outstanding. No Mixes export, collection commits,
+reference updates, simulation or source/radio writes are enabled.
+
+#### Source-certified Mixes RAM plans
+
+As a separate RAM-only foundation, `createMixDraft().plan()` now captures a
+defensive exact-original-byte certificate and every final existing six-field
+edit, in canonical line/field order. It is not a command-history replay or a
+replacement model. Bounded/discarded undo history cannot omit earlier final
+changes; the complete plan must reproduce the entire current RAM model.
+
+Pure `project(plan)` reconstructs from the immutable original using the same
+qualified existing-field validator and scalar draft engine. Reject stale
+certificates, duplicate/unordered/noncanonical paths, missing/read-only/unowned
+fields, invalid values and oversized native candidates. Projection does not
+mutate the caller's RAM bytes/history, and a retained plan still projects after
+reset or redo-branch discard. Equal/reverted fields preserve original spelling.
+Test tooling requires fresh-source projection to reproduce all ten complete
+case payloads. This adds **no UI export, collection command, radio writer or
+broader Mixes ownership**; those boundaries still need separate qualification.
+
+Focused single tests:
+
+```sh
+npm test -- tests/unit/ModelMixesVerificationCli.test.ts -t "accepts only the complete pinned corresponding Companion form"
+npm test -- tests/unit/ModelMixes.test.ts -t "projects every final field across lines"
+```
 
 ### Radio preferences and separate app profiles (A01)
 

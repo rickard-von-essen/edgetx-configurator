@@ -121,10 +121,17 @@ Multiplex/order/timing/structural oracle coverage and full C03 remain pending.
 Ten fingerprint-derived test-only native/Companion Mixes snapshots now cover
 baseline, source/rates, conditions, MUL and REPL parameters. Independent original
 scalar-span checks retain every unowned byte and corresponding radio ZIP member.
-A strict read-only named-reexport comparator reconstructs complete-model
-expectations in memory and admits no paired-metadata normalization or generated
-authority. Actual Companion2.12.4 opening/display and private ten-case reexports
-remain pending; synthetic equality is not origin or firmware/hardware evidence.
+A read-only named-reexport comparator reconstructs complete-model expectations
+in memory, with one comparison-only literal-fingerprint-pinned whole-counterpart
+policy for native cases. No ignored fields, partial metadata, wrong case/origin
+or generated authority is admitted. All ten actual reexports pass (native five
+via the pinned policy, Companion five strictly), with separate operator
+error-free opening confirmation. Field-display confirmation remains pending;
+data equality cannot authenticate origin or prove firmware/hardware behavior.
+Source-certified RAM-only Mixes plans now retain all final six-field changes
+despite discarded history. Pure projection binds exact originals to canonical
+existing edits, validates native bounds and reproduces every complete test case
+without mutating current history, including after reset/redo discard.
 No Mixes output/collection/reference-update or source/radio release is enabled.
 A01 provides protected speaker-volume RAM preferences and separate minimal
 app radio profiles with explicit opt-in browser retention; no settings write/export is enabled.
