@@ -471,9 +471,12 @@ literal independently derived byte-fingerprint pairs. Partial metadata, wrong
 cases and changed fields/channels/order/count/unowned data still fail; no fields
 are ignored or private files modified. All ten actual named reexports pass
 (native five via the pinned policy, Companion five strictly).
-The operator reports error-free Companion opening; separate field-display
-confirmation remains outstanding. Copied generated cases cannot authenticate
-origin or qualify Mixes behavior/output/collection/hardware. These are synthetic test archives,
+The operator separately confirmed Companion 2.12.4 opening and field-display
+checks for all ten cases: source/rates, switch/disabled modes and ADD/MUL/REPL,
+with unchanged channels/order, trim, timing, curves and names. This evidence
+applies only to the named snapshots, not broader mixing behavior or hardware.
+Copied generated cases cannot authenticate origin or grant output/collection
+ownership. These are synthetic test archives,
 never public export or radio-deployment artifacts. See README for commands,
 single-test invocation and the ten-case operator workflow.
 

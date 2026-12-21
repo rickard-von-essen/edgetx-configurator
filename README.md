@@ -2160,11 +2160,14 @@ authenticate Companion origin, replace separate operator opening/display
 confirmation, prove firmware mixing/order/timing behavior or qualify hardware.
 **All ten actual named model reexports now pass data comparison**: five
 native-origin cases use the complete pinned policy and five Companion-origin
-cases pass strictly. The operator separately reports that the models opened in
-Companion without errors; the corrected conditions filename is present.
-This is opening confirmation plus data equality, **not confirmation of every
-displayed field or firmware/hardware mixing behavior**. Separate field-display
-confirmation remains outstanding. No Mixes export, collection commits,
+cases pass strictly. The operator separately confirmed **Companion 2.12.4
+opening and field-display checks for all ten cases**: the first mix's
+source/rates, activation switch/disabled modes and ADD/MUL/REPL, plus unchanged
+channels/order, trim, timing, curves and names. The corrected conditions
+filename is present. This qualification covers only the named ten snapshots,
+**not general firmware mixing/order/timing behavior or physical hardware**.
+Separate source-bound export/collection ownership still needs implementation
+and qualification. No Mixes export, collection commits,
 reference updates, simulation or source/radio writes are enabled.
 
 #### Source-certified Mixes RAM plans

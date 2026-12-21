@@ -125,9 +125,10 @@ A read-only named-reexport comparator reconstructs complete-model expectations
 in memory, with one comparison-only literal-fingerprint-pinned whole-counterpart
 policy for native cases. No ignored fields, partial metadata, wrong case/origin
 or generated authority is admitted. All ten actual reexports pass (native five
-via the pinned policy, Companion five strictly), with separate operator
-error-free opening confirmation. Field-display confirmation remains pending;
-data equality cannot authenticate origin or prove firmware/hardware behavior.
+via the pinned policy, Companion five strictly), with separate operator-confirmed
+Companion 2.12.4 opening and field-display checks for all ten named snapshots
+(sources/rates, switch/modes, multiplex and retained model context).
+Data equality cannot authenticate origin or prove firmware/hardware behavior.
 Source-certified RAM-only Mixes plans now retain all final six-field changes
 despite discarded history. Pure projection binds exact originals to canonical
 existing edits, validates native bounds and reproduces every complete test case
