@@ -63,7 +63,7 @@ selection, name/default inference, renumbering/write plan or model mutation.
 Coverage is always partial. Pinned def35ad Companion modeldata.cpp/h source/
 source-number reference updates and inputs.cpp channel/name updates confirm
 broader paths, including curve parameters and function-dependent operands.
-Input names, other curve contexts, unknown logical-switch functions, special functions, heli, telemetry,
+Input names, other curve/function contexts, unknown logical-switch functions, heli, telemetry,
 scripts and all other fields stay unclassified instead of guessing by token.
 Missing definitions or zero recognized references do not prove unused Inputs,
 complete coverage, firmware behavior or hardware availability.
@@ -119,6 +119,28 @@ domain/UI and three-browser cases cover supported endpoints/inversion, excluded
 forms/context/caps, exact original downloads and all prior payloads. Coverage
 remains partial; full C02/remaining mappings/renumbering/source-radio/R04 remain
 pending. See README for the single source-parameter test and workflow commands.
+
+**Read-only model special-function source references implemented.** Pinned
+def35ad constants.h/CustomFunctions capability64, customfunctiondata.h/.cpp,
+edgetx/yaml_customfunctiondata.cpp/yaml_modeldata.cpp define customFn string
+slots0..63 and whole comma-separated def. Complete VOLUME/BACKLIGHT source,enable
+and PLAY_VALUE source,enable,repeat forms have source operand1; ADJUST_GVAR
+targetGV,mode,parameter,enable has source operand3 only in Src/SrcRaw mode with
+canonical target0..8. Preserve raw definition/function/mode/source/position,
+actual scalar path and native Input index/inversion, never fabricated child IDs.
+
+Other actions, Cst/IncDec/GVar/unknown modes, numeric/switch/file/script/flag/repeat
+operands and global/radio functions remain unclassified. Canonical storage bounds
+do not establish physical availability. Missing/non-scalar/malformed/multiline/
+Lua and legacy omitted-enable/repeat forms stay raw without guessed defaults.
+Known sources may remain beside unresolved flag/repeat text; syntax checks do
+not evaluate activation, repeat behavior or execute functions/scripts/GVars.
+Existing captured-original/explicit-selection/reset/busy/dirty guards,
+NativeEdit/editor/export/collection ownership and all write gates stay unchanged.
+Focused domain/UI and three-browser cases cover supported modes/positions,
+excluded operands, raw metadata, context/caps and exact original downloads.
+All prior payloads remain exact. Full C02, other reference mappings, function
+editing/simulation and source/radio/R04 release remain pending.
 
 **Existing-line RAM editing and scoped offline export implemented; full C02
 remains pending.** Existing ordered `expoData` sequences of 1..64 lines are inspected

@@ -11,10 +11,14 @@ export interface InputDefinitionLocation {
 }
 export interface InputReferenceLocation extends InputDefinitionLocation {
     readonly inverted: boolean;
-    readonly operandOneBased?: 1 | 2;
+    readonly operandOneBased?: 1 | 2 | 3;
     readonly operandRaw?: string;
     readonly functionRaw?: string;
     readonly curveTypeRaw?: "0" | "1";
+    readonly specialFunction?: {
+        readonly functionRaw: "VOLUME" | "BACKLIGHT" | "PLAY_VALUE" | "ADJUST_GVAR";
+        readonly modeRaw?: "Src" | "SrcRaw";
+    };
 }
 export interface UnresolvedInputLocation {
     readonly path: NativePath;
@@ -66,9 +70,10 @@ export function inspectModelInputReferences(
     const unresolved: UnresolvedInputLocation[] = [];
     const notices = [
         "Coverage is partial, never a complete reference-update or renumbering plan. Counts describe captured original data, not a pending or applied RAM draft.",
-        "Only active expoData channel declarations, existing C01 srcRaw/weight/offset paths and canonical Diff/Expo curve source parameters in expoData/mixData, plus pinned function-declared source operands in logicalSw.def, are recognized. Input names, other curve contexts, unknown logical-switch functions, special functions, heli, telemetry, scripts and all other fields remain unclassified.",
+        "Only active expoData channel declarations, existing C01 srcRaw/weight/offset paths and canonical Diff/Expo curve source parameters in expoData/mixData, plus pinned source operands in logicalSw.def and qualified model customFn.def contexts, are recognized. Input names, other curve/function contexts, unknown logical-switch functions, heli, telemetry, scripts and all other fields remain unclassified.",
         "Logical-switch source operands are counted individually at the original def scalar path with a one-based operand number. Switch/threshold/timer operands and andsw are never mapped as Input sources; no logical function, threshold, timing or firmware behavior is evaluated.",
         "Curve source parameters require explicit canonical type 0 (Diff) or 1 (Expo). Bare numeric values are retained without decoding Input IDs; function/custom/unknown curve contexts stay unclassified. No source-valued curve, GVar, threshold or firmware behavior is evaluated or graphed.",
+        "Model special-function references require complete explicit VOLUME/BACKLIGHT/PLAY_VALUE definitions or ADJUST_GVAR Src/SrcRaw mode. Other actions/modes, numeric IDs, switch/enable/repeat operands and global/radio functions remain unclassified; no function, script, switch state, flag or hardware behavior is executed/evaluated.",
         "Missing definitions or zero recognized references do not prove an unused Input, complete coverage, or physical/model availability. No source/radio writes or data changes are enabled.",
     ];
     const reject = (path: NativePath, raw: string | undefined, reason: string) =>
@@ -159,9 +164,135 @@ export function inspectModelInputReferences(
                     );
             }
         }
+    const specialKeys = document.childKeys(["customFn"]);
+    const specialSupported =
+        specialKeys !== undefined &&
+        specialKeys.length <= profile.specialFunctionCount &&
+        specialKeys.every(
+            (key) =>
+                typeof key === "string" &&
+                /^(0|[1-9]\d*)$/u.test(key) &&
+                Number(key) < profile.specialFunctionCount &&
+                document.childKeys(["customFn", key])?.every((field) => typeof field === "string"),
+        );
+    if (!specialSupported)
+        notices.push(
+            "customFn is absent or not a bounded canonical zero-based model mapping; no special-function references/defaults are inferred.",
+        );
+    else
+        for (const key of specialKeys ?? [])
+            for (const field of ["func", "def"])
+                if (document.scalarText(["customFn", key, field]) === undefined)
+                    reject(
+                        ["customFn", key, field],
+                        undefined,
+                        "Missing/non-scalar special-function field remains unclassified; no default is inferred.",
+                    );
     for (const scalar of scalars.slice(0, 500)) {
         const { path, text: raw } = scalar;
         const [container, row, field] = path;
+        if (path.length === 3 && container === "customFn" && row !== undefined && field === "def") {
+            if (!contextQualified || !specialSupported) {
+                reject(
+                    path,
+                    raw,
+                    "Special-function definition has unqualified model context or collection; raw operands are not mapped.",
+                );
+                continue;
+            }
+            const functionRaw = document.scalarText([container, row, "func"]);
+            const operands = raw.split(",");
+            let sourceIndex: 0 | 2;
+            let specialFunction: NonNullable<InputReferenceLocation["specialFunction"]>;
+            if (functionRaw === "VOLUME" || functionRaw === "BACKLIGHT" || functionRaw === "PLAY_VALUE") {
+                if (operands.length !== (functionRaw === "PLAY_VALUE" ? 3 : 2) || /[\r\n]/u.test(raw)) {
+                    reject(
+                        path,
+                        raw,
+                        "Complete explicit source/enable/repeat arity is required; legacy omissions, malformed or Lua/comma-bearing definitions remain raw without defaults.",
+                    );
+                    continue;
+                }
+                sourceIndex = 0;
+                specialFunction = Object.freeze({ functionRaw });
+            } else if (functionRaw === "ADJUST_GVAR") {
+                const [targetRaw, modeRaw] = operands;
+                if (
+                    operands.length !== 4 ||
+                    /[\r\n]/u.test(raw) ||
+                    targetRaw === undefined ||
+                    !/^(0|[1-9]\d*)$/u.test(targetRaw) ||
+                    Number(targetRaw) >= profile.gvarCount
+                ) {
+                    reject(
+                        path,
+                        raw,
+                        "Adjust-GVar requires an explicit target index 0..8 and four single-line operands; no target/mode/default is inferred.",
+                    );
+                    continue;
+                }
+                if (modeRaw !== "Src" && modeRaw !== "SrcRaw") {
+                    reject(
+                        path,
+                        raw,
+                        "Only explicit Src/SrcRaw modes qualify Input-source parameters; Cst/IncDec/GVar or unknown modes remain unclassified.",
+                    );
+                    continue;
+                }
+                sourceIndex = 2;
+                specialFunction = Object.freeze({ functionRaw, modeRaw });
+            } else {
+                if (functionRaw !== undefined)
+                    reject(
+                        [container, row, "func"],
+                        functionRaw,
+                        "Function is outside the qualified special-function Input-source subset; no action/enum mapping is inferred.",
+                    );
+                reject(
+                    path,
+                    raw,
+                    "Missing/unqualified special-function source context; other action parameters remain raw.",
+                );
+                continue;
+            }
+            const problems: string[] = [];
+            const enabled = operands[sourceIndex + 1];
+            if (enabled !== "0" && enabled !== "1")
+                problems.push("Enable operand is not explicit 0/1 and is never an Input source; no flag is defaulted.");
+            const repeat = operands[2];
+            if (
+                functionRaw === "PLAY_VALUE" &&
+                (repeat === undefined || (repeat !== "1x" && repeat !== "!1x" && !/^-?\d+$/u.test(repeat)))
+            )
+                problems.push(
+                    "Repeat operand is unqualified and is never an Input source; no repeat/enable default is inferred.",
+                );
+            const operandRaw = operands[sourceIndex];
+            if (operandRaw === undefined) {
+                reject(
+                    path,
+                    raw,
+                    "Missing special-function source operand remains unclassified; no default is inferred.",
+                );
+                continue;
+            }
+            const choice = nativeReferenceView("source", profileId, operandRaw);
+            if (choice.reference.kind === "unknown") problems.push(choice.reference.reason);
+            else if (choice.reference.kind === "input")
+                references.push(
+                    Object.freeze({
+                        path: Object.freeze([...path]),
+                        raw,
+                        indexZeroBased: choice.reference.indexZeroBased,
+                        inverted: choice.reference.inverted,
+                        operandOneBased: sourceIndex === 0 ? 1 : 3,
+                        operandRaw,
+                        specialFunction,
+                    }),
+                );
+            if (problems.length) reject(path, raw, problems.join(" "));
+            continue;
+        }
         if (
             path.length === 4 &&
             (container === "expoData" || container === "mixData") &&

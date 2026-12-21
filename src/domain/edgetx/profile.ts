@@ -14,6 +14,7 @@ export const POCKET_2_12_4 = Object.freeze({
     inputCount: 32,
     outputCount: 32,
     logicalSwitchCount: 64,
+    specialFunctionCount: 64,
     trainerChannelCount: 16,
     gvarCount: 9,
     flightModeCount: 9,

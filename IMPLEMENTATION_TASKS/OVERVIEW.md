@@ -85,7 +85,7 @@ expoData/mixData source/percent references and active native channel declaration
 in captured originals. Explicit native Input selection marks recognized affected
 locations/counts without changing draft/history/export/collection ownership.
 Unknown/non-scalar/unsupported/capped coverage is explicit and always partial;
-names, other curve contexts, unknown function-dependent operands and all other paths stay unclassified.
+names, other curve/function contexts, unknown function-dependent operands and all other paths stay unclassified.
 Pinned Companion source confirms the broader reference-update scope but this
 inspector creates no renumbering/write plan. Full C02/reference updates and
 source/radio/hardware release remain pending.
@@ -101,6 +101,13 @@ real scalar path and native index/inversion. Pinned source-number semantics
 exclude NONE ambiguity; bare numeric encodings, function/custom/unknown forms
 remain unmapped. No source-valued curve evaluation/graph, literal editor/preview
 math or export/collection ownership changes; all partial-coverage/write gates stay.
+Model special-function extension additionally recognizes only declared VOLUME/
+BACKLIGHT/PLAY_VALUE source operands and ADJUST_GVAR Src/SrcRaw parameter sources
+in canonical64-slot customFn mappings. Whole def/function/mode/source/position
+metadata and raw Input inversion/indices remain exact. Numeric/switch/flag/
+repeat/script/other-action/other-mode/global-radio operands stay unclassified,
+with no execution, activation/default inference, editor or writer ownership.
+Missing/legacy/Lua/unknown contexts remain raw; coverage is still partial.
 A01 provides protected speaker-volume RAM preferences and separate minimal
 app radio profiles with explicit opt-in browser retention; no settings write/export is enabled.
 U01 has an initial explicit official stable-release catalog, Pocket SD manifest

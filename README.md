@@ -122,6 +122,7 @@ include required system libraries. Chromium-only checks remain available with
 | Single native Inputs reference identity test       | `npm test -- tests/unit/ModelInputReferences.test.ts -t "matches native index identity and inversion"`                   |
 | Single two-source logical reference test           | `npm test -- tests/unit/ModelInputReferences.test.ts -t "keeps both source operands of FUNC_EQUAL"`                      |
 | Single Diff source-parameter reference test        | `npm test -- tests/unit/ModelInputReferences.test.ts -t "recognizes only canonical expoData.*type 0"`                    |
+| Single special-function source reference test      | `npm test -- tests/unit/ModelInputReferences.test.ts -t "recognizes only declared VOLUME special-function"`              |
 | Inputs reference and model browser workflows       | `npm run test:smoke -- tests/smoke/models.spec.ts --workers=1`                                                           |
 | Existing Inputs RAM domain and UI tests            | `npm test -- tests/unit/ModelInputs.test.ts tests/unit/ModelInputsUi.test.ts`                                            |
 | Generate test-only Inputs qualification candidates | `npm run inputs:fixtures`                                                                                                |
@@ -1324,8 +1325,10 @@ Coverage is **always partial**, even when there are no unresolved rows:
   source operand classification below.
 - Diff/Expo parameter references use the separately pinned source-number
   context below, not a generic curve-ID mapping.
-- Input names, other curve contexts, unknown logical-switch functions, special
-  functions, heli, telemetry, scripts and every other path remain unclassified.
+- Model special-function references use the separately pinned function/mode
+  source positions below, never arbitrary action parameters.
+- Input names, other curve/function contexts, unknown logical-switch functions,
+  heli, telemetry, scripts and every other path remain unclassified.
   Their source-like text is not guessed into a reference by token alone.
   Missing definitions or zero recognized references do not prove absence,
   unused Inputs, complete impact coverage or runtime/hardware availability.
@@ -1409,11 +1412,45 @@ it in the existing literal curve editor, preview or change plans. Their math,
 source-bound outputs, collection ownership and all write gates remain unchanged;
 coverage is still partial even when no unresolved rows are present.
 
+**Model special-function sources are read-only.** Native `customFn` requires
+a canonical zero-based string-keyed mapping of slots 0..63, explicit scalar
+`func`/`def` fields, matching model/profile/version context and complete
+single-line definitions. Pinned Companion `constants.h`,
+`customfunctiondata.h/.cpp`, `edgetx/yaml_customfunctiondata.cpp`,
+`yaml_modeldata.cpp` and the shared `CustomFunctions` capability define the
+64-slot model bound and exact function/mode source roles. A stored slot or
+recognized source does not prove physical function/control availability.
+
+| Function / mode                     | Complete native `def`            | Source position |
+| ----------------------------------- | -------------------------------- | --------------- |
+| `VOLUME`, `BACKLIGHT`               | `source,enable`                  | Operand 1       |
+| `PLAY_VALUE`                        | `source,enable,repeat`           | Operand 1       |
+| `ADJUST_GVAR` with `Src` / `SrcRaw` | `targetGV,mode,parameter,enable` | Operand 3       |
+
+Adjust-GVar target indices must be explicit canonical 0..8; they are not
+Input IDs. `Cst`, `IncDec`, `GVar` and unknown modes, other actions/enum forms,
+numeric/switch/file/script/enable/repeat parameters and global/radio functions
+remain unclassified. Only the function-declared source position uses existing
+symbolic Input decoding, retaining inversion. Bare numeric source encodings
+never become Input IDs, and no action or imported script is executed.
+
+The panel retains the entire original `def`, exact source operand, one-based
+position and raw function/mode at the real `["customFn","N","def"]` path.
+Enable/repeat syntax is inspected without evaluating state: flags require
+explicit 0/1, and PLAY_VALUE repeats use `1x`, `!1x` or integer text. A known
+source may remain visible beside unresolved flag/repeat text. Missing/non-scalar/
+unknown/malformed/multiline/Lua comma-bearing forms stay raw. The inspector
+does not reproduce Companion's legacy omitted-enable/repeat defaults.
+Switch state, enable/repeat behavior, functions, GVars and hardware are never
+evaluated; no special-function editor, NativeEdit/export/collection ownership,
+renumbering or source/radio release is added.
+
 ```sh
 npm test -- tests/unit/ModelInputReferences.test.ts tests/unit/ModelInputReferencesUi.test.ts
 npm test -- tests/unit/ModelInputReferences.test.ts -t "matches native index identity and inversion"
 npm test -- tests/unit/ModelInputReferences.test.ts -t "keeps both source operands of FUNC_EQUAL"
 npm test -- tests/unit/ModelInputReferences.test.ts -t "recognizes only canonical expoData.*type 0"
+npm test -- tests/unit/ModelInputReferences.test.ts -t "recognizes only declared VOLUME special-function"
 npm run test:smoke -- tests/smoke/models.spec.ts --workers=1
 ```
 

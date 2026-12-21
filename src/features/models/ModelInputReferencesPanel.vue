@@ -98,12 +98,17 @@ function display(value: string) {
                 >
                     <td>
                         Input reference / {{ display(JSON.stringify(row.path)) }}
-                        <p v-if="row.operandOneBased">
+                        <p v-if="row.operandOneBased && !row.specialFunction">
                             Source operand {{ row.operandOneBased }} / {{ row.functionRaw }}
                         </p>
                         <p v-if="row.curveTypeRaw !== undefined">
                             Curve parameter source / {{ row.curveTypeRaw === "0" ? "Diff" : "Expo" }} (native type
                             {{ row.curveTypeRaw }})
+                        </p>
+                        <p v-if="row.specialFunction">
+                            Special-function source / {{ row.specialFunction.functionRaw }}
+                            <template v-if="row.specialFunction.modeRaw"> / {{ row.specialFunction.modeRaw }}</template>
+                            / source operand {{ row.operandOneBased }}
                         </p>
                     </td>
                     <td>

@@ -127,6 +127,31 @@ describe("read-only Inputs reference inventory UI", () => {
         expect(wrapper.findAll("button,input,textarea,svg,img")).toHaveLength(0);
         expect(wrapper.emitted("draftGuard")).toBeUndefined();
     });
+    it("shows special-function source positions and modes without treating other action operands as Inputs", async () => {
+        const raw = "8,SrcRaw,I0,1";
+        const data = inventory(
+            `semver: 2.12.4\nheader:\n  name: Trainer\ncustomFn:\n  0:\n    func: VOLUME\n    def: "I0,1"\n  1:\n    func: ADJUST_GVAR\n    def: ${JSON.stringify(raw)}\n  2:\n    func: PLAY_SCRIPT\n    def: "I0,1,On"\n`,
+        );
+        const wrapper = mount(ModelInputReferencesPanel, {
+            props: { inventory: data, prefix: "special", busy: false },
+        });
+        expect(wrapper.get<HTMLSelectElement>("select").element.value).toBe("");
+        await wrapper.get("select").setValue("0");
+        const table = wrapper.get('[aria-label="Recognized Inputs definitions and references"]');
+        expect(table.text()).toContain('["customFn","1","def"]');
+        expect(table.text()).toContain("Special-function source / VOLUME");
+        expect(table.text()).toContain("Special-function source / ADJUST_GVAR");
+        expect(table.text()).toContain("SrcRaw");
+        expect(table.text()).toContain("source operand 3");
+        expect(table.text()).toContain(raw);
+        expect(table.text()).not.toContain("undefined");
+        expect(wrapper.get('[aria-label="Selected Input recognized impact"]').text()).toContain(
+            "2 recognized affected reference locations",
+        );
+        expect(wrapper.get('[aria-label="Unresolved Inputs reference locations"]').text()).toContain("PLAY_SCRIPT");
+        expect(wrapper.findAll("button,input,textarea,svg,img")).toHaveLength(0);
+        expect(wrapper.emitted("draftGuard")).toBeUndefined();
+    });
     it("resets browser impact on model/profile/source changes without acquiring a draft or altering captured bytes", async () => {
         const workspace = await captureWorkspace({
             kind: "files",

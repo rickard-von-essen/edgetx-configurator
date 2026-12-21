@@ -4,6 +4,62 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { unzipSync } from "fflate";
 
+test("inspects model special-function source positions without executing actions or mapping other modes and flags", async ({
+    page,
+}) => {
+    const original =
+        'semver: 2.12.4\nheader:\n  name: Trainer\ncustomFn:\n  0:\n    swtch: I0\n    func: VOLUME\n    def: "I0,1"\n  1:\n    func: PLAY_VALUE\n    def: "!I31,1,1x"\n  2:\n    func: ADJUST_GVAR\n    def: "8,Src,I0,1"\n  3:\n    func: ADJUST_GVAR\n    def: "0,SrcRaw,!I31,0"\n  4:\n    func: BACKLIGHT\n    def: "I0,1"\n  5:\n    func: ADJUST_GVAR\n    def: "0,GVar,I0,1"\n  6:\n    func: OVERRIDE_CHANNEL\n    def: "I0,I31,1"\n  7:\n    func: PLAY_SCRIPT\n    def: "I0,1,On"\n  8:\n    func: VOLUME\n    def: I0\n  9:\n    func: PLAY_VALUE\n    def: "I0,1x"\n  10:\n    func: VOLUME\n    def: "65537,1"\n  11:\n    func: VOLUME\n    def: "I0,I31"\n';
+    await page.goto("/");
+    await page.getByLabel("Select files or archives").setInputFiles({
+        name: "model07.yml",
+        mimeType: "application/yaml",
+        buffer: Buffer.from(original),
+    });
+    await page.getByRole("button", { name: "Models", exact: true }).click();
+    await page.getByRole("button", { name: "Inspect model file model07.yml" }).click();
+    let inventory = page.getByLabel("Read-only Inputs reference inventory", { exact: true });
+    const label = "Native Input for read-only affected-location inspection";
+    await expect(inventory.getByLabel(label)).toBeDisabled();
+    await page.getByLabel("Model format context").selectOption("pocket-elrs-2.12.4");
+    await page.getByRole("button", { name: "Inspect model file model07.yml" }).click();
+    inventory = page.getByLabel("Read-only Inputs reference inventory", { exact: true });
+    await expect(inventory.getByLabel("Recognized Inputs location counts")).toContainText(
+        "6 recognized Input references",
+    );
+    await expect(inventory.getByLabel(label)).toHaveValue("");
+    await inventory.getByLabel(label).selectOption("0");
+    await expect(inventory.getByLabel("Selected Input recognized impact")).toContainText(
+        "4 recognized affected reference locations",
+    );
+    const table = inventory.getByRole("table", { name: "Recognized Inputs definitions and references" });
+    await expect(table).toContainText('["customFn","2","def"]');
+    await expect(table).toContainText("Special-function source / VOLUME");
+    await expect(table).toContainText("Special-function source / ADJUST_GVAR");
+    await expect(table).toContainText("SrcRaw");
+    await expect(table).toContainText("source operand 3");
+    await expect(table).toContainText("0,SrcRaw,!I31,0 / I31 (inverted)");
+    await expect(table).not.toContainText("PLAY_SCRIPT");
+    await expect(table).not.toContainText("OVERRIDE_CHANNEL");
+    const unresolved = inventory.getByRole("table", { name: "Unresolved Inputs reference locations" });
+    await expect(unresolved).toContainText("PLAY_SCRIPT");
+    await expect(unresolved).toContainText("Only explicit Src/SrcRaw modes");
+    await expect(unresolved).toContainText("legacy omissions");
+    await expect(unresolved).toContainText("Enable operand is not explicit 0/1");
+    await expect(inventory).toContainText("no function, script, switch state, flag or hardware behavior");
+    await inventory.getByLabel(label).selectOption("31");
+    await expect(inventory.getByLabel("Selected Input recognized impact")).toContainText(
+        "2 recognized affected reference locations",
+    );
+    await page.getByRole("button", { name: "Inventory", exact: true }).click();
+    const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("button", { name: "Download model07.yml", exact: true }).click(),
+    ]);
+    const path = await download.path();
+    if (!path) throw new Error("Missing unchanged special-function source model download");
+    expect(readFileSync(path, "utf8")).toBe(original);
+});
+
 test("inspects Diff Expo source parameters read-only while leaving literal function custom and unknown curve forms unmapped", async ({
     page,
 }) => {

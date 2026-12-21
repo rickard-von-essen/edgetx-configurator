@@ -337,4 +337,160 @@ describe("read-only recognized Inputs references", () => {
         expect(capped.scalarLimitReached).toBe(true);
         expect(capped.references).toEqual([]);
     });
+    it.each([
+        ["VOLUME", undefined, 1],
+        ["BACKLIGHT", undefined, 1],
+        ["PLAY_VALUE", undefined, 1],
+        ["ADJUST_GVAR", "Src", 3],
+        ["ADJUST_GVAR", "SrcRaw", 3],
+    ] as const)(
+        "recognizes only declared %s special-function source parameters (%s)",
+        (functionRaw, modeRaw, operandOneBased) => {
+            const definition = (source: string) =>
+                modeRaw ? `8,${modeRaw},${source},1` : `${source},1${functionRaw === "PLAY_VALUE" ? ",!1x" : ""}`;
+            const original =
+                head +
+                `customFn:\n  0:\n    func: ${functionRaw}\n    def: ${JSON.stringify(definition("I0"))}\n  63:\n    func: ${functionRaw}\n    def: ${JSON.stringify(definition("!I31"))}\n`;
+            const { inventory, document } = inspect(original);
+            expect(inventory.references).toEqual([
+                {
+                    path: ["customFn", "0", "def"],
+                    raw: definition("I0"),
+                    indexZeroBased: 0,
+                    inverted: false,
+                    operandOneBased,
+                    operandRaw: "I0",
+                    specialFunction: modeRaw ? { functionRaw, modeRaw } : { functionRaw },
+                },
+                {
+                    path: ["customFn", "63", "def"],
+                    raw: definition("!I31"),
+                    indexZeroBased: 31,
+                    inverted: true,
+                    operandOneBased,
+                    operandRaw: "!I31",
+                    specialFunction: modeRaw ? { functionRaw, modeRaw } : { functionRaw },
+                },
+            ]);
+            expect(inventory.unresolved).toEqual([]);
+            expect(inspectInputReferenceImpact(inventory, 31).references).toHaveLength(1);
+            expect(new TextDecoder().decode(document.originalBytes())).toBe(original);
+        },
+    );
+    it("keeps other actions, modes and numeric targets unclassified without guessing Input references", () => {
+        const rows = [
+            ["OVERRIDE_CHANNEL", "I0,I31,1"],
+            ["PLAY_SCRIPT", "I0,1,On"],
+            ["RESET", "I0,1"],
+            ["ADJUST_GVAR", "0,Cst,I0,1"],
+            ["ADJUST_GVAR", "0,IncDec,I0,1"],
+            ["ADJUST_GVAR", "0,GVar,I0,1"],
+            ["ADJUST_GVAR", "0,src,I0,1"],
+            ["ADJUST_GVAR", "9,Src,I0,1"],
+            ["ADJUST_GVAR", "01,Src,I0,1"],
+            ["FUNC_VOLUME", "I0,1"],
+            ["constructor", "I0,1"],
+            ["VOLUME", "65537,1"],
+            ["VOLUME", "NONE,1"],
+            ["VOLUME", "Ail,1"],
+            ["ADJUST_GVAR", "0,Src,gv(0),1"],
+        ];
+        const { inventory } = inspect(
+            head +
+                "customFn:\n" +
+                rows
+                    .map(([func, def], index) => `  ${index}:\n    func: ${func}\n    def: ${JSON.stringify(def)}\n`)
+                    .join(""),
+        );
+        expect(inventory.references).toEqual([]);
+        expect(inventory.unresolved).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ path: ["customFn", "0", "func"], raw: "OVERRIDE_CHANNEL" }),
+                expect.objectContaining({ path: ["customFn", "3", "def"], raw: "0,Cst,I0,1" }),
+                expect.objectContaining({ path: ["customFn", "5", "def"], raw: "0,GVar,I0,1" }),
+                expect.objectContaining({
+                    path: ["customFn", "7", "def"],
+                    reason: expect.stringContaining("target index 0..8"),
+                }),
+                expect.objectContaining({ path: ["customFn", "10", "func"], raw: "constructor" }),
+                expect.objectContaining({ path: ["customFn", "11", "def"], raw: "65537,1" }),
+            ]),
+        );
+    });
+    it("does not substitute enable/repeat defaults or split unsupported Lua definitions", () => {
+        const rows = [
+            ["VOLUME", "I0,I31"],
+            ["PLAY_VALUE", "I31,1,I0"],
+            ["ADJUST_GVAR", "0,Src,I0,I31"],
+            ["VOLUME", "I0"],
+            ["PLAY_VALUE", "I0,1x"],
+            ["VOLUME", "lua(0,0),1"],
+            ["PLAY_VALUE", "lua(0,0),1,1x"],
+            ["ADJUST_GVAR", "0,Src,lua(0,0),1"],
+            ["BACKLIGHT", "I0,1\n"],
+            ["PLAY_VALUE", "I01,1,1x"],
+        ];
+        const { inventory } = inspect(
+            head +
+                "customFn:\n" +
+                rows
+                    .map(([func, def], index) => `  ${index}:\n    func: ${func}\n    def: ${JSON.stringify(def)}\n`)
+                    .join(""),
+        );
+        expect(inventory.references.map((row) => [row.path[1], row.operandRaw])).toEqual([
+            ["0", "I0"],
+            ["1", "I31"],
+            ["2", "I0"],
+        ]);
+        expect(inventory.unresolved).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    path: ["customFn", "0", "def"],
+                    reason: expect.stringContaining("Enable operand"),
+                }),
+                expect.objectContaining({
+                    path: ["customFn", "1", "def"],
+                    reason: expect.stringContaining("Repeat operand"),
+                }),
+                expect.objectContaining({
+                    path: ["customFn", "4", "def"],
+                    reason: expect.stringContaining("legacy omissions"),
+                }),
+                expect.objectContaining({ path: ["customFn", "6", "def"], raw: "lua(0,0),1,1x" }),
+            ]),
+        );
+        expect(inventory.notices.join(" ")).toContain("no function, script, switch state, flag or hardware behavior");
+    });
+    it("requires canonical model slots, explicit function/def scalars and matching context at the scalar cap", () => {
+        const row = "    func: VOLUME\n    def: I0,1\n";
+        for (const key of ["01", "64"]) {
+            const data = inspect(head + `customFn:\n  ${key}:\n${row}`).inventory;
+            expect(data.references).toEqual([]);
+            expect(data.notices.join(" ")).toContain("bounded canonical zero-based model mapping");
+        }
+        expect(inspect(head + "customFn:\n  - func: VOLUME\n    def: I0,1\n").inventory.references).toEqual([]);
+        const missing = inspect(
+            head +
+                "customFn:\n  0:\n    func: [VOLUME]\n    def: I0,1\n  1:\n    func: VOLUME\n    def: [I0,1]\n  2:\n    func: VOLUME\n",
+        ).inventory;
+        expect(missing.references).toEqual([]);
+        expect(missing.unresolved).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ path: ["customFn", "0", "func"], raw: undefined }),
+                expect.objectContaining({ path: ["customFn", "1", "def"], raw: undefined }),
+                expect.objectContaining({ path: ["customFn", "2", "def"], raw: undefined }),
+            ]),
+        );
+        expect(inspect(head + "customFn:\n  0:\n" + row, "").inventory.references).toEqual([]);
+        expect(inspect(head.replace("2.12.4", "2.13.0") + "customFn:\n  0:\n" + row).inventory.references).toEqual([]);
+        expect(inspect("semver: 2.12.4\nboard: pocket\ncustomFn:\n  0:\n" + row).inventory.references).toEqual([]);
+        const capped = inspect(
+            head +
+                Array.from({ length: 501 }, (_, index) => `future${index}: keep\n`).join("") +
+                "customFn:\n  0:\n" +
+                row,
+        ).inventory;
+        expect(capped.scalarLimitReached).toBe(true);
+        expect(capped.references).toEqual([]);
+    });
 });
