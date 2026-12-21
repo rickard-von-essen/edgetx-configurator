@@ -443,6 +443,21 @@ commands, qualification candidate locations and exact scope.
 
 **Priority:** P2. **Depends on:** C01, C02.
 
+**Implemented foundation (not complete C03):** A separate RAM-only
+`modelMixes.ts` / `ModelMixesPanel.vue` mode admits six existing native
+`mixData` fields: source, weight/offset, switch, nine-bit flight-mode mask and
+ADD/MUL/REPL multiplex. Reuse qualified F04 codecs and ModelDraft's immutable
+scalar patches/history; literal percent bounds are +/-500. Require explicit
+Pocket v2.12.4 context, bounded 1..64 mappings, captured canonical output
+channels and qualified non-NONE source context, without defaults or repairs.
+Retain every captured channel/order/timing/trim/curve/name/unknown byte.
+Atomic pending validation, no-op/revert spelling, bounded undo/redo/reset and
+exclusive root/profile/model/source/busy/cancel/stale guards are covered by
+focused tests and a Chromium/Firefox/WebKit workflow. Existing output
+ownership is unchanged. No Mixes export/Companion/collection/reference-update or
+source/radio writer is enabled; no graph or firmware simulation is claimed.
+Full C03 remains pending for the work and oracle acceptance below.
+
 **Work:** Edit channel-assigned ordered mixes, sources, weights/offsets, trims,
 switches, modes, multiplex behavior, delays and speeds.
 

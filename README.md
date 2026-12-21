@@ -124,6 +124,9 @@ include required system libraries. Chromium-only checks remain available with
 | Single Diff source-parameter reference test        | `npm test -- tests/unit/ModelInputReferences.test.ts -t "recognizes only canonical expoData.*type 0"`                    |
 | Single special-function source reference test      | `npm test -- tests/unit/ModelInputReferences.test.ts -t "recognizes only declared VOLUME special-function"`              |
 | Inputs reference and model browser workflows       | `npm run test:smoke -- tests/smoke/models.spec.ts --workers=1`                                                           |
+| Existing Mixes RAM domain/UI tests                 | `npm test -- tests/unit/ModelMixes.test.ts tests/unit/ModelMixesUi.test.ts`                                              |
+| Single Mixes byte-preservation test                | `npm test -- tests/unit/ModelMixes.test.ts -t "changes only six existing scalar spans"`                                  |
+| Existing Mixes RAM browser workflow                | `npm run test:smoke -- tests/smoke/mixes.spec.ts --workers=1`                                                            |
 | Existing Inputs RAM domain and UI tests            | `npm test -- tests/unit/ModelInputs.test.ts tests/unit/ModelInputsUi.test.ts`                                            |
 | Generate test-only Inputs qualification candidates | `npm run inputs:fixtures`                                                                                                |
 | Compare named private Inputs reexports (data only) | `npm run inputs:compare -- "/absolute/path/to/private-exports"`                                                          |
@@ -2054,6 +2057,46 @@ alone does not grant broader ownership or hardware release.
 
 Custom points/graphs, simulation, reference renumbering and source/radio/R04
 writes remain blocked. Full C02 is unfinished.
+
+### Existing Mixes fields in RAM (C03 foundation)
+
+In **Models**, explicitly choose **Pocket ELRS / v2.12.4**, inspect a
+qualified captured model and choose **Start RAM-only Mixes draft**. This mode
+is separate from name/timer/Inputs/notes and structural drafts. Select a captured
+mix line explicitly; no line, output channel or source is chosen automatically.
+
+Only six **existing** `mixData[N]` scalar fields are editable: `srcRaw`,
+`weight`, `offset`, `swtch`, `flightModes` and `mltpx`. The existing F04 native
+codec supplies the grammar and limits: literal weight/offset **-500..500**
+percent or qualified native source tokens; nine disabled-flight-mode bits with
+FM0 first; and native multiplex tokens **ADD / MUL / REPL**. Mix sources may
+reference virtual Inputs. Empty/NONE sources and NONE percent references are
+not active editable lines; unknown references are never corrected or evaluated.
+Source grammar does not establish actual model/control/hardware availability.
+
+Require a qualified native sequence of **1..64 mappings**, complete captured
+bytes within **1 MiB**, and a captured canonical output channel **0..31** for
+each editable line. Keep the captured order exactly, even between different
+output channels: no sorting, channel reassignment, insertion, copy, move or
+deletion. Missing optional fields stay absent/read-only. Unsupported native
+documents cannot start a draft; unavailable lines cannot be repaired into
+editable ones. Trims, warnings, names, delay/speed values and precision, curves,
+unknown metadata and every unowned byte remain unchanged.
+
+**Apply pending Mixes fields to RAM** validates every pending field atomically
+through a narrow wrapper over the existing scalar draft engine. Invalid commands
+retain text and valid RAM bytes/history. Undo/redo use bounded 100-step history;
+semantic no-ops preserve original scalar spelling and redo, and reset restores
+the immutable original byte-for-byte. Pending text joins root/profile/model/
+close discard guards and blocks selection/history changes; busy, cancellation,
+stale reads and unmount cannot publish late results.
+
+**This is RAM-only, not full C03 or Companion/hardware qualification.**
+There is no Mixes export, Companion output, collection commit, reference-update
+plan, mixing graph/evaluation, firmware simulation or source/radio write path.
+Existing output whitelists are unchanged; the Mixes draft has no route to those
+output APIs. Multiplex ordering, timing and copy/move/delete semantics still need
+separate fixture/oracle coverage before broader C03 ownership.
 
 ### Radio preferences and separate app profiles (A01)
 

@@ -108,6 +108,16 @@ metadata and raw Input inversion/indices remain exact. Numeric/switch/flag/
 repeat/script/other-action/other-mode/global-radio operands stay unclassified,
 with no execution, activation/default inference, editor or writer ownership.
 Missing/legacy/Lua/unknown contexts remain raw; coverage is still partial.
+C03 has a separate existing-Mixes RAM foundation using the qualified F04 scalar
+codec and immutable ModelDraft history. Only existing source/weight/offset/
+switch/nine-bit flight-mode/multiplex fields in bounded native mapping sequences
+can change. Capture channels and all line order exactly, with no defaults,
+timing/trim/curve/name changes, insertion/copy/move/delete or mixing simulation.
+Atomic pending validation, no-op/revert spelling, bounded undo/redo/reset and
+root/profile/source/busy/cancel/stale guards preserve originals.
+No Mixes model/Companion output, collection commits, reference updates or
+source/radio writes are enabled; existing output ownership is unchanged.
+Multiplex/order/timing/structural oracle coverage and full C03 remain pending.
 A01 provides protected speaker-volume RAM preferences and separate minimal
 app radio profiles with explicit opt-in browser retention; no settings write/export is enabled.
 U01 has an initial explicit official stable-release catalog, Pocket SD manifest
