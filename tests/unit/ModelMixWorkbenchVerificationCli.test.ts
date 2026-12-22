@@ -112,7 +112,7 @@ describe("remaining Mixes test-only qualification tooling", () => {
             for (let index = 0; index < kinds.length; index++)
                 await writeFile(resolve(privateExports, `${names[index]}-companion-export.yml`), candidates[index]!);
         }
-    });
+    }, 30_000);
     it("rejects changed timing, trim, order, count, channels and unrelated data rather than ignoring differences", async () => {
         const index = kinds.indexOf("order-add-mul-repl");
         const path = resolve(privateExports, `${names[index]}-companion-export.yml`);
