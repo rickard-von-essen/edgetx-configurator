@@ -443,7 +443,7 @@ commands, qualification candidate locations and exact scope.
 
 **Priority:** P2. **Depends on:** C01, C02.
 
-**Implemented foundation (not complete C03):** A separate RAM-only
+**Implemented C03 (qualified Pocket / v2.12.4 existing-record scope):** A separate RAM-only
 `modelMixes.ts` / `ModelMixesPanel.vue` mode admits six existing native
 `mixData` fields: source, weight/offset, switch, nine-bit flight-mode mask and
 ADD/MUL/REPL multiplex. Reuse qualified F04 codecs and ModelDraft's immutable
@@ -453,10 +453,11 @@ channels and qualified non-NONE source context, without defaults or repairs.
 Retain every captured channel/order/timing/trim/curve/name/unknown byte.
 Atomic pending validation, no-op/revert spelling, bounded undo/redo/reset and
 exclusive root/profile/model/source/busy/cancel/stale guards are covered by
-focused tests and a Chromium/Firefox/WebKit workflow. Existing output
-ownership is unchanged. No Mixes export/Companion/collection/reference-update or
-source/radio writer is enabled; no graph or firmware simulation is claimed.
-Full C03 remains pending for the work and oracle acceptance below.
+focused tests and a Chromium/Firefox/WebKit workflow. Only complete source-bound
+plans have separately reviewed model/Companion output and RAM collection commits.
+Older scalar/Inputs ownership is unchanged; reference updates and source/radio
+writes remain disabled, with no graph or firmware simulation claimed.
+The qualified ordered-line/trim/timing workbench and complete-plan boundary are below.
 
 **Test-only qualification preparation:** `mixes:fixtures` produces ten
 fingerprint-derived native/Companion baseline/source-rates/conditions/MUL/REPL
@@ -480,13 +481,107 @@ ownership. These are synthetic test archives,
 never public export or radio-deployment artifacts. See README for commands,
 single-test invocation and the ten-case operator workflow.
 
-**Next RAM-only foundation:** `MixPlan` binds exact original bytes to all final
+**Source-certified foundation:** `MixPlan` binds exact original bytes to all final
 existing six-field edits in canonical line/field order. `plan/project` must
 reproduce the complete RAM model despite discarded history/reset; projection is
 pure, validates source/count/order/context/field/value/native-size bounds and
-preserves every unowned byte. Test tooling requires all ten case projections to
-equal their complete snapshots. No replacement bytes, export/collection UI or
-source/radio ownership is added. Full C03 remains pending.
+preserves every unowned byte. Test tooling requires all ten projections and public
+native output to equal their complete qualified snapshots. No replacement bytes
+or source/radio ownership is accepted.
+
+**Reviewed offline output and reversible RAM collection:** `modelMixExport.ts`
+reconstructs the complete source-bound plan through existing capture, numbered
+filename, profile, name, size, hash and cancellation guards. Genuine ETX output
+reuses archive provenance/admission/finalization, retaining whole-archive no-op
+and all unedited members. `modelLifecycle.editMixes` validates against the
+current model and preserves prior commands, slots/active selection, radio data,
+notes/assets and no-op/rejected/cancelled redo history.
+`MixExportPanel.vue` reviews every final field plus the offline destination,
+separates preparation/download and invalidates on pending/source/profile/plan/
+revision changes. Collection mode hides standalone output and independently
+reviews the complete plan before commit. Busy/cancel/stale/unmount/root guards
+and unsaved-state notices remain authoritative; no notes bundle, mixed editor,
+structural/reference/source-radio or hardware release. Focused native/ETX/
+collection/UI tests and three-browser workflows cover this boundary.
+The complete workbench boundary below adds the remaining C03 operations.
+
+**Remaining operations implemented in isolated RAM:** The exclusive
+`modelMixWorkbench.ts` / `ModelMixWorkbenchPanel.vue` browser mode edits existing
+trim and complete delay/speed groups, and copies/moves/deletes channel-assigned
+ordered lines. Pinned Companion semantics: trim0 Yes/1 No; precision0 0.1s/tick,
+precision1 0.01s/tick; both directions raw0..250, without automatic rescaling.
+Missing/unsupported groups stay read-only. Exact original block fragments and
+owned scalar spans preserve names/comments/CRLF/unknown metadata and restore
+original spelling on revert. Duplicate after source; up/down swaps within a
+channel or changes the destination by one across a boundary. Explicit copy/move
+to native0..31 appends to the target group. Deletion may leave an empty explicit
+sequence; references are never renumbered and no blank/default line is inserted.
+Require already nondecreasing captured destinations, qualified active sources,
+64-line/actual UTF-8 1MiB preflight and complete native boundary reinspection.
+Atomic commands, bounded100 history, failed/no-op redo, exact reset and
+pending/review/root/profile/model/close/busy/cancel/stale guards have focused
+domain/UI and Chromium/Firefox/WebKit coverage.
+
+**Remaining-operation qualification:** New
+`mixes:workbench:fixtures` / `mixes:workbench:compare` commands produce and compare
+26 named test-only cases in ignored `test-results/c03-mixes-workbench`.
+Fingerprint-checked public native/Companion sources seed distinct ADD/MUL/REPL
+lines; independent seed scalar-byte and complete-model semantic oracles cover
+trim, coarse/fine timing, both multiplex orders, copies, boundary/CH32 movement,
+single/all deletion and unchanged other data/radio members. Comparison rebuilds
+fresh expectations, reads only explicitly supplied outside-repository named
+bounded private files and checks complete models; native cases may use only the
+complete corresponding pinned-fixture Companion form. Generated/copy tests do
+not authenticate origin. All 26 actual reexports pass with corrected exact names:
+native13 match complete pinned counterparts (one empty-key omission), Companion12
+strictly and one empty-key omission. The operator confirmed all 26 Companion2.12.4
+opening/display/order checks. Pinned serializer1084-1088 writes only nonempty
+MixData records, explaining the two omitted empty keys. The qualified six-field
+writer remains unchanged. No firmware mixing or hardware qualification is claimed. README documents exact
+commands, single tests, case names and the offline operator workflow.
+
+**Independent source-certified RAM prerequisite complete:** Workbench
+`plan/project` binds exact original bytes to the complete final origin/channel
+list and changed existing trim/timing values, never replacement model bytes or
+transient command IDs. Pure projection uses the same owned-field validators,
+immutable fragments and complete native/count/size/order boundaries. It must
+reproduce the entire RAM model despite bounded/discarded history, reset and redo
+replacement, including explicit empty deletion plans and exact original spelling
+on no-op/revert. Stale, sparse, unowned, unsupported-group and invalid-value plans
+fail atomically. Every new26case fixture requires fresh-source whole-plan
+projection equality. This RAM certificate grants no output/collection or
+Companion qualification by itself; actual evidence is separately recorded above.
+
+**Complete source-bound output and collection implemented:** The workbench export
+wrapper projects the entire final origin/channel/trim/timing plan through existing
+capture, filename/name, profile, size, hashing and cancellation guards. Every
+public native case equals its complete RAM snapshot. Genuine ETX output shares
+provenance/admission/finalization, with whole-archive no-op and every unedited member
+exact. `modelLifecycle.editMixWorkbench` reconstructs against the current model,
+preserving prior frames, slots/active model, radio/notes/assets and rejected/no-op
+redo. Shared `MixExportPanel` distinguishes full-line and six-field plans without
+widening either writer, independently reviews all final values and offline
+destination, and invalidates output on pending/source/profile/plan/revision changes.
+The exclusive collection leaf hides standalone output and requires its own complete
+plan review. Preparation/download, busy/cancel/stale/unmount/root dirty guards remain
+authoritative. Domain/UI and Chromium/Firefox/WebKit workflows cover native, genuine
+ETX, empty deletion and reversible collection output. Source/radio writes,
+reference updates, default insertion, mixed leaf sessions and simulation stay closed.
+
+**Verification record:** All 26 remaining-operation reexports pass with separate
+operator-confirmed Companion display/order checks. The complete unit suite passes
+(791 tests); affected Models/Mixes/Companion/lifecycle workflows pass in Chromium,
+Firefox and WebKit (89 passes, four existing unsupported skips). All five older
+Inputs generators were refreshed after browser cleanup and all 72 YAML/ETX
+payload fingerprints match the retained baseline exactly. Public native output
+equals all 26 workbench RAM cases. No radio-write or hardware qualification is implied.
+
+**Empty Mixes serialization:** `compareEmptyMixesQualification` allows only
+an expected empty sequence and a returned omitted key, bounded to 1 MiB,
+followed by strict complete-model qualification. The CLI invokes it only for
+the exact delete-all case and mixData missing-key mismatch. Nonempty/missing
+expected collections, null/map replacements, wrong cases and unrelated changes
+fail. Neither the general comparator nor application writer gates are widened.
 
 **Work:** Edit channel-assigned ordered mixes, sources, weights/offsets, trims,
 switches, modes, multiplex behavior, delays and speeds.

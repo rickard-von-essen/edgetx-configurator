@@ -95,6 +95,7 @@ function expectedBytes(original, edits) {
 async function buildCases(server) {
     const { createMixDraft, MIX_GATE } = await server.ssrLoadModule("/src/features/models/modelMixes.ts");
     const { POCKET_2_12_4: profile } = await server.ssrLoadModule("/src/domain/edgetx/profile.ts");
+    const { createMixExportBytes } = await server.ssrLoadModule("/src/features/models/modelMixExport.ts");
     const cases = [];
     for (const origin of ["native", "companion"]) {
         const original = await fixture(`${origin}/MODELS/model07.yml`);
@@ -113,6 +114,13 @@ async function buildCases(server) {
                 throw new Error("Mixes RAM output differs from the exact existing scalar-span patches.");
             if (!Buffer.from(projector.project(draft.plan())).equals(Buffer.from(bytes)))
                 throw new Error("The source-certified Mixes plan must reproduce the complete RAM model.");
+            const publicModel = createMixExportBytes(original, {
+                filename: "model07.yml",
+                profileId: profile.id,
+                plan: draft.plan(),
+            });
+            if (!Buffer.from(publicModel.bytes).equals(Buffer.from(bytes)))
+                throw new Error("Public source-bound Mixes output must reproduce the complete qualified RAM case.");
             const state = draft.state();
             if (
                 state.rows.length !== baseline.rows.length ||
@@ -205,7 +213,7 @@ try {
             console.log(`Mixes data comparison passed: ${name} (${comparison})`);
         }
         console.log(
-            "DATA COMPARISON ONLY. Companion origin is UNVERIFIED; confirm Companion 2.12.4 opening/display separately. Only complete fingerprint-pinned native/Companion counterparts are admitted, never ignored fields or partial metadata changes. Mixes export/collection, simulation and source/radio writes remain disabled.",
+            "DATA COMPARISON ONLY. Companion origin is UNVERIFIED; confirm Companion 2.12.4 opening/display separately. Only complete fingerprint-pinned native/Companion counterparts are admitted, never ignored fields or partial metadata changes. Only independently reviewed complete source-bound Mixes plans have offline/RAM collection ownership; simulation and source/radio writes remain disabled.",
         );
     } else {
         await mkdir(output, { recursive: true });

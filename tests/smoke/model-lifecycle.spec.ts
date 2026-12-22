@@ -7,6 +7,8 @@ import { inspectRadioChecksum } from "../../src/domain/edgetx/checksum";
 import { createInputLineDraft } from "../../src/features/models/modelInputLines";
 import { createInputCurveDraft } from "../../src/features/models/modelInputCurves";
 import { createInputInsertionDraft } from "../../src/features/models/modelInputInsertion";
+import { createMixDraft } from "../../src/features/models/modelMixes";
+import { createMixWorkbench } from "../../src/features/models/modelMixWorkbench";
 
 const original = readFileSync(new URL("../fixtures/pocket-2.12.4/companion/pocket.etx", import.meta.url));
 const baseline = unzipSync(original);
@@ -50,6 +52,88 @@ async function download(page: Page) {
     expect(output.suggestedFilename()).toBe("lifecycle.etx");
     return readFileSync(path);
 }
+
+test("commits independently reviewed complete Mixes fields and preserves prior collection commands on undo redo and output", async ({
+    page,
+}) => {
+    const input = captured();
+    await open(page, Buffer.from(zipSync(input, { level: 6 })));
+    await command(page, "create", "0", "Default");
+    await page.getByRole("button", { name: "Select collection slot 7", exact: true }).click();
+    await page.getByRole("button", { name: "Edit selected collection Mixes", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Prepare Mixes output", exact: true })).toHaveCount(0);
+    await expect(page.getByLabel("RAM Inputs curve draft")).toHaveCount(0);
+    await page.getByLabel("Captured line for RAM Mixes edit", { exact: true }).selectOption("0");
+    await page.getByLabel("Mix weight (-500..500 percent or native source)", { exact: true }).fill("75");
+    await page.getByRole("button", { name: "Inventory", exact: true }).click();
+    await page.getByRole("button", { name: "Keep model draft", exact: true }).click();
+    await expect(page.getByLabel("Mix weight (-500..500 percent or native source)", { exact: true })).toHaveValue("75");
+    await page.getByRole("button", { name: "Apply pending Mixes fields to RAM", exact: true }).click();
+    await page.getByLabel("Captured line for RAM Mixes edit", { exact: true }).selectOption("1");
+    await page.getByLabel("Mix multiplex (native enum)", { exact: true }).selectOption("MUL");
+    await page.getByRole("button", { name: "Apply pending Mixes fields to RAM", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Apply reviewed Mixes to collection", exact: true })).toBeDisabled();
+    await page.locator("#collection-mixes-reviewed").check();
+    await page.getByRole("button", { name: "Apply reviewed Mixes to collection", exact: true }).click();
+    await expect(page.getByLabel("RAM existing Mixes draft")).toHaveCount(0);
+    const expected = createMixDraft(input["MODELS/model07.yml"]!, { profileId });
+    expected.apply([
+        { path: ["mixData", 0, "weight"], value: 75 },
+        { path: ["mixData", 1, "mltpx"], value: "MUL" },
+    ]);
+    const edited = unzipSync(await download(page));
+    expect(Buffer.from(edited["MODELS/model07.yml"]!)).toEqual(Buffer.from(expected.draftBytes()));
+    for (const [path, bytes] of Object.entries(input))
+        if (path !== "MODELS/model07.yml") expect(Buffer.from(edited[path]!)).toEqual(Buffer.from(bytes));
+    expect(edited["MODELS/model00.yml"]).toBeDefined();
+    await page.getByRole("button", { name: "Undo collection command", exact: true }).click();
+    const undone = unzipSync(await download(page));
+    expect(Buffer.from(undone["MODELS/model07.yml"]!)).toEqual(Buffer.from(input["MODELS/model07.yml"]!));
+    expect(undone["MODELS/model00.yml"]).toBeDefined();
+    await page.getByRole("button", { name: "Redo collection command", exact: true }).click();
+    const redone = unzipSync(await download(page));
+    expect(Buffer.from(redone["MODELS/model07.yml"]!)).toEqual(Buffer.from(expected.draftBytes()));
+});
+
+test("commits complete ordered workbench copies and values with exclusive review, root guards and reversible collection output", async ({
+    page,
+}) => {
+    const input = captured();
+    await open(page, Buffer.from(zipSync(input, { level: 6 })));
+    await command(page, "create", "0", "Default");
+    await page.getByRole("button", { name: "Select collection slot 7", exact: true }).click();
+    await page.getByRole("button", { name: "Edit selected collection Mixes workbench", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Prepare Mixes workbench output", exact: true })).toHaveCount(0);
+    await expect(page.getByLabel("RAM existing Mixes draft")).toHaveCount(0);
+    await page.getByLabel("Captured Mixes line", { exact: true }).selectOption("0");
+    await page.getByLabel("Mixes workbench command", { exact: true }).selectOption("copy-channel");
+    await page.getByLabel("Explicit destination channel", { exact: true }).selectOption("31");
+    await page.getByRole("button", { name: "Inventory", exact: true }).click();
+    await page.getByRole("button", { name: "Keep model draft", exact: true }).click();
+    await expect(page.getByLabel("Explicit destination channel", { exact: true })).toHaveValue("31");
+    await page.locator("#mix-workbench-reviewed").check();
+    await page.getByRole("button", { name: "Apply reviewed Mixes RAM command", exact: true }).click();
+    await expect(
+        page.getByRole("button", { name: "Apply reviewed Mixes workbench to collection", exact: true }),
+    ).toBeDisabled();
+    await page.locator("#collection-mix-workbench-reviewed").check();
+    await page.getByRole("button", { name: "Apply reviewed Mixes workbench to collection", exact: true }).click();
+    await expect(page.getByLabel("RAM Mixes workbench", { exact: true })).toHaveCount(0);
+    const expected = createMixWorkbench(input["MODELS/model07.yml"]!, { profileId });
+    expected.assign(0, 31, "copy");
+    const edited = unzipSync(await download(page));
+    expect(Buffer.from(edited["MODELS/model07.yml"]!)).toEqual(Buffer.from(expected.draftBytes()));
+    for (const [path, bytes] of Object.entries(input))
+        if (path !== "MODELS/model07.yml") expect(Buffer.from(edited[path]!)).toEqual(Buffer.from(bytes));
+    expect(edited["MODELS/model00.yml"]).toBeDefined();
+    await page.getByRole("button", { name: "Undo collection command", exact: true }).click();
+    const undone = unzipSync(await download(page));
+    expect(Buffer.from(undone["MODELS/model07.yml"]!)).toEqual(Buffer.from(input["MODELS/model07.yml"]!));
+    expect(undone["MODELS/model00.yml"]).toBeDefined();
+    await page.getByRole("button", { name: "Redo collection command", exact: true }).click();
+    const redone = unzipSync(await download(page));
+    expect(Buffer.from(redone["MODELS/model07.yml"]!)).toEqual(Buffer.from(expected.draftBytes()));
+});
 
 test("commits independently reviewed complete insertion plans and retains earlier collection commands on undo/redo", async ({
     page,

@@ -11,6 +11,10 @@ import ModelInputCurvesPanel from "./ModelInputCurvesPanel.vue";
 import type { InputCurvePlan } from "./modelInputCurves";
 import ModelInputInsertionPanel from "./ModelInputInsertionPanel.vue";
 import type { InputInsertionPlan } from "./modelInputInsertion";
+import ModelMixesPanel from "./ModelMixesPanel.vue";
+import type { MixPlan } from "./modelMixes";
+import ModelMixWorkbenchPanel from "./ModelMixWorkbenchPanel.vue";
+import type { MixWorkbenchPlan } from "./modelMixWorkbench";
 import ModelNotesEditor from "./ModelNotesEditor.vue";
 import type { DraftGuardState } from "./modelDraft";
 import type { NativeEdit } from "../../domain/edgetx/nativeYaml";
@@ -31,7 +35,9 @@ const draft = shallowRef<ModelLifecycle>();
 const state = shallowRef<LifecycleState>();
 const selectedId = ref<number>();
 const editorId = ref<number>();
-const editorMode = ref<"scalar" | "input-lines" | "input-curves" | "input-insertions">("scalar");
+const editorMode = ref<"scalar" | "input-lines" | "input-curves" | "input-insertions" | "mixes" | "mix-workbench">(
+    "scalar",
+);
 const leafGuard = shallowRef<DraftGuardState>();
 const leafBusy = ref(false);
 const operationNotesBusy = ref(false);
@@ -353,6 +359,16 @@ async function commitInputInsertions(value: { plan: InputInsertionPlan }) {
     if (id === undefined) return;
     await runCommand((engine, signal) => engine.insertInputLines(id, { ...value, reviewed: true, signal }), true);
 }
+async function commitMixes(value: { plan: MixPlan }) {
+    const id = editorId.value;
+    if (id === undefined) return;
+    await runCommand((engine, signal) => engine.editMixes(id, { ...value, reviewed: true, signal }), true);
+}
+async function commitMixWorkbench(value: { plan: MixWorkbenchPlan }) {
+    const id = editorId.value;
+    if (id === undefined) return;
+    await runCommand((engine, signal) => engine.editMixWorkbench(id, { ...value, reviewed: true, signal }), true);
+}
 async function prepare() {
     if (!canExport.value || !draft.value) return;
     const current = ++generation;
@@ -517,6 +533,26 @@ async function download() {
                     "
                     >Insert lines in selected collection Inputs</UButton
                 >
+                <UButton
+                    :disabled="disabled || !selected || Boolean(operation)"
+                    @click="
+                        guarded('open collection Mixes editor', () => {
+                            editorId = selectedId;
+                            editorMode = 'mixes';
+                        })
+                    "
+                    >Edit selected collection Mixes</UButton
+                >
+                <UButton
+                    :disabled="disabled || !selected || Boolean(operation)"
+                    @click="
+                        guarded('open collection Mixes workbench', () => {
+                            editorId = selectedId;
+                            editorMode = 'mix-workbench';
+                        })
+                    "
+                    >Edit selected collection Mixes workbench</UButton
+                >
             </div>
             <p>
                 {{ state.undoSteps }} undo / {{ state.redoSteps }} redo; at most 100 steps.
@@ -565,7 +601,7 @@ async function download() {
                 @commit="commitInputCurves"
             />
             <ModelInputInsertionPanel
-                v-else-if="editor"
+                v-else-if="editor && editorMode === 'input-insertions'"
                 :key="editor.id"
                 :workspace="state.workspace"
                 :file="editor.file"
@@ -577,6 +613,34 @@ async function download() {
                 @close="closeEditor"
                 @request-discard="(label, action) => guarded(label, action)"
                 @commit="commitInputInsertions"
+            />
+            <ModelMixesPanel
+                v-else-if="editor && editorMode === 'mixes'"
+                :key="editor.id"
+                :workspace="state.workspace"
+                :file="editor.file"
+                :profile-id="profileId"
+                :busy="disabled"
+                collection-mode
+                @guard="leafGuard = $event"
+                @busy="leafBusy = $event"
+                @close="closeEditor"
+                @request-discard="(label, action) => guarded(label, action)"
+                @commit="commitMixes"
+            />
+            <ModelMixWorkbenchPanel
+                v-else-if="editor && editorMode === 'mix-workbench'"
+                :key="editor.id"
+                :workspace="state.workspace"
+                :file="editor.file"
+                :profile-id="profileId"
+                :busy="disabled"
+                collection-mode
+                @guard="leafGuard = $event"
+                @busy="leafBusy = $event"
+                @close="closeEditor"
+                @request-discard="(label, action) => guarded(label, action)"
+                @commit="commitMixWorkbench"
             />
             <section v-else aria-label="Collection operation" class="space-y-2">
                 <label for="lifecycle-operation" class="block">Lifecycle command</label>

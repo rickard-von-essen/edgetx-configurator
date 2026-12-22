@@ -15,6 +15,10 @@ import { prepareInputCurveExport } from "../models/modelInputCurveExport";
 import type { InputCurvePlan } from "../models/modelInputCurves";
 import { prepareInputInsertionExport } from "../models/modelInputInsertionExport";
 import type { InputInsertionPlan } from "../models/modelInputInsertion";
+import { prepareMixExport } from "../models/modelMixExport";
+import type { MixPlan } from "../models/modelMixes";
+import { prepareMixWorkbenchExport } from "../models/modelMixWorkbenchExport";
+import type { MixWorkbenchPlan } from "../models/modelMixWorkbench";
 import { prepareModelNotes } from "../models/modelBundle";
 import type { NotesSelection } from "../models/notesDraft";
 
@@ -228,6 +232,18 @@ export async function prepareInputCurveEtxExport(
     return finishEtxExport(workspace, document, model, replacements, options.signal);
 }
 
+export async function prepareMixEtxExport(
+    workspace: RawWorkspace,
+    file: WorkspaceFile,
+    options: { readonly profileId: string; readonly plan: MixPlan; readonly signal?: AbortSignal },
+) {
+    const document = await exportModelSource(workspace, file, options.profileId, options.signal);
+    const model = await prepareMixExport(file, options);
+    const replacements = new Map<string, Blob>();
+    if (!model.noOp) replacements.set(file.path, model.blob);
+    return finishEtxExport(workspace, document, model, replacements, options.signal);
+}
+
 export async function prepareInputInsertionEtxExport(
     workspace: RawWorkspace,
     file: WorkspaceFile,
@@ -235,6 +251,18 @@ export async function prepareInputInsertionEtxExport(
 ) {
     const document = await exportModelSource(workspace, file, options.profileId, options.signal);
     const model = await prepareInputInsertionExport(file, options);
+    const replacements = new Map<string, Blob>();
+    if (!model.noOp) replacements.set(file.path, model.blob);
+    return finishEtxExport(workspace, document, model, replacements, options.signal);
+}
+
+export async function prepareMixWorkbenchEtxExport(
+    workspace: RawWorkspace,
+    file: WorkspaceFile,
+    options: { readonly profileId: string; readonly plan: MixWorkbenchPlan; readonly signal?: AbortSignal },
+) {
+    const document = await exportModelSource(workspace, file, options.profileId, options.signal);
+    const model = await prepareMixWorkbenchExport(file, options);
     const replacements = new Map<string, Blob>();
     if (!model.noOp) replacements.set(file.path, model.blob);
     return finishEtxExport(workspace, document, model, replacements, options.signal);

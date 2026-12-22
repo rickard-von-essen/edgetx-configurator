@@ -115,9 +115,10 @@ can change. Capture channels and all line order exactly, with no defaults,
 timing/trim/curve/name changes, insertion/copy/move/delete or mixing simulation.
 Atomic pending validation, no-op/revert spelling, bounded undo/redo/reset and
 root/profile/source/busy/cancel/stale guards preserve originals.
-No Mixes model/Companion output, collection commits, reference updates or
-source/radio writes are enabled; existing output ownership is unchanged.
-Multiplex/order/timing/structural oracle coverage and full C03 remain pending.
+Only complete source-bound Mixes plans have independently reviewed offline
+model/Companion output and reversible RAM collection commits; existing scalar/
+Inputs ownership is unchanged. Reference updates and source/radio writes stay disabled.
+C03's remaining qualified workbench boundary is implemented below.
 Ten fingerprint-derived test-only native/Companion Mixes snapshots now cover
 baseline, source/rates, conditions, MUL and REPL parameters. Independent original
 scalar-span checks retain every unowned byte and corresponding radio ZIP member.
@@ -133,7 +134,41 @@ Source-certified RAM-only Mixes plans now retain all final six-field changes
 despite discarded history. Pure projection binds exact originals to canonical
 existing edits, validates native bounds and reproduces every complete test case
 without mutating current history, including after reset/redo discard.
-No Mixes output/collection/reference-update or source/radio release is enabled.
+Native output reconstructs captured originals with numbered filenames/names and
+capture/profile/hash/cancellation guards. Genuine ETX output retains exact archive
+no-op and every unedited member; collection commands retain earlier frames,
+slots/active selection/radio/notes/assets and reversible history.
+Independent complete-plan/output-or-collection reviews, prepare/download
+separation and pending/source/profile/plan/revision/busy/cancel/stale/root guards
+remain authoritative; downloads never clear dirty state or confirm saving.
+Public native output reproduces every qualified ten-case RAM payload exactly.
+No notes bundle, mixed editor, structural/reference/source-radio or hardware release.
+A separate exclusive RAM workbench now covers existing trim0/1,
+complete coarse/fine delay/speed groups (raw0..250), exact complete-line copies,
+same-channel order, boundary destination moves, explicit native0..31 assignment
+and single/all deletion. Original CST fragments, owned existing scalar spans,
+64-line/actual UTF-8 1MiB preflight, complete native reinspection and bounded100
+atomic history preserve unknown bytes and no-op/rejected redo. Pending/review/
+root/profile/model/busy/cancel/stale guards retain originals. No blank/default
+insertion, reference renumbering or firmware simulation is added. New 26-case test-only preparation uses fingerprinted public sources,
+independent full-model command oracles, unchanged radio members and fresh-source
+complete-model comparison; it does not authenticate origin. Actual named
+Companion2.12.4 reexports for all 26 cases pass with corrected exact filenames,
+including the two narrowly qualified empty-key omission cases. The operator
+separately confirmed all opening/display/order checks. The pinned serializer
+writes only nonempty MixData records. No metadata fields are generally ignored.
+Its independent RAM-only source plan now binds complete final origins/channels
+and existing trim/timing changes to exact original bytes. Pure projection must
+reproduce every RAM byte despite discarded history/reset/redo replacement,
+using the same owned-field/native bounds. Every new26case fixture checks
+fresh-source whole-plan and public native output equality. The certificate alone
+cannot qualify unsupported sources. Complete independently reviewed workbench
+plans now have native/genuine ETX output and reversible current-model collection
+commits, retaining whole-archive no-op, unedited members and earlier collection
+frames. Pending/source/profile/plan/revision/busy/cancel/stale/root guards,
+separate output/collection reviews and prepare/download separation stay
+authoritative. C03 is complete in its qualified Pocket existing-record scope,
+not broader profiles, firmware simulation or source/radio/hardware release.
 A01 provides protected speaker-volume RAM preferences and separate minimal
 app radio profiles with explicit opt-in browser retention; no settings write/export is enabled.
 U01 has an initial explicit official stable-release catalog, Pocket SD manifest

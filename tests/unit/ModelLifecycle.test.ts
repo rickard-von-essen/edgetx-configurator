@@ -16,6 +16,8 @@ import { createModelDraft } from "../../src/features/models/modelDraft";
 import { createInputLineDraft } from "../../src/features/models/modelInputLines";
 import { createInputCurveDraft } from "../../src/features/models/modelInputCurves";
 import { createInputInsertionDraft } from "../../src/features/models/modelInputInsertion";
+import { createMixDraft } from "../../src/features/models/modelMixes";
+import { createMixWorkbench } from "../../src/features/models/modelMixWorkbench";
 
 beforeEach(() => vi.stubGlobal("crypto", webcrypto));
 afterEach(() => vi.unstubAllGlobals());
@@ -75,6 +77,97 @@ describe("qualified Pocket default", () => {
 });
 
 describe("immutable native collection lifecycle", () => {
+    it("commits complete workbench origins and values against the current model with empty deletion and reversible preservation", async () => {
+        const { draft, workspace } = await setup();
+        const id = draft.state().activeId;
+        const old = createMixWorkbench(fixture("MODELS/model07.yml"), { profileId }).plan();
+        await draft.create(0, edit);
+        await draft.edit(id, { reviewed: true, name: "Renamed" });
+        const current = draft.state().models.find((item) => item.id === id)!;
+        const workbench = createMixWorkbench(await read(current.file.data!), { profileId });
+        workbench.setTrim(0, 1);
+        workbench.setTiming(1, "delay", { precision: 1, up: 250, down: 1 });
+        workbench.duplicate(1);
+        workbench.assign(4, 31, "move");
+        const before = draft.state();
+        await expect(draft.editMixWorkbench(id, { reviewed: false, plan: workbench.plan() })).rejects.toThrow("review");
+        await expect(draft.editMixWorkbench(id, { ...review, plan: old })).rejects.toThrow("exact captured original");
+        const abort = new AbortController();
+        abort.abort();
+        await expect(
+            draft.editMixWorkbench(id, { ...review, plan: workbench.plan(), signal: abort.signal }),
+        ).rejects.toThrow("cancelled");
+        expect(draft.state()).toEqual(before);
+        await draft.editMixWorkbench(id, { ...review, plan: workbench.plan() });
+        const members = unzipSync(await read((await draft.prepareExport(exportReview)).blob));
+        expect(Array.from(members["MODELS/model07.yml"]!)).toEqual(Array.from(workbench.draftBytes()));
+        expect(Array.from(members["RADIO/radio.yml"]!)).toEqual(Array.from(fixture("RADIO/radio.yml")));
+        expect(decode(members["MODELS/trainer.txt"]!)).toBe("Checklist\r\n");
+        expect(Array.from(members["OPAQUE/data.bin"]!)).toEqual([0, 255]);
+        await expect(draft.editMixWorkbench(id, { ...review, plan: workbench.plan() })).rejects.toThrow(
+            "exact captured original",
+        );
+        await draft.undo();
+        const noOp = createMixWorkbench(await read(draft.state().models.find((item) => item.id === id)!.file.data!), {
+            profileId,
+        }).plan();
+        expect(await draft.editMixWorkbench(id, { ...review, plan: noOp })).toBe(false);
+        expect(draft.state().redoSteps).toBe(1);
+        await draft.redo();
+        const all = createMixWorkbench(await read(draft.state().models.find((item) => item.id === id)!.file.data!), {
+            profileId,
+        });
+        for (const row of all.state().rows) all.remove(row.id);
+        await draft.editMixWorkbench(id, { ...review, plan: all.plan() });
+        const empty = await read(draft.state().models.find((item) => item.id === id)!.file.data!);
+        expect(inspectNativeYaml(empty, { profileId }).childKeys(["mixData"])).toEqual([]);
+        await draft.undo();
+        expect(draft.state().models).toHaveLength(2);
+        await draft.reset();
+        expect(Array.from(await read((await draft.prepareExport(exportReview)).blob))).toEqual(
+            Array.from(await read(originalEtx(workspace).original)),
+        );
+    });
+    it("commits complete current-source Mixes plans reversibly without losing earlier frames names notes assets or radio", async () => {
+        const { draft, workspace } = await setup();
+        const id = draft.state().activeId;
+        await draft.create(0, edit);
+        await draft.edit(id, { reviewed: true, name: "Renamed" });
+        const current = draft.state().models.find((item) => item.id === id)!;
+        const currentBytes = await read(current.file.data!);
+        const mixes = createMixDraft(currentBytes, { profileId });
+        mixes.apply([
+            { path: ["mixData", 0, "weight"], value: 75 },
+            { path: ["mixData", 1, "mltpx"], value: "MUL" },
+        ]);
+        await expect(draft.editMixes(id, { reviewed: false, plan: mixes.plan() })).rejects.toThrow("review");
+        const abort = new AbortController();
+        abort.abort();
+        await expect(
+            draft.editMixes(id, { ...review, plan: mixes.plan(), signal: abort.signal }),
+        ).rejects.toMatchObject({ kind: "cancelled" });
+        const old = createMixDraft(fixture("MODELS/model07.yml"), { profileId }).plan();
+        await expect(draft.editMixes(id, { ...review, plan: old })).rejects.toThrow("exact captured original");
+        expect(draft.state().undoSteps).toBe(2);
+        await draft.editMixes(id, { ...review, plan: mixes.plan() });
+        const members = unzipSync(await read((await draft.prepareExport(exportReview)).blob));
+        expect(Array.from(members["MODELS/model07.yml"]!)).toEqual(Array.from(mixes.draftBytes()));
+        const original = unzipSync(await read(originalEtx(workspace).original));
+        for (const [path, bytes] of Object.entries(original))
+            if (path !== "MODELS/model07.yml") expect(Array.from(members[path]!)).toEqual(Array.from(bytes));
+        expect(draft.state().models.some((item) => item.slot === 0)).toBe(true);
+        expect(draft.state().models.find((item) => item.id === id)?.name).toBe("Renamed");
+        await expect(draft.editMixes(id, { ...review, plan: mixes.plan() })).rejects.toThrow("exact captured original");
+        draft.undo();
+        expect(draft.state().redoSteps).toBe(1);
+        const noOp = createMixDraft(currentBytes, { profileId }).plan();
+        expect(await draft.editMixes(id, { ...review, plan: noOp })).toBe(false);
+        expect(draft.state().redoSteps).toBe(1);
+        draft.redo();
+        expect(draft.state().undoSteps).toBe(3);
+        draft.reset();
+        expect((await draft.prepareExport(exportReview)).blob).toBe(originalEtx(workspace).original);
+    });
     it("commits complete insertions reversibly, preserves earlier commands and rejects stale/unreviewed plans", async () => {
         const { draft, workspace } = await setup();
         const id = draft.state().activeId;

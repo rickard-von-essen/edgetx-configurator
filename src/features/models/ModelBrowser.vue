@@ -10,6 +10,7 @@ import ModelInputLinesPanel from "./ModelInputLinesPanel.vue";
 import ModelInputCurvesPanel from "./ModelInputCurvesPanel.vue";
 import ModelInputInsertionPanel from "./ModelInputInsertionPanel.vue";
 import ModelMixesPanel from "./ModelMixesPanel.vue";
+import ModelMixWorkbenchPanel from "./ModelMixWorkbenchPanel.vue";
 import ModelReferenceInspection from "./ModelReferenceInspection.vue";
 import ModelInputReferencesPanel from "./ModelInputReferencesPanel.vue";
 import type { DraftGuardState } from "./modelDraft";
@@ -21,7 +22,7 @@ const emit = defineEmits<{
     requestDiscard: [label: string, action: () => void];
     busy: [value: boolean];
 }>();
-const draftMode = ref<"scalar" | "input-lines" | "input-curves" | "input-insertion" | "mixes">();
+const draftMode = ref<"scalar" | "input-lines" | "input-curves" | "input-insertion" | "mixes" | "mix-workbench">();
 const draftGuard = shallowRef<DraftGuardState>();
 const profileId = ref("");
 const catalogue = shallowRef<ModelCatalogue>();
@@ -349,6 +350,23 @@ function selectModel(id: number) {
             >
             <ModelMixesPanel
                 v-if="draftMode === 'mixes'"
+                :workspace="workspace"
+                :file="detail.file"
+                :profile-id="profileId"
+                :busy="busy"
+                @guard="updateGuard"
+                @close="closeDraft"
+                @request-discard="guarded"
+                @busy="emit('busy', $event)"
+            />
+            <UButton
+                v-if="detail.draftEligible && !draftMode && !loading && !companionIssues.length"
+                :disabled="busy"
+                @click="draftMode = 'mix-workbench'"
+                >Start RAM Mixes workbench</UButton
+            >
+            <ModelMixWorkbenchPanel
+                v-if="draftMode === 'mix-workbench'"
                 :workspace="workspace"
                 :file="detail.file"
                 :profile-id="profileId"

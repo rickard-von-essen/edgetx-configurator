@@ -88,86 +88,92 @@ include required system libraries. Chromium-only checks remain available with
 
 ### Commands
 
-| Purpose                                            | Command                                                                                                                  |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Start development server with HMR                  | `npm run dev`                                                                                                            |
-| Build static output in `dist/`                     | `npm run build`                                                                                                          |
-| Preview built output                               | `npm run preview`                                                                                                        |
-| Check application, test, and configuration types   | `npm run typecheck`                                                                                                      |
-| Lint / fix lint issues                             | `npm run lint` / `npm run lint:fix`                                                                                      |
-| Check / apply formatting                           | `npm run format:check` / `npm run format`                                                                                |
-| Run unit/component tests once / watch              | `npm test` / `npm run test:watch`                                                                                        |
-| Run one unit-test file                             | `npm test -- tests/unit/AppShell.test.ts`                                                                                |
-| Run one named unit test                            | `npm test -- tests/unit/AppShell.test.ts -t "updates the heading"`                                                       |
-| Build and run Chromium/Firefox/WebKit smoke tests  | `npm run test:smoke`                                                                                                     |
-| Run one smoke-test file                            | `npm run test:smoke -- tests/smoke/app.spec.ts`                                                                          |
-| Run one browser project                            | `npm run test:smoke -- --project chromium`                                                                               |
-| Generate test-only codec verification artifacts    | `npm run codec:fixtures`                                                                                                 |
-| Compare matching-Companion model exports           | `npm run codec:compare -- "/path/to/private-exports"`                                                                    |
-| Generate name-only export qualification files      | `npm run model:export:fixtures`                                                                                          |
-| Compare matching-Companion name-only reexports     | `npm run model:export:compare -- "/path/to/private-exports"`                                                             |
-| Generate native ETX qualification cases            | `npm run companion:fixtures`                                                                                             |
-| Compare actual Companion ETX reexports             | `npm run companion:compare -- "/absolute/path/to/private-exports"`                                                       |
-| Generate model lifecycle qualification cases       | `npm run lifecycle:fixtures`                                                                                             |
-| Compare actual Companion lifecycle reexports       | `npm run lifecycle:compare -- "/absolute/path/to/private-exports"`                                                       |
-| Reviewed file-operation and recovery unit tests    | `npm test -- tests/unit/Operations.test.ts`                                                                              |
-| Synthetic native recovery browser checks           | `npm run test:smoke -- tests/smoke/operations.spec.ts --project chromium --workers=1`                                    |
-| Models-only restore domain and UI tests            | `npm test -- tests/unit/ModelApply.test.ts tests/unit/ModelApplyUi.test.ts`                                              |
-| Models-only restore browser checks                 | `npm run test:smoke -- tests/smoke/model-apply.spec.ts --workers=1`                                                      |
-| Protected settings domain and UI tests             | `npm test -- tests/unit/RadioSettingsRestore.test.ts tests/unit/RadioSettingsRestoreUi.test.ts`                          |
-| Protected settings browser checks                  | `npm run test:smoke -- tests/smoke/radio-settings.spec.ts --workers=1`                                                   |
-| Typed reference options and picker tests           | `npm test -- tests/unit/NativeReferenceOptions.test.ts tests/unit/NativeReferenceSelect.test.ts`                         |
-| Reference inspection and timer integration tests   | `npm test -- tests/unit/ModelBrowser.test.ts tests/unit/TimerNotesUi.test.ts`                                            |
-| Read-only Inputs reference domain/UI tests         | `npm test -- tests/unit/ModelInputReferences.test.ts tests/unit/ModelInputReferencesUi.test.ts`                          |
-| Single native Inputs reference identity test       | `npm test -- tests/unit/ModelInputReferences.test.ts -t "matches native index identity and inversion"`                   |
-| Single two-source logical reference test           | `npm test -- tests/unit/ModelInputReferences.test.ts -t "keeps both source operands of FUNC_EQUAL"`                      |
-| Single Diff source-parameter reference test        | `npm test -- tests/unit/ModelInputReferences.test.ts -t "recognizes only canonical expoData.*type 0"`                    |
-| Single special-function source reference test      | `npm test -- tests/unit/ModelInputReferences.test.ts -t "recognizes only declared VOLUME special-function"`              |
-| Inputs reference and model browser workflows       | `npm run test:smoke -- tests/smoke/models.spec.ts --workers=1`                                                           |
-| Existing Mixes RAM domain/UI tests                 | `npm test -- tests/unit/ModelMixes.test.ts tests/unit/ModelMixesUi.test.ts`                                              |
-| Single Mixes byte-preservation test                | `npm test -- tests/unit/ModelMixes.test.ts -t "changes only six existing scalar spans"`                                  |
-| Existing Mixes RAM browser workflow                | `npm run test:smoke -- tests/smoke/mixes.spec.ts --workers=1`                                                            |
-| Generate ten test-only Mixes cases                 | `npm run mixes:fixtures`                                                                                                 |
-| Compare named Mixes reexports (strict data only)   | `npm run mixes:compare -- "/absolute/path/to/private-exports"`                                                           |
-| Mixes verification tooling tests                   | `npm test -- tests/unit/ModelMixesVerificationCli.test.ts`                                                               |
-| Single complete Mixes comparison test              | `npm test -- tests/unit/ModelMixesVerificationCli.test.ts -t "compares freshly reconstructed complete models"`           |
-| Existing Inputs RAM domain and UI tests            | `npm test -- tests/unit/ModelInputs.test.ts tests/unit/ModelInputsUi.test.ts`                                            |
-| Generate test-only Inputs qualification candidates | `npm run inputs:fixtures`                                                                                                |
-| Compare named private Inputs reexports (data only) | `npm run inputs:compare -- "/absolute/path/to/private-exports"`                                                          |
-| Same-channel Inputs line RAM domain/UI tests       | `npm test -- tests/unit/ModelInputLines.test.ts tests/unit/ModelInputLinesUi.test.ts`                                    |
-| Generate test-only Inputs line qualification cases | `npm run inputs:lines:fixtures`                                                                                          |
-| Compare named private Inputs line reexports        | `npm run inputs:lines:compare -- "/absolute/path/to/private-exports"`                                                    |
-| Generate test-only Inputs channel cases            | `npm run inputs:channels:fixtures`                                                                                       |
-| Compare eight private Inputs channel reexports     | `npm run inputs:channels:compare -- "/absolute/path/to/private-exports"`                                                 |
-| Inputs channel comparison CLI tests                | `npm test -- tests/unit/ModelInputChannelsVerificationCli.test.ts`                                                       |
-| Inputs curve RAM domain/UI tests                   | `npm test -- tests/unit/ModelInputCurves.test.ts tests/unit/ModelInputCurvesUi.test.ts`                                  |
-| Source-bound curve native output/UI tests          | `npm test -- tests/unit/ModelInputCurveExport.test.ts tests/unit/InputCurveExportUi.test.ts`                             |
-| Read-only curve preview math/UI tests              | `npm test -- tests/unit/ModelInputCurvePreview.test.ts tests/unit/InputCurvePreviewUi.test.ts`                           |
-| Single pinned integer curve preview test           | `npm test -- tests/unit/ModelInputCurvePreview.test.ts -t "matches independent pinned Diff/Expo vectors"`                |
-| Single exact-source curve plan test                | `npm test -- tests/unit/ModelInputCurves.test.ts -t "reconstructs complete ordered final pair plans"`                    |
-| Single curve byte-preservation test                | `npm test -- tests/unit/ModelInputCurves.test.ts -t "patches only two captured scalar tokens"`                           |
-| Inputs curve RAM browser workflow                  | `npm run test:smoke -- tests/smoke/input-curves.spec.ts --workers=1`                                                     |
-| Generate test-only Inputs curve cases              | `npm run inputs:curves:fixtures`                                                                                         |
-| Compare eight private Inputs curve reexports       | `npm run inputs:curves:compare -- "/absolute/path/to/private-exports"`                                                   |
-| Inputs curve comparison CLI tests                  | `npm test -- tests/unit/ModelInputCurvesVerificationCli.test.ts`                                                         |
-| Inputs insertion RAM domain/UI tests               | `npm test -- tests/unit/ModelInputInsertion.test.ts tests/unit/ModelInputInsertionUi.test.ts`                            |
-| Source-bound insertion native output/UI tests      | `npm test -- tests/unit/ModelInputInsertionExport.test.ts tests/unit/InputInsertionExportUi.test.ts`                     |
-| Single complete insertion output test              | `npm test -- tests/unit/ModelInputInsertionExport.test.ts -t "includes every final insertion"`                           |
-| Single insertion byte-preservation test            | `npm test -- tests/unit/ModelInputInsertion.test.ts -t "inserts only a new explicit-source default fragment"`            |
-| Single insertion source-plan test                  | `npm test -- tests/unit/ModelInputInsertion.test.ts -t "reconstructs complete canonical source-certified plans"`         |
-| Inputs insertion RAM browser workflow              | `npm run test:smoke -- tests/smoke/input-insertion.spec.ts --workers=1`                                                  |
-| Generate test-only Inputs insertion cases          | `npm run inputs:insertions:fixtures`                                                                                     |
-| Compare eight private Inputs insertion reexports   | `npm run inputs:insertions:compare -- "/absolute/path/to/private-exports"`                                               |
-| Inputs insertion comparison CLI tests              | `npm test -- tests/unit/ModelInputInsertionVerificationCli.test.ts`                                                      |
-| Single strict insertion-comparison test            | `npm test -- tests/unit/ModelInputInsertionVerificationCli.test.ts -t "builds strict expectations"`                      |
-| Single strict curve-comparison test                | `npm test -- tests/unit/ModelInputCurvesVerificationCli.test.ts -t "builds strict expectations"`                         |
-| Protected radio preferences and app profile tests  | `npm test -- tests/unit/RadioPreferences.test.ts tests/unit/AppRadioProfiles.test.ts tests/unit/RadioProfilesUi.test.ts` |
-| Radio preferences / app profile browser checks     | `npm run test:smoke -- tests/smoke/radio-profiles.spec.ts --workers=1`                                                   |
-| Official catalog / opaque artifact domain and UI   | `npm test -- tests/unit/DownloadCatalog.test.ts tests/unit/DownloadsUi.test.ts`                                          |
-| Official download browser workflows                | `npm run test:smoke -- tests/smoke/downloads.spec.ts --workers=1`                                                        |
-| Pinned firmware domain / member UI tests           | `npm test -- tests/unit/FirmwareBundle.test.ts tests/unit/FirmwareMemberUi.test.ts`                                      |
-| Pinned firmware browser workflows                  | `npm run test:smoke -- tests/smoke/firmware-member.spec.ts --workers=1`                                                  |
-| Verify an explicitly supplied reference ZIP        | `npm run firmware:verify -- "/absolute/path/to/edgetx-firmware-v2.12.4.zip"`                                             |
+| Purpose                                             | Command                                                                                                                  |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Start development server with HMR                   | `npm run dev`                                                                                                            |
+| Build static output in `dist/`                      | `npm run build`                                                                                                          |
+| Preview built output                                | `npm run preview`                                                                                                        |
+| Check application, test, and configuration types    | `npm run typecheck`                                                                                                      |
+| Lint / fix lint issues                              | `npm run lint` / `npm run lint:fix`                                                                                      |
+| Check / apply formatting                            | `npm run format:check` / `npm run format`                                                                                |
+| Run unit/component tests once / watch               | `npm test` / `npm run test:watch`                                                                                        |
+| Run one unit-test file                              | `npm test -- tests/unit/AppShell.test.ts`                                                                                |
+| Run one named unit test                             | `npm test -- tests/unit/AppShell.test.ts -t "updates the heading"`                                                       |
+| Build and run Chromium/Firefox/WebKit smoke tests   | `npm run test:smoke`                                                                                                     |
+| Run one smoke-test file                             | `npm run test:smoke -- tests/smoke/app.spec.ts`                                                                          |
+| Run one browser project                             | `npm run test:smoke -- --project chromium`                                                                               |
+| Generate test-only codec verification artifacts     | `npm run codec:fixtures`                                                                                                 |
+| Compare matching-Companion model exports            | `npm run codec:compare -- "/path/to/private-exports"`                                                                    |
+| Generate name-only export qualification files       | `npm run model:export:fixtures`                                                                                          |
+| Compare matching-Companion name-only reexports      | `npm run model:export:compare -- "/path/to/private-exports"`                                                             |
+| Generate native ETX qualification cases             | `npm run companion:fixtures`                                                                                             |
+| Compare actual Companion ETX reexports              | `npm run companion:compare -- "/absolute/path/to/private-exports"`                                                       |
+| Generate model lifecycle qualification cases        | `npm run lifecycle:fixtures`                                                                                             |
+| Compare actual Companion lifecycle reexports        | `npm run lifecycle:compare -- "/absolute/path/to/private-exports"`                                                       |
+| Reviewed file-operation and recovery unit tests     | `npm test -- tests/unit/Operations.test.ts`                                                                              |
+| Synthetic native recovery browser checks            | `npm run test:smoke -- tests/smoke/operations.spec.ts --project chromium --workers=1`                                    |
+| Models-only restore domain and UI tests             | `npm test -- tests/unit/ModelApply.test.ts tests/unit/ModelApplyUi.test.ts`                                              |
+| Models-only restore browser checks                  | `npm run test:smoke -- tests/smoke/model-apply.spec.ts --workers=1`                                                      |
+| Protected settings domain and UI tests              | `npm test -- tests/unit/RadioSettingsRestore.test.ts tests/unit/RadioSettingsRestoreUi.test.ts`                          |
+| Protected settings browser checks                   | `npm run test:smoke -- tests/smoke/radio-settings.spec.ts --workers=1`                                                   |
+| Typed reference options and picker tests            | `npm test -- tests/unit/NativeReferenceOptions.test.ts tests/unit/NativeReferenceSelect.test.ts`                         |
+| Reference inspection and timer integration tests    | `npm test -- tests/unit/ModelBrowser.test.ts tests/unit/TimerNotesUi.test.ts`                                            |
+| Read-only Inputs reference domain/UI tests          | `npm test -- tests/unit/ModelInputReferences.test.ts tests/unit/ModelInputReferencesUi.test.ts`                          |
+| Single native Inputs reference identity test        | `npm test -- tests/unit/ModelInputReferences.test.ts -t "matches native index identity and inversion"`                   |
+| Single two-source logical reference test            | `npm test -- tests/unit/ModelInputReferences.test.ts -t "keeps both source operands of FUNC_EQUAL"`                      |
+| Single Diff source-parameter reference test         | `npm test -- tests/unit/ModelInputReferences.test.ts -t "recognizes only canonical expoData.*type 0"`                    |
+| Single special-function source reference test       | `npm test -- tests/unit/ModelInputReferences.test.ts -t "recognizes only declared VOLUME special-function"`              |
+| Inputs reference and model browser workflows        | `npm run test:smoke -- tests/smoke/models.spec.ts --workers=1`                                                           |
+| Existing Mixes RAM domain/UI tests                  | `npm test -- tests/unit/ModelMixes.test.ts tests/unit/ModelMixesUi.test.ts`                                              |
+| Single Mixes byte-preservation test                 | `npm test -- tests/unit/ModelMixes.test.ts -t "changes only six existing scalar spans"`                                  |
+| Existing Mixes RAM browser workflow                 | `npm run test:smoke -- tests/smoke/mixes.spec.ts --workers=1`                                                            |
+| Generate ten test-only Mixes cases                  | `npm run mixes:fixtures`                                                                                                 |
+| Compare named Mixes reexports (strict data only)    | `npm run mixes:compare -- "/absolute/path/to/private-exports"`                                                           |
+| Mixes verification tooling tests                    | `npm test -- tests/unit/ModelMixesVerificationCli.test.ts`                                                               |
+| Single complete Mixes comparison test               | `npm test -- tests/unit/ModelMixesVerificationCli.test.ts -t "compares freshly reconstructed complete models"`           |
+| Unqualified Mixes workbench domain/UI tests         | `npm test -- tests/unit/ModelMixWorkbench.test.ts tests/unit/ModelMixWorkbenchUi.test.ts`                                |
+| Single lossless Mixes copy/order test               | `npm test -- tests/unit/ModelMixWorkbench.test.ts -t "preserves complete edited copies"`                                 |
+| Single remaining Mixes source-plan test             | `npm test -- tests/unit/ModelMixWorkbench.test.ts -t "certifies every final line"`                                       |
+| Generate 26 remaining test-only Mixes cases         | `npm run mixes:workbench:fixtures`                                                                                       |
+| Compare remaining named Mixes reexports (data only) | `npm run mixes:workbench:compare -- "/absolute/path/to/private-exports"`                                                 |
+| Remaining Mixes verification tooling tests          | `npm test -- tests/unit/ModelMixWorkbenchVerificationCli.test.ts`                                                        |
+| Existing Inputs RAM domain and UI tests             | `npm test -- tests/unit/ModelInputs.test.ts tests/unit/ModelInputsUi.test.ts`                                            |
+| Generate test-only Inputs qualification candidates  | `npm run inputs:fixtures`                                                                                                |
+| Compare named private Inputs reexports (data only)  | `npm run inputs:compare -- "/absolute/path/to/private-exports"`                                                          |
+| Same-channel Inputs line RAM domain/UI tests        | `npm test -- tests/unit/ModelInputLines.test.ts tests/unit/ModelInputLinesUi.test.ts`                                    |
+| Generate test-only Inputs line qualification cases  | `npm run inputs:lines:fixtures`                                                                                          |
+| Compare named private Inputs line reexports         | `npm run inputs:lines:compare -- "/absolute/path/to/private-exports"`                                                    |
+| Generate test-only Inputs channel cases             | `npm run inputs:channels:fixtures`                                                                                       |
+| Compare eight private Inputs channel reexports      | `npm run inputs:channels:compare -- "/absolute/path/to/private-exports"`                                                 |
+| Inputs channel comparison CLI tests                 | `npm test -- tests/unit/ModelInputChannelsVerificationCli.test.ts`                                                       |
+| Inputs curve RAM domain/UI tests                    | `npm test -- tests/unit/ModelInputCurves.test.ts tests/unit/ModelInputCurvesUi.test.ts`                                  |
+| Source-bound curve native output/UI tests           | `npm test -- tests/unit/ModelInputCurveExport.test.ts tests/unit/InputCurveExportUi.test.ts`                             |
+| Read-only curve preview math/UI tests               | `npm test -- tests/unit/ModelInputCurvePreview.test.ts tests/unit/InputCurvePreviewUi.test.ts`                           |
+| Single pinned integer curve preview test            | `npm test -- tests/unit/ModelInputCurvePreview.test.ts -t "matches independent pinned Diff/Expo vectors"`                |
+| Single exact-source curve plan test                 | `npm test -- tests/unit/ModelInputCurves.test.ts -t "reconstructs complete ordered final pair plans"`                    |
+| Single curve byte-preservation test                 | `npm test -- tests/unit/ModelInputCurves.test.ts -t "patches only two captured scalar tokens"`                           |
+| Inputs curve RAM browser workflow                   | `npm run test:smoke -- tests/smoke/input-curves.spec.ts --workers=1`                                                     |
+| Generate test-only Inputs curve cases               | `npm run inputs:curves:fixtures`                                                                                         |
+| Compare eight private Inputs curve reexports        | `npm run inputs:curves:compare -- "/absolute/path/to/private-exports"`                                                   |
+| Inputs curve comparison CLI tests                   | `npm test -- tests/unit/ModelInputCurvesVerificationCli.test.ts`                                                         |
+| Inputs insertion RAM domain/UI tests                | `npm test -- tests/unit/ModelInputInsertion.test.ts tests/unit/ModelInputInsertionUi.test.ts`                            |
+| Source-bound insertion native output/UI tests       | `npm test -- tests/unit/ModelInputInsertionExport.test.ts tests/unit/InputInsertionExportUi.test.ts`                     |
+| Single complete insertion output test               | `npm test -- tests/unit/ModelInputInsertionExport.test.ts -t "includes every final insertion"`                           |
+| Single insertion byte-preservation test             | `npm test -- tests/unit/ModelInputInsertion.test.ts -t "inserts only a new explicit-source default fragment"`            |
+| Single insertion source-plan test                   | `npm test -- tests/unit/ModelInputInsertion.test.ts -t "reconstructs complete canonical source-certified plans"`         |
+| Inputs insertion RAM browser workflow               | `npm run test:smoke -- tests/smoke/input-insertion.spec.ts --workers=1`                                                  |
+| Generate test-only Inputs insertion cases           | `npm run inputs:insertions:fixtures`                                                                                     |
+| Compare eight private Inputs insertion reexports    | `npm run inputs:insertions:compare -- "/absolute/path/to/private-exports"`                                               |
+| Inputs insertion comparison CLI tests               | `npm test -- tests/unit/ModelInputInsertionVerificationCli.test.ts`                                                      |
+| Single strict insertion-comparison test             | `npm test -- tests/unit/ModelInputInsertionVerificationCli.test.ts -t "builds strict expectations"`                      |
+| Single strict curve-comparison test                 | `npm test -- tests/unit/ModelInputCurvesVerificationCli.test.ts -t "builds strict expectations"`                         |
+| Protected radio preferences and app profile tests   | `npm test -- tests/unit/RadioPreferences.test.ts tests/unit/AppRadioProfiles.test.ts tests/unit/RadioProfilesUi.test.ts` |
+| Radio preferences / app profile browser checks      | `npm run test:smoke -- tests/smoke/radio-profiles.spec.ts --workers=1`                                                   |
+| Official catalog / opaque artifact domain and UI    | `npm test -- tests/unit/DownloadCatalog.test.ts tests/unit/DownloadsUi.test.ts`                                          |
+| Official download browser workflows                 | `npm run test:smoke -- tests/smoke/downloads.spec.ts --workers=1`                                                        |
+| Pinned firmware domain / member UI tests            | `npm test -- tests/unit/FirmwareBundle.test.ts tests/unit/FirmwareMemberUi.test.ts`                                      |
+| Pinned firmware browser workflows                   | `npm run test:smoke -- tests/smoke/firmware-member.spec.ts --workers=1`                                                  |
+| Verify an explicitly supplied reference ZIP         | `npm run firmware:verify -- "/absolute/path/to/edgetx-firmware-v2.12.4.zip"`                                             |
 
 Development serves `http://127.0.0.1:5173`; preview serves
 `http://127.0.0.1:4173`. Ports are strict: stop the process occupying the port
@@ -2062,7 +2068,7 @@ alone does not grant broader ownership or hardware release.
 Custom points/graphs, simulation, reference renumbering and source/radio/R04
 writes remain blocked. Full C02 is unfinished.
 
-### Existing Mixes fields in RAM (C03 foundation)
+### Existing Mixes fields and reviewed offline output (C03 foundation)
 
 In **Models**, explicitly choose **Pocket ELRS / v2.12.4**, inspect a
 qualified captured model and choose **Start RAM-only Mixes draft**. This mode
@@ -2095,12 +2101,14 @@ the immutable original byte-for-byte. Pending text joins root/profile/model/
 close discard guards and blocks selection/history changes; busy, cancellation,
 stale reads and unmount cannot publish late results.
 
-**This is RAM-only, not full C03 or Companion/hardware qualification.**
-There is no Mixes export, Companion output, collection commit, reference-update
-plan, mixing graph/evaluation, firmware simulation or source/radio write path.
-Existing output whitelists are unchanged; the Mixes draft has no route to those
-output APIs. Multiplex ordering, timing and copy/move/delete semantics still need
-separate fixture/oracle coverage before broader C03 ownership.
+**This is the six-existing-field part of C03, not hardware qualification.**
+Only independently reviewed complete source-bound Mixes plans have offline
+model/Companion output and reversible RAM collection ownership below. Existing
+name/timer/Inputs export whitelists remain unchanged. Reference-update plans,
+mixing graphs/evaluation, firmware simulation and source/radio writes remain
+disabled. The separate workbench below prepares multiplex ordering, trim,
+timing and copy/move/delete fixture/oracle coverage. Actual Companion evidence
+and complete source-bound output for those operations are now qualified below.
 
 #### Test-only Mixes Companion verification cases
 
@@ -2121,8 +2129,9 @@ Cases are built from the fingerprinted public corpus through the RAM editor,
 independently checked against only the intended original scalar-span patches.
 Channels, every retained line and unowned bytes remain exact; each test ZIP
 contains the unchanged corresponding `RADIO/radio.yml` and edited
-`MODELS/model07.yml`. These ZIPs are **test-only**, not public model export or
-byte-preserving copies of a complete original Companion archive.
+`MODELS/model07.yml`. These ZIPs are **test-only** and are not byte-preserving copies of a complete
+original Companion archive. Public source-bound model output must reproduce
+each complete qualified RAM payload before any case is generated or compared.
 **Synthetic calibration/identifiers: never deploy these cases onto a radio.**
 
 Open all ten snapshots offline with **Companion 2.12.4** and check the first
@@ -2166,9 +2175,9 @@ source/rates, activation switch/disabled modes and ADD/MUL/REPL, plus unchanged
 channels/order, trim, timing, curves and names. The corrected conditions
 filename is present. This qualification covers only the named ten snapshots,
 **not general firmware mixing/order/timing behavior or physical hardware**.
-Separate source-bound export/collection ownership still needs implementation
-and qualification. No Mixes export, collection commits,
-reference updates, simulation or source/radio writes are enabled.
+The source-bound output/collection boundary below is limited to complete plans
+that reproduce those qualified model payloads. Comparison alone does not grant
+broader editing, reference updates, simulation or source/radio writes.
 
 #### Source-certified Mixes RAM plans
 
@@ -2184,15 +2193,209 @@ certificates, duplicate/unordered/noncanonical paths, missing/read-only/unowned
 fields, invalid values and oversized native candidates. Projection does not
 mutate the caller's RAM bytes/history, and a retained plan still projects after
 reset or redo-branch discard. Equal/reverted fields preserve original spelling.
-Test tooling requires fresh-source projection to reproduce all ten complete
-case payloads. This adds **no UI export, collection command, radio writer or
-broader Mixes ownership**; those boundaries still need separate qualification.
+Test tooling requires fresh-source projection and public native output to
+reproduce all ten complete case payloads exactly. This adds no profile/grammar,
+structural Mixes, reference-renumbering, radio-write or broader ownership.
+
+#### Independently reviewed Mixes output and collection commits
+
+In the standalone Mixes draft, resolve all pending text, then review the
+**complete Mixes output plan**, including every final edit across every line,
+and separately acknowledge a new empty offline destination away from the
+source/radio/SD. **Prepare Mixes output** reconstructs and hashes from captured
+originals before **Download Mixes output** becomes available. A loose model
+produces only its unchanged numbered `model00.yml` through `model99.yml`
+filename and model name, not a notes bundle or full backup.
+
+For a genuine captured Companion document, the same review prepares an ETX
+using the shared archive admission/finalization boundary. No-op retains the
+exact whole original archive. On edits, every unedited model, radio member,
+note, opaque asset and empty directory remains exact; compression/timestamps/
+container metadata may change. Copied workspace flags, foreign members,
+unsupported organization, stale certificates or incomplete captures cannot
+gain output eligibility.
+
+In **Model lifecycle**, select **Edit selected collection Mixes**. This mode
+hides standalone output and other leaf editors. After applying all pending
+fields to RAM, independently review the **complete Mixes collection plan**
+and choose **Apply reviewed Mixes to collection**. The command reconstructs
+against the current collection model's exact bytes, retaining earlier collection
+commands, names/filenames, slots/active selection, radio data and notes/assets.
+Undo/redo/reset are reversible; rejected, cancelled, stale and no-op commands
+do not consume history or discard a redo branch. The existing separately
+reviewed native collection archive output includes committed Mixes changes.
+
+Changes to source/profile/plan/revision/pending text invalidate prepared output
+and acknowledgements. Runtime busy, cancellation, stale-read and unmount guards
+prevent late publication or premature shared-busy release. Downloads never mark
+a draft saved: browser saving, destination and final filename are unconfirmed.
+Digests provide integrity, not hardware identity, authenticity or permission
+to deploy the output. No source/radio write, notes editing/bundle, mixed
+scalar/Inputs/Mixes session, structural edit or hardware release is added.
 
 Focused single tests:
 
 ```sh
 npm test -- tests/unit/ModelMixesVerificationCli.test.ts -t "accepts only the complete pinned corresponding Companion form"
 npm test -- tests/unit/ModelMixes.test.ts -t "projects every final field across lines"
+npm test -- tests/unit/ModelMixExport.test.ts tests/unit/MixExportUi.test.ts
+npm test -- tests/unit/ModelLifecycle.test.ts -t "commits complete current-source Mixes plans"
+npm run test:smoke -- tests/smoke/mixes.spec.ts tests/smoke/companion-etx.spec.ts tests/smoke/model-lifecycle.spec.ts --workers=1
+```
+
+#### Qualified trim, timing and ordered Mixes workbench (C03)
+
+In the qualified **Models** browser, choose **Start RAM Mixes
+workbench** instead of the six-field draft. This exclusive mode requires an
+already ordered block sequence of 1..64 active, qualified captured mix mappings.
+It never sorts or repairs an unsupported source. The existing six-field editor
+continues to preserve its original captured order without this extra sorting
+precondition.
+
+Select a line and command explicitly, enter all required values, then review
+the complete command before applying it to RAM:
+
+- **Trim:** existing `carryTrim` 0 means Yes; 1 means No. Missing, non-scalar
+  or other captured values stay read-only.
+- **Delay/speed:** each complete existing group requires precision plus both
+  up/down raw values **0..250**. Precision 0 means **0.1 seconds/tick**; 1 means
+  **0.01 seconds/tick**. The UI shows seconds but accepts integer raw ticks,
+  avoiding floating-point conversion. It never silently rescales ticks when
+  precision changes; an incomplete or unsupported group remains read-only.
+- **Duplicate:** copy the entire current line immediately after itself,
+  including edited trim/timing, multiplex, names, comments and unknown metadata.
+  **Up/down** swaps same-channel lines; at a channel boundary it changes the
+  selected native destination by one without swapping across channels.
+- **Explicit copy/move:** choose a native target **0..31 (CH1..CH32)** and append
+  the complete line to that channel group. Empty destinations are allowed;
+  source availability, references and hardware behavior are not inferred.
+  Moving to the current channel is a byte-preserving no-op.
+  **Delete** may remove a channel's last line or every line. An empty collection
+  is an explicit YAML sequence, never null/default repair or reference remapping.
+
+Lossless original fragments and owned existing scalar spans preserve all other
+bytes, CRLF and original spelling on revert. Every command validates the complete
+candidate against the qualified native context, 64-line/1-MiB limits and expected
+channel/order boundaries before publication. Undo/redo is bounded to 100 steps;
+failed commands and semantic no-ops retain redo. Reset restores the immutable
+original exactly. Pending commands participate in root/profile/model/close
+discard guards, prevent line/history changes and invalidate review. Busy,
+cancellation, stale-source/profile and unmount guards remain authoritative.
+
+**Only separately reviewed complete source-bound plans can be exported or
+committed to a RAM collection.** The six-field writer is unchanged; workbench
+bytes cannot be handed to it as a replacement model. There is no blank/default
+insertion, reference renumbering, source/radio write or mixing/firmware simulation.
+C03 is implemented for this qualified Pocket / v2.12.4 existing-record scope,
+not other profiles or hardware deployment.
+
+As an independent RAM-only prerequisite, `plan()` binds defensive exact original
+bytes to the complete final ordered origin/channel list and all final existing
+trim/timing changes. It never trusts replacement model bytes or transient
+command IDs. Pure `project(plan)` reconstructs from immutable captured fragments
+using the same owned-field validation and native/size/count/order boundaries;
+the complete plan must reproduce every RAM byte even after bounded/discarded
+history, reset or redo-branch replacement. Missing/unsupported groups cannot
+gain defaults through a plan, and unowned fields or stale certificates fail.
+No-op/reverted values retain original spelling; deleting every line has an
+explicit empty final list. The source certificate alone cannot establish
+Companion origin or qualify an unsupported model; it is never accepted by the
+old six-field writer.
+
+In the standalone workbench, resolve pending commands, independently review
+**every final origin/destination and trim/timing value**, and acknowledge a new
+empty offline destination away from source/radio/SD. **Prepare Mixes workbench
+output** reconstructs and hashes the exact source-bound model before
+**Download Mixes workbench output** becomes available. Keep the existing numbered
+filename and model name. A genuine captured Companion document produces ETX:
+whole original archive on no-op, every unedited model/radio/note/asset/directory
+exact on edits; ZIP metadata/compression may change.
+
+In **Model lifecycle**, choose **Edit selected collection Mixes workbench**.
+Standalone output is hidden. Independently review the **complete collection plan**
+before **Apply reviewed Mixes workbench to collection**. Reconstruction uses the
+current model's exact bytes, preserving earlier scalar/Inputs/Mixes commands,
+slots/active model, names, radio data and notes/assets. Undo/redo/reset remain
+reversible, including complete deletion; failed/cancelled/stale/no-op commands
+do not consume history or discard redo. The usual separately reviewed collection
+archive includes all committed changes.
+
+Pending/source/profile/plan/revision changes invalidate prepared output and
+acknowledgements. Busy/cancel/stale/unmount/root guards remain authoritative.
+Download never clears dirty state or confirms saving, destination or final
+filename. No notes bundle, mixed leaf editor or source/radio/hardware release.
+
+Run `npm run mixes:workbench:fixtures` **after browser tests**, which clear
+`test-results/`. The ignored `test-results/c03-mixes-workbench/` directory contains
+**26 test-only native YAML/minimal ETX cases**, plus `expected.json`. Both public
+native and Companion sources are size/hash checked against the reviewed corpus.
+Each synthetic seed sets the second mix to MUL and third to REPL using independently
+checked existing scalar spans. A separate complete-model semantic oracle checks
+all workbench operations, including unchanged non-Mixes data and radio bytes.
+Fresh-source complete RAM-plan projection and public native output must both equal every case exactly;
+`expected.json` records its final source-bound lines for independent review.
+No actual Companion reexport or hardware evidence is generated.
+
+Open all 26 ETX cases **offline in Companion 2.12.4**. Each origin has these suffixes:
+
+| Suffix                          | Required display/ordering check                                           |
+| ------------------------------- | ------------------------------------------------------------------------- |
+| `baseline`                      | Four captured channels, ADD/MUL/REPL/ADD and unchanged values             |
+| `trim-no`                       | First mix trim No; all other values unchanged                             |
+| `timing-coarse`                 | First mix delay 25.0/0.1 s, speed 0.1/25.0 s                              |
+| `timing-fine`                   | First mix delay 2.50/0.01 s, speed 0.01/2.50 s                            |
+| `duplicate`                     | Complete second mix copied after itself, five lines                       |
+| `order-add-mul-repl`            | First channel has ADD, MUL, REPL in that order                            |
+| `order-add-repl-mul`            | First channel has ADD, REPL, MUL in that order                            |
+| `boundary-up` / `boundary-down` | Selected destination changes by one; lines do not swap across channels    |
+| `copy-last` / `move-last`       | Complete first mix copied/moved to CH32; five/four lines                  |
+| `delete-line` / `delete-all`    | Selected line removed / no remaining mix lines; references not renumbered |
+
+Keep all models as
+`<origin>-mix-workbench-<suffix>-companion-export.yml` in a private directory
+outside the repository and explicitly supply that directory to
+`npm run mixes:workbench:compare -- "/absolute/path/to/private-exports"`.
+The comparator reconstructs expectations from fingerprint-checked public sources
+and commands, never generated output or a mutable manifest. Compare the entire
+model strictly; native cases may alternatively match only their **complete
+corresponding Companion-fixture case**, not selected normalized/ignored fields.
+Partial metadata changes, wrong cases, changed trim/timing/order/count/channels
+and unrelated changes fail. Private files are read-only and bounded.
+
+The comparison-only `empty-mixData-omission-v1` rule is limited to the exact
+`delete-all` cases: an expected empty sequence may be omitted by Companion.
+The remaining entire model still compares strictly against its freshly built
+expected case (or complete native/Companion counterpart). Nonempty collections,
+null/map replacements, other cases and unrelated metadata changes fail.
+This rule changes neither RAM bytes nor application export ownership.
+
+**Data equality cannot authenticate Companion origin or confirm its UI display.**
+All 26 actual reexports now pass using the corrected exact filenames: thirteen
+native cases match their complete pinned Companion counterparts (one with the
+empty-key rule), twelve Companion cases compare strictly and the remaining
+Companion empty-delete case uses the narrow rule. The operator separately
+confirmed Companion 2.12.4 opening and all documented display/order checks.
+The pinned serializer adds `mixData` only for nonempty MixData records, explaining
+the two omitted-key cases without ignoring any other metadata.
+This evidence is limited to these snapshots, not firmware evaluation or hardware.
+All five older Inputs payload generators were refreshed after browser cleanup;
+all 72 prior YAML/ETX payload fingerprints remain byte-for-byte unchanged.
+Synthetic copies exercise the comparator, not qualification.
+The source semantics are pinned to EdgeTX `def35ad`: Companion `mixerdialog`
+trim/timing controls and `mixes.cpp` copy/delete/`gm_moveMix`, plus native MixData
+storage and timing precision. This is not a firmware evaluation oracle.
+
+Focused checks (the existing Mixes browser spec covers both exclusive modes):
+
+```sh
+npm test -- tests/unit/ModelMixWorkbench.test.ts tests/unit/ModelMixWorkbenchUi.test.ts
+npm test -- tests/unit/ModelMixWorkbench.test.ts -t "preserves complete edited copies"
+npm test -- tests/unit/ModelMixWorkbench.test.ts -t "certifies every final line"
+npm test -- tests/unit/ModelMixWorkbenchVerificationCli.test.ts -t "generates full independent oracles"
+npm test -- tests/unit/ModelMixWorkbenchQualification.test.ts
+npm test -- tests/unit/ModelMixExport.test.ts tests/unit/MixExportUi.test.ts
+npm test -- tests/unit/ModelLifecycle.test.ts -t "commits complete workbench origins"
+npm run test:smoke -- tests/smoke/mixes.spec.ts --workers=1
 ```
 
 ### Radio preferences and separate app profiles (A01)

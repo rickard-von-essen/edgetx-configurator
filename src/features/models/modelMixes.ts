@@ -14,7 +14,7 @@ export const MIX_FIELDS = Object.freeze([
     { key: "mltpx", label: "Mix multiplex (native enum)", editor: "enum" },
 ] as const);
 export const MIX_GATE =
-    "Existing Mixes fields are editable in RAM only. Model/Companion export, collection commits, reference updates, simulation and source/radio writes remain disabled.";
+    "Only complete source-bound existing Mixes plans have independently reviewed offline model/Companion output and reversible RAM collection commits. Structural changes, reference updates, simulation and source/radio writes remain disabled.";
 export interface MixRow {
     readonly index: number;
     readonly channel: string | undefined;

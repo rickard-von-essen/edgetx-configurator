@@ -38,7 +38,7 @@ async function panel(text = original) {
     return { wrapper, ...props };
 }
 describe("exclusive RAM-only Mixes UI", () => {
-    it("selects no line/default, renders retained metadata and changes all pending fields atomically without output", async () => {
+    it("selects no line/default and applies pending fields atomically while requiring independent output preparation", async () => {
         const { wrapper, file } = await panel();
         expect(wrapper.get<HTMLSelectElement>("#mix-line").element.value).toBe("");
         expect(wrapper.find("#mix-weight").exists()).toBe(false);
@@ -64,8 +64,40 @@ describe("exclusive RAM-only Mixes UI", () => {
             wrapper.findAll("button").some((item) => /export|download|collection|native model/i.test(item.text())),
         ).toBe(false);
         expect(wrapper.emitted("commit")).toBeUndefined();
+        expect(wrapper.find('[aria-label="Reviewed Mixes output"]').exists()).toBe(true);
+        expect(button(wrapper, "Prepare Mixes output").attributes("disabled")).toBeDefined();
         expect(wrapper.get('[aria-label="Mixes qualification gate"]').text()).toContain("remain disabled");
         expect(await blobText(file.data!)).toBe(original);
+    });
+    it("hides standalone output in collection mode and emits only a complete independently reviewed idle plan", async () => {
+        const props = await source();
+        const wrapper = mount(ModelMixesPanel, { props: { ...props, collectionMode: true }, global });
+        await vi.waitFor(() => expect(wrapper.find("#mix-line").exists()).toBe(true));
+        expect(wrapper.find('[aria-label="Reviewed Mixes output"]').exists()).toBe(false);
+        await wrapper.get("#mix-line").setValue("0");
+        await wrapper.get("#mix-weight").setValue("75");
+        const commit = button(wrapper, "Apply reviewed Mixes to collection");
+        commit.element.removeAttribute("disabled");
+        await commit.trigger("click");
+        expect(wrapper.emitted("commit")).toBeUndefined();
+        await button(wrapper, "Apply pending Mixes fields to RAM").trigger("click");
+        await commit.trigger("click");
+        expect(wrapper.emitted("commit")).toBeUndefined();
+        await wrapper.get("#collection-mixes-reviewed").setValue(true);
+        await commit.trigger("click");
+        expect(wrapper.emitted("commit")?.[0]?.[0]).toMatchObject({
+            plan: { edits: [{ path: ["mixData", 0, "weight"], value: 75 }] },
+        });
+        await wrapper.get("#mix-offset").setValue("-12");
+        expect(wrapper.get<HTMLInputElement>("#collection-mixes-reviewed").element.checked).toBe(false);
+        await commit.trigger("click");
+        expect(wrapper.emitted("commit")).toHaveLength(1);
+        await button(wrapper, "Discard pending Mixes text").trigger("click");
+        await wrapper.get("#collection-mixes-reviewed").setValue(true);
+        await wrapper.setProps({ busy: true });
+        commit.element.removeAttribute("disabled");
+        await commit.trigger("click");
+        expect(wrapper.emitted("commit")).toHaveLength(1);
     });
     it("retains rejected pending text and redo, rejects forced pending selection/history/busy/close actions, and resets exactly", async () => {
         const { wrapper } = await panel();

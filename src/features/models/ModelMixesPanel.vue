@@ -8,20 +8,31 @@ import type { RawWorkspace, WorkspaceFile } from "../workspaces/workspace";
 import { inputEditorValue } from "./modelInputs";
 import { createMixDraft, MIX_GATE } from "./modelMixes";
 import type { MixDraft, MixDraftState } from "./modelMixes";
+import type { MixPlan } from "./modelMixes";
+import MixExportPanel from "./MixExportPanel.vue";
 import type { DraftGuardState } from "./modelDraft";
 
-const props = defineProps<{ workspace: RawWorkspace; file: WorkspaceFile; profileId: string; busy: boolean }>();
+const props = defineProps<{
+    workspace: RawWorkspace;
+    file: WorkspaceFile;
+    profileId: string;
+    busy: boolean;
+    collectionMode?: boolean;
+}>();
 const emit = defineEmits<{
     guard: [value: DraftGuardState | undefined];
     busy: [value: boolean];
     close: [];
     requestDiscard: [label: string, action: () => void];
+    commit: [value: { plan: MixPlan }];
 }>();
 const draft = shallowRef<MixDraft>();
 const state = shallowRef<MixDraftState>();
 const selected = ref("");
 const text = ref<Record<string, string>>({});
 const loading = ref(false);
+const exportBusy = ref(false);
+const collectionReviewed = ref(false);
 const status = ref("");
 const errorMessage = ref("");
 const row = computed(() => state.value?.rows.find((item) => String(item.index) === selected.value));
@@ -30,10 +41,18 @@ const pending = computed(
         row.value?.fields.some((field) => text.value[field.key] !== undefined && text.value[field.key] !== field.raw) ??
         false,
 );
-const disabled = computed(() => props.busy || loading.value);
+const disabled = computed(() => props.busy || loading.value || exportBusy.value);
+const plan = computed(() => (draft.value && state.value ? draft.value.plan() : undefined));
 let controller: AbortController | undefined;
 let generation = 0;
-watch(loading, () => emit("busy", loading.value), { flush: "sync" });
+watch([loading, exportBusy], () => emit("busy", loading.value || exportBusy.value), { flush: "sync" });
+watch(
+    [state, pending],
+    () => {
+        collectionReviewed.value = false;
+    },
+    { flush: "sync" },
+);
 watch(
     [state, pending],
     () =>
@@ -198,6 +217,13 @@ function close() {
     }
     emit("requestDiscard", "close the RAM Mixes draft", () => emit("close"));
 }
+function commitCollection() {
+    if (disabled.value || pending.value || !plan.value || !collectionReviewed.value) {
+        errorMessage.value = "Resolve pending Mixes text, review the complete collection plan and wait for idle state.";
+        return;
+    }
+    emit("commit", { plan: plan.value });
+}
 </script>
 
 <template>
@@ -333,6 +359,50 @@ function close() {
                     </tbody>
                 </table>
             </div>
+            <MixExportPanel
+                v-if="plan && !collectionMode"
+                :workspace="workspace"
+                :file="file"
+                :profile-id="profileId"
+                :plan="plan"
+                :revision="state.revision"
+                :pending="pending"
+                :busy="disabled"
+                @busy="exportBusy = $event"
+            />
+            <section v-else-if="plan" aria-label="Mixes collection commit" class="space-y-2">
+                <p>
+                    Commit every final Mixes change to this collection model in RAM, preserving earlier collection
+                    commands and all other members.
+                </p>
+                <table aria-label="Complete Mixes collection plan" class="w-full text-left text-sm">
+                    <thead>
+                        <tr>
+                            <th scope="col">Native path</th>
+                            <th scope="col">Final applied value</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="edit in plan.edits" :key="JSON.stringify(edit.path)">
+                            <th scope="row">{{ JSON.stringify(edit.path) }}</th>
+                            <td>{{ edit.value }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <label class="block"
+                    ><input
+                        id="collection-mixes-reviewed"
+                        v-model="collectionReviewed"
+                        type="checkbox"
+                        :disabled="disabled || pending"
+                    />
+                    I reviewed the complete Mixes plan for this collection model and unchanged channels/order,
+                    trim/timing/curves, names/notes/RF data.</label
+                >
+                <UButton :disabled="disabled || pending || !collectionReviewed" @click="commitCollection"
+                    >Apply reviewed Mixes to collection</UButton
+                >
+            </section>
         </template>
         <p role="status" aria-live="polite">{{ status }}</p>
         <p v-if="errorMessage" role="alert" class="text-error">{{ errorMessage }}</p>

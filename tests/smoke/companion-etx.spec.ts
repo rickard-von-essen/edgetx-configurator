@@ -4,6 +4,8 @@ import { zipSync, unzipSync } from "fflate";
 import { createInputLineDraft } from "../../src/features/models/modelInputLines";
 import { createInputCurveDraft } from "../../src/features/models/modelInputCurves";
 import { createInputInsertionDraft } from "../../src/features/models/modelInputInsertion";
+import { createMixDraft } from "../../src/features/models/modelMixes";
+import { createMixWorkbench } from "../../src/features/models/modelMixWorkbench";
 
 const original = readFileSync(new URL("../fixtures/pocket-2.12.4/companion/pocket.etx", import.meta.url));
 const baseline = unzipSync(original);
@@ -20,6 +22,109 @@ function captured() {
         "EMPTY/": new Uint8Array(),
     };
 }
+
+test("exports complete workbench and empty deletion plans from a genuine ETX while preserving every other member", async ({
+    page,
+}) => {
+    const members = captured();
+    const input = Buffer.from(zipSync(members, { level: 6 }));
+    const profileId = "pocket-elrs-2.12.4";
+    await page.goto("/");
+    await page
+        .getByLabel("Open Companion .etx document")
+        .setInputFiles({ name: "workbench.etx", mimeType: "application/zip", buffer: input });
+    await page.getByRole("button", { name: "Models", exact: true }).click();
+    await page.getByLabel("Model format context").selectOption(profileId);
+    await page.getByRole("button", { name: "Inspect model file MODELS/model07.yml" }).click();
+    await page.getByRole("button", { name: "Start RAM Mixes workbench", exact: true }).click();
+    async function output() {
+        await page.getByRole("checkbox", { name: /I reviewed the complete Mixes workbench plan/ }).check();
+        await page.getByRole("checkbox", { name: /I will save Mixes workbench output/ }).check();
+        await page.getByRole("button", { name: "Prepare Mixes workbench output", exact: true }).click();
+        const [download] = await Promise.all([
+            page.waitForEvent("download"),
+            page.getByRole("button", { name: "Download Mixes workbench output", exact: true }).click(),
+        ]);
+        const path = await download.path();
+        if (!path) throw new Error("Missing complete workbench archive");
+        expect(download.suggestedFilename()).toBe("workbench.etx");
+        return readFileSync(path);
+    }
+    expect(await output()).toEqual(input);
+    await page.getByLabel("Captured Mixes line", { exact: true }).selectOption("0");
+    await page.getByLabel("Mixes workbench command", { exact: true }).selectOption("trim");
+    await page.getByLabel("New trim setting", { exact: true }).selectOption("1");
+    await page.locator("#mix-workbench-reviewed").check();
+    await page.getByRole("button", { name: "Apply reviewed Mixes RAM command", exact: true }).click();
+    await expect(page.getByLabel("Prepared Mixes workbench output")).toHaveCount(0);
+    const expected = createMixWorkbench(members["MODELS/model07.yml"]!, { profileId });
+    expected.setTrim(0, 1);
+    let result = unzipSync(await output());
+    expect(Buffer.from(result["MODELS/model07.yml"]!)).toEqual(Buffer.from(expected.draftBytes()));
+    for (const row of expected.state().rows) {
+        await page.getByLabel("Captured Mixes line", { exact: true }).selectOption(String(row.id));
+        await page.getByLabel("Mixes workbench command", { exact: true }).selectOption("delete");
+        await page.locator("#mix-workbench-reviewed").check();
+        await page.getByRole("button", { name: "Apply reviewed Mixes RAM command", exact: true }).click();
+        expected.remove(row.id);
+    }
+    result = unzipSync(await output());
+    expect(Buffer.from(result["MODELS/model07.yml"]!)).toEqual(Buffer.from(expected.draftBytes()));
+    for (const [path, bytes] of Object.entries(members))
+        if (path !== "MODELS/model07.yml") expect(Buffer.from(result[path]!)).toEqual(Buffer.from(bytes));
+    await expect(page.getByLabel("Mixes workbench state")).toContainText("0/64 lines");
+    await expect(page.getByLabel("Mixes workbench state")).toContainText("Unsaved");
+});
+
+test("downloads exact genuine Mixes archive no-op and complete source-bound field changes with every other member retained", async ({
+    page,
+}) => {
+    const members = captured();
+    const input = Buffer.from(zipSync(members, { level: 6 }));
+    const profileId = "pocket-elrs-2.12.4";
+    await page.goto("/");
+    await page
+        .getByLabel("Open Companion .etx document")
+        .setInputFiles({ name: "mixes.etx", mimeType: "application/zip", buffer: input });
+    await page.getByRole("button", { name: "Models", exact: true }).click();
+    await page.getByLabel("Model format context").selectOption(profileId);
+    await page.getByRole("button", { name: "Inspect model file MODELS/model07.yml" }).click();
+    await page.getByRole("button", { name: "Start RAM-only Mixes draft", exact: true }).click();
+    async function output() {
+        await page.getByRole("checkbox", { name: /I reviewed the complete Mixes plan/ }).check();
+        await page.getByRole("checkbox", { name: /I will save Mixes output/ }).check();
+        await page.getByRole("button", { name: "Prepare Mixes output", exact: true }).click();
+        const [download] = await Promise.all([
+            page.waitForEvent("download"),
+            page.getByRole("button", { name: "Download Mixes output", exact: true }).click(),
+        ]);
+        const path = await download.path();
+        if (!path) throw new Error("Missing source-bound Mixes archive");
+        expect(download.suggestedFilename()).toBe("mixes.etx");
+        return readFileSync(path);
+    }
+    expect(await output()).toEqual(input);
+    await page.getByLabel("Captured line for RAM Mixes edit", { exact: true }).selectOption("0");
+    await page.getByLabel("Mix weight (-500..500 percent or native source)", { exact: true }).fill("75");
+    await expect(page.getByLabel("Prepared Mixes output")).toHaveCount(0);
+    await page.getByRole("button", { name: "Apply pending Mixes fields to RAM", exact: true }).click();
+    await page.getByLabel("Captured line for RAM Mixes edit", { exact: true }).selectOption("1");
+    await page.getByLabel("Mix multiplex (native enum)", { exact: true }).selectOption("MUL");
+    await page.getByRole("button", { name: "Apply pending Mixes fields to RAM", exact: true }).click();
+    const expected = createMixDraft(members["MODELS/model07.yml"]!, { profileId });
+    expected.apply([
+        { path: ["mixData", 0, "weight"], value: 75 },
+        { path: ["mixData", 1, "mltpx"], value: "MUL" },
+    ]);
+    const result = unzipSync(await output());
+    expect(Buffer.from(result["MODELS/model07.yml"]!)).toEqual(Buffer.from(expected.draftBytes()));
+    for (const [path, bytes] of Object.entries(members))
+        if (path !== "MODELS/model07.yml") expect(Buffer.from(result[path]!)).toEqual(Buffer.from(bytes));
+    await expect(page.getByLabel("Mixes draft state")).toContainText("Unsaved");
+    await page.getByRole("button", { name: "Undo Mixes edit", exact: true }).click();
+    await expect(page.getByLabel("Prepared Mixes output")).toHaveCount(0);
+    await page.getByRole("button", { name: "Redo Mixes edit", exact: true }).click();
+});
 
 test("downloads exact genuine insertion archive no-op and all reviewed insertions with other members retained", async ({
     page,

@@ -12,6 +12,8 @@ import {
     prepareInputLineEtxExport,
     prepareInputCurveEtxExport,
     prepareInputInsertionEtxExport,
+    prepareMixEtxExport,
+    prepareMixWorkbenchEtxExport,
     qualifyEtx,
 } from "../../src/features/companion/document";
 import { createInputLineDraft } from "../../src/features/models/modelInputLines";
@@ -22,6 +24,8 @@ import { readBlobBytes } from "../../src/services/storage/snapshot";
 import { POCKET_2_12_4 } from "../../src/domain/edgetx/profile";
 import type { RawWorkspace } from "../../src/features/workspaces/workspace";
 import { createModelDraft } from "../../src/features/models/modelDraft";
+import { createMixDraft } from "../../src/features/models/modelMixes";
+import { createMixWorkbench } from "../../src/features/models/modelMixWorkbench";
 
 beforeEach(() => vi.stubGlobal("crypto", webcrypto));
 afterEach(() => {
@@ -71,6 +75,80 @@ function model(workspace: RawWorkspace) {
     if (file?.kind !== "file") throw new Error("Missing test model");
     return file;
 }
+
+describe("source-bound existing Mixes Companion output", () => {
+    it.each([0, 6] as const)(
+        "preserves genuine level %s archives and all unowned members for complete workbench and empty deletion plans",
+        async (level) => {
+            const workspace = await document({}, level);
+            const file = model(workspace);
+            const original = await bytes(file.data!);
+            const draft = createMixWorkbench(original, { profileId });
+            const noOp = await prepareMixWorkbenchEtxExport(workspace, file, { profileId, plan: draft.plan() });
+            equalBytes(await bytes(noOp.blob), await bytes(originalEtx(workspace).original));
+            draft.setTiming(0, "speed", { precision: 1, up: 1, down: 250 });
+            draft.duplicate(0);
+            draft.assign(4, 31, "move");
+            for (const empty of [false, true]) {
+                if (empty) for (const row of draft.state().rows) draft.remove(row.id);
+                const output = await prepareMixWorkbenchEtxExport(workspace, file, { profileId, plan: draft.plan() });
+                const members = unzipSync(await bytes(output.blob));
+                equalBytes(members[file.path]!, draft.draftBytes());
+                for (const [path, data] of Object.entries(files()))
+                    if (path !== file.path) equalBytes(members[path]!, data);
+            }
+            await expect(
+                prepareMixWorkbenchEtxExport({ ...workspace }, file, { profileId, plan: draft.plan() }),
+            ).rejects.toThrow("flags");
+            await expect(
+                prepareMixWorkbenchEtxExport(workspace, { ...file }, { profileId, plan: draft.plan() }),
+            ).rejects.toThrow("belong");
+            const abort = new AbortController();
+            abort.abort();
+            await expect(
+                prepareMixWorkbenchEtxExport(workspace, file, { profileId, plan: draft.plan(), signal: abort.signal }),
+            ).rejects.toThrow("cancelled");
+            equalBytes(await bytes(file.data!), original);
+        },
+    );
+    it.each([0, 6] as const)(
+        "retains exact level %s no-op and every unedited member while reconstructing complete Mixes",
+        async (level) => {
+            const workspace = await document({}, level);
+            const file = model(workspace);
+            const original = await bytes(file.data!);
+            const mixes = createMixDraft(original, { profileId });
+            const noOp = await prepareMixEtxExport(workspace, file, { profileId, plan: mixes.plan() });
+            expect(noOp.blob).toBe(originalEtx(workspace).original);
+            mixes.apply([
+                { path: ["mixData", 0, "weight"], value: 75 },
+                { path: ["mixData", 1, "mltpx"], value: "MUL" },
+            ]);
+            const output = await prepareMixEtxExport(workspace, file, { profileId, plan: mixes.plan() });
+            const members = unzipSync(await bytes(output.blob));
+            equalBytes(members[file.path]!, mixes.draftBytes());
+            for (const [path, data] of Object.entries(files()))
+                if (path !== file.path) equalBytes(members[path]!, data);
+            equalBytes(await bytes(file.data!), original);
+            await expect(
+                prepareMixEtxExport({ ...workspace }, file, { profileId, plan: mixes.plan() }),
+            ).rejects.toThrow("verified");
+            await expect(
+                prepareMixEtxExport(workspace, { ...file }, { profileId, plan: mixes.plan() }),
+            ).rejects.toThrow("belong");
+            const stale = mixes.plan();
+            stale.originalBytes[0] = 0;
+            await expect(prepareMixEtxExport(workspace, file, { profileId, plan: stale })).rejects.toThrow(
+                "exact captured original",
+            );
+            const abort = new AbortController();
+            abort.abort();
+            await expect(
+                prepareMixEtxExport(workspace, file, { profileId, plan: mixes.plan(), signal: abort.signal }),
+            ).rejects.toMatchObject({ kind: "cancelled" });
+        },
+    );
+});
 
 describe("bounded native Companion ZIP32", () => {
     it.each([0, 6] as const)("verifies stored/deflate level %s, opaque bytes and empty directories", async (level) => {
