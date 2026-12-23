@@ -14,6 +14,7 @@ import type { InputInsertionPlan } from "./modelInputInsertion";
 import ModelMixesPanel from "./ModelMixesPanel.vue";
 import type { MixPlan } from "./modelMixes";
 import ModelMixWorkbenchPanel from "./ModelMixWorkbenchPanel.vue";
+import ModelOutputsWorkbenchPanel from "./ModelOutputsWorkbenchPanel.vue";
 import type { MixWorkbenchPlan } from "./modelMixWorkbench";
 import ModelNotesEditor from "./ModelNotesEditor.vue";
 import type { DraftGuardState } from "./modelDraft";
@@ -35,9 +36,9 @@ const draft = shallowRef<ModelLifecycle>();
 const state = shallowRef<LifecycleState>();
 const selectedId = ref<number>();
 const editorId = ref<number>();
-const editorMode = ref<"scalar" | "input-lines" | "input-curves" | "input-insertions" | "mixes" | "mix-workbench">(
-    "scalar",
-);
+const editorMode = ref<
+    "scalar" | "input-lines" | "input-curves" | "input-insertions" | "mixes" | "mix-workbench" | "outputs"
+>("scalar");
 const leafGuard = shallowRef<DraftGuardState>();
 const leafBusy = ref(false);
 const operationNotesBusy = ref(false);
@@ -192,6 +193,7 @@ function changeProfile(event: Event) {
     if (!(event.target instanceof HTMLSelectElement) || disabled.value) return;
     const next = event.target.value;
     event.target.value = profileId.value;
+    if (next === profileId.value) return;
     const action = () => {
         discardAll();
         profileId.value = next;
@@ -223,6 +225,7 @@ function discardAll() {
     discardOperation();
 }
 function selectModel(id: number) {
+    if (id === selectedId.value) return;
     guarded("change collection model", () => {
         closeEditor();
         discardOperation();
@@ -280,7 +283,7 @@ async function runCommand(
     action: (engine: ModelLifecycle, signal: AbortSignal) => Promise<boolean>,
     closeLeaf = false,
 ) {
-    if (!draft.value || disabled.value) return;
+    if (!draft.value || disabled.value || (editorId.value !== undefined && editorMode.value === "outputs")) return;
     const current = ++generation;
     const abort = new AbortController();
     controller = abort;
@@ -490,69 +493,83 @@ async function download() {
                 >
                 <UButton
                     :disabled="disabled"
-                    @click="emit('requestDiscard', 'reset the collection and all unapplied text', discardAll)"
+                    @click="
+                        !disabled && emit('requestDiscard', 'reset the collection and all unapplied text', discardAll)
+                    "
                     >Reset collection to original</UButton
                 >
-                <UButton
-                    :disabled="disabled || !selected || Boolean(operation)"
-                    @click="
-                        guarded('open collection model editor', () => {
-                            editorId = selectedId;
-                            editorMode = 'scalar';
-                        })
-                    "
-                    >Edit selected collection model</UButton
-                >
-                <UButton
-                    :disabled="disabled || !selected || Boolean(operation)"
-                    @click="
-                        guarded('open collection Inputs line editor', () => {
-                            editorId = selectedId;
-                            editorMode = 'input-lines';
-                        })
-                    "
-                    >Edit selected collection Inputs lines</UButton
-                >
-                <UButton
-                    :disabled="disabled || !selected || Boolean(operation)"
-                    @click="
-                        guarded('open collection Inputs curve editor', () => {
-                            editorId = selectedId;
-                            editorMode = 'input-curves';
-                        })
-                    "
-                    >Edit selected collection Inputs curves</UButton
-                >
-                <UButton
-                    :disabled="disabled || !selected || Boolean(operation)"
-                    @click="
-                        guarded('open collection Inputs insertion editor', () => {
-                            editorId = selectedId;
-                            editorMode = 'input-insertions';
-                        })
-                    "
-                    >Insert lines in selected collection Inputs</UButton
-                >
-                <UButton
-                    :disabled="disabled || !selected || Boolean(operation)"
-                    @click="
-                        guarded('open collection Mixes editor', () => {
-                            editorId = selectedId;
-                            editorMode = 'mixes';
-                        })
-                    "
-                    >Edit selected collection Mixes</UButton
-                >
-                <UButton
-                    :disabled="disabled || !selected || Boolean(operation)"
-                    @click="
-                        guarded('open collection Mixes workbench', () => {
-                            editorId = selectedId;
-                            editorMode = 'mix-workbench';
-                        })
-                    "
-                    >Edit selected collection Mixes workbench</UButton
-                >
+                <template v-if="editorMode !== 'outputs'">
+                    <UButton
+                        :disabled="disabled || !selected || Boolean(operation)"
+                        @click="
+                            guarded('open collection model editor', () => {
+                                editorId = selectedId;
+                                editorMode = 'scalar';
+                            })
+                        "
+                        >Edit selected collection model</UButton
+                    >
+                    <UButton
+                        :disabled="disabled || !selected || Boolean(operation)"
+                        @click="
+                            guarded('open collection Inputs line editor', () => {
+                                editorId = selectedId;
+                                editorMode = 'input-lines';
+                            })
+                        "
+                        >Edit selected collection Inputs lines</UButton
+                    >
+                    <UButton
+                        :disabled="disabled || !selected || Boolean(operation)"
+                        @click="
+                            guarded('open collection Inputs curve editor', () => {
+                                editorId = selectedId;
+                                editorMode = 'input-curves';
+                            })
+                        "
+                        >Edit selected collection Inputs curves</UButton
+                    >
+                    <UButton
+                        :disabled="disabled || !selected || Boolean(operation)"
+                        @click="
+                            guarded('open collection Inputs insertion editor', () => {
+                                editorId = selectedId;
+                                editorMode = 'input-insertions';
+                            })
+                        "
+                        >Insert lines in selected collection Inputs</UButton
+                    >
+                    <UButton
+                        :disabled="disabled || !selected || Boolean(operation)"
+                        @click="
+                            guarded('open collection Mixes editor', () => {
+                                editorId = selectedId;
+                                editorMode = 'mixes';
+                            })
+                        "
+                        >Edit selected collection Mixes</UButton
+                    >
+                    <UButton
+                        :disabled="disabled || !selected || Boolean(operation)"
+                        @click="
+                            guarded('open collection Mixes workbench', () => {
+                                editorId = selectedId;
+                                editorMode = 'mix-workbench';
+                            })
+                        "
+                        >Edit selected collection Mixes workbench</UButton
+                    >
+                    <UButton
+                        :disabled="disabled || !selected || Boolean(operation)"
+                        @click="
+                            guarded('open collection Outputs RAM', () => {
+                                editorId = selectedId;
+                                editorMode = 'outputs';
+                            })
+                        "
+                        >Edit selected collection Outputs RAM</UButton
+                    >
+                </template>
             </div>
             <p>
                 {{ state.undoSteps }} undo / {{ state.redoSteps }} redo; at most 100 steps.
@@ -641,6 +658,19 @@ async function download() {
                 @close="closeEditor"
                 @request-discard="(label, action) => guarded(label, action)"
                 @commit="commitMixWorkbench"
+            />
+            <ModelOutputsWorkbenchPanel
+                v-else-if="editor && editorMode === 'outputs'"
+                :key="editor.id"
+                :workspace="state.workspace"
+                :file="editor.file"
+                :profile-id="profileId || undefined"
+                :busy="disabled"
+                collection-mode
+                @guard="leafGuard = $event"
+                @busy="leafBusy = $event"
+                @close="closeEditor"
+                @request-discard="(label, action) => guarded(label, action)"
             />
             <section v-else aria-label="Collection operation" class="space-y-2">
                 <label for="lifecycle-operation" class="block">Lifecycle command</label>
@@ -768,7 +798,7 @@ async function download() {
             <ul aria-label="Collection RF and notes warnings">
                 <li v-for="warning in state.warnings" :key="warning">{{ warning }}</li>
             </ul>
-            <section aria-label="Collection native export" class="space-y-2">
+            <section v-if="editorMode !== 'outputs'" aria-label="Collection native export" class="space-y-2">
                 <h5 class="font-semibold">Reviewed native collection export</h5>
                 <p>
                     Changed model membership/name/timers/qualified Inputs and optional notes are rebuilt from immutable

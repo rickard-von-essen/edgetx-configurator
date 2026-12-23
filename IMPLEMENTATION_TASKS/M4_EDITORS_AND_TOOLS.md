@@ -594,6 +594,48 @@ complete firmware simulation. [S4, S9]
 
 **Priority:** P2. **Depends on:** C01, C03.
 
+**Source-qualified RAM prerequisite implemented:** Independent Companion and
+Pocket-radio oracles at def35ad establish sparse `limitData` indices0..31,
+eight scalar fields, shifted endpoint percentages, fixed subtrim/absolute-center
+scales, four-byte names and explicit source-qualified omitted-row materialization.
+The typed contract keeps generic NativeEdit ownership unchanged and rejects
+unsupported/incomplete/flow/null/GVar/nonzero-curve contexts rather than
+normalizing them. Distinct channel changes and the global Extended flag form
+one reviewed atomic command; disabling rejects missing explicit corrections
+instead of clamping unrelated channels. This deliberately stronger policy
+differs from Pocket's flag-only toggle and Companion clamping. No invented
+subtrim-between-endpoints constraint is imposed.
+
+Exclusive RAM UI, bounded exact undo/redo/reset, source-bound complete-plan
+projection, root/collection-leaf discard guards and independent test-only
+qualification tooling are implemented. Complete plans include every final
+changed/materialized row and global flag, not retained command labels.
+The new `outputs:fixtures` / `outputs:compare` commands prepare/read exact named
+whole-model cases; final generation follows browser cleanup. No generic empty
+Output or metadata-normalization exception is authorized.
+
+Genuine Companion models without a final newline use a qualified root-entry
+boundary for explicit insertion; original tail bytes/comments/EOF remain exact.
+The 16 new test-only cases are persisted after browser cleanup. Focused tests
+pass141; affected Chromium/Firefox/WebKit workflows pass101 with four existing
+unsupported skips, including all12Outputs cases. Types/build and full lint/
+formatting checks pass.
+No significant correctness issues were found in the scoped read-only review.
+
+**Actual qualification complete for the RAM prerequisite:** The operator
+confirmed all16Pocket Companion2.12.4 opening/display checks. All16actual
+reexports now match after two operator-corrected filenames: eight native cases
+through their complete pinned Companion counterparts and eight Companion cases
+strictly. No private scans/renames/substitutions or general normalization
+exception was introduced.
+
+**Source-bound integration remains pending:** Separate Outputs native/genuine
+ETX output and reversible current-model collection commits must reconstruct the
+complete exact-source plan and pass their own integration tests before ownership.
+Synthetic cases/source certificates alone are not actual proof or completed C04.
+Nonzero custom curve contexts and GVar editing remain unqualified; C05 objects,
+simulation, tuning/calibration, source/radio writes and hardware release stay closed.
+
 **Work:** Edit names, limits, direction, subtrim, curves, centers and supported
 extended-limit behavior with visible units and constraints.
 

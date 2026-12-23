@@ -137,6 +137,13 @@ include required system libraries. Chromium-only checks remain available with
 | Generate 26 remaining test-only Mixes cases         | `npm run mixes:workbench:fixtures`                                                                                       |
 | Compare remaining named Mixes reexports (data only) | `npm run mixes:workbench:compare -- "/absolute/path/to/private-exports"`                                                 |
 | Remaining Mixes verification tooling tests          | `npm test -- tests/unit/ModelMixWorkbenchVerificationCli.test.ts`                                                        |
+| Outputs RAM domain and UI tests                     | `npm test -- tests/unit/ModelOutputs.test.ts tests/unit/ModelOutputsUi.test.ts`                                          |
+| Single Outputs domain test file                     | `npm test -- tests/unit/ModelOutputs.test.ts`                                                                            |
+| Outputs RAM browser workflow                        | `npm run test:smoke -- tests/smoke/outputs.spec.ts --workers=1`                                                          |
+| Generate test-only Outputs qualification cases      | `npm run outputs:fixtures`                                                                                               |
+| Compare named Outputs reexports (data only)         | `npm run outputs:compare -- "/absolute/path/to/private-exports"`                                                         |
+| Outputs verification tooling tests                  | `npm test -- tests/unit/ModelOutputsVerificationCli.test.ts`                                                             |
+| Single complete Outputs comparison test             | `npm test -- tests/unit/ModelOutputsVerificationCli.test.ts -t "compares every complete model"`                          |
 | Existing Inputs RAM domain and UI tests             | `npm test -- tests/unit/ModelInputs.test.ts tests/unit/ModelInputsUi.test.ts`                                            |
 | Generate test-only Inputs qualification candidates  | `npm run inputs:fixtures`                                                                                                |
 | Compare named private Inputs reexports (data only)  | `npm run inputs:compare -- "/absolute/path/to/private-exports"`                                                          |
@@ -2396,6 +2403,157 @@ npm test -- tests/unit/ModelMixWorkbenchQualification.test.ts
 npm test -- tests/unit/ModelMixExport.test.ts tests/unit/MixExportUi.test.ts
 npm test -- tests/unit/ModelLifecycle.test.ts -t "commits complete workbench origins"
 npm run test:smoke -- tests/smoke/mixes.spec.ts --workers=1
+```
+
+### Source-certified Outputs RAM preparation (C04)
+
+C04 adds a separate **Outputs RAM** workbench for the existing Pocket ELRS /
+EdgeTX 2.12.4 format context. It does not identify a radio or qualify hardware.
+Choose a channel explicitly; selecting an omitted channel does not insert it.
+Existing editable rows require a canonical ascending sparse block `limitData`
+mapping with native keys **0..31 (CH1..CH32)** and all eight captured scalar
+fields. Sequences, flow/null containers, incomplete rows, missing/invalid root
+`extendedLimits`, GVar-valued limits/subtrim and unsupported names/curve contexts
+remain read-only rather than being repaired or normalized.
+
+An omitted container or channel may be **explicitly materialized in RAM** with
+a reviewed complete default record. These defaults are pinned to the native
+YAML loader's zero-initialization, not inferred from missing fixture data:
+minimum -100%, maximum +100%, subtrim 0%, center 1500 us, normal direction,
+default subtrim mode, empty name and no curve. Other omitted channels remain
+omitted. This is a structural command, never an automatic side effect of
+selection or an export permission. Sources without a final newline, including
+the genuine curated Companion model, use a qualified root-entry insertion
+boundary: the original last scalar, comments and missing EOF newline remain
+unchanged instead of being repaired.
+
+The native and Companion source oracles are independently pinned to
+`def35ad324896b45d6607d4778536b1bc5360d20`. Endpoint YAML values are shifted
+integers, not percentages:
+
+| Field       | Display from native YAML integer `n` | Normal native range | Extended native range |
+| ----------- | ------------------------------------ | ------------------- | --------------------- |
+| `min`       | `(n - 1000) / 10 %`                  | 0..1000             | -500..1000            |
+| `max`       | `(n + 1000) / 10 %`                  | -1000..0            | -1000..500            |
+| `offset`    | Subtrim `n / 10 %`                   | -1000..1000         | Unchanged             |
+| `ppmCenter` | Absolute center `1500 + n` us        | -500..500           | Unchanged             |
+
+Percent entry must be on the exact **0.1%** grid; center entry uses whole
+microseconds. Finer values, exponents, overflow and unsupported grammar are
+rejected, never silently rounded. Alternative relative PPM-us displays are
+not an editing oracle or the absolute center field.
+`revert` uses 0 normal / 1 inverted; `symetrical` is the exact serialized
+spelling of **Linear Subtrim** and uses 0/1. Names are at most four ASCII bytes
+from letters, digits, spaces and `_-,.`; no truncation or Unicode sanitization.
+Curve references are signed integers, not Input/Mix curve objects. This initial
+checkpoint admits None (`0`) only; nonzero/custom/GVar contexts remain
+unqualified, and no C05 curve objects are created.
+
+Stage explicit per-channel changes and any model-global Extended change, review
+the complete proposed command, then apply it atomically to RAM. Disabling
+Extended rejects remaining out-of-normal or unknowable endpoints unless every
+needed correction is explicitly included in the reviewed final command.
+**Never silently clamp unrelated channels.** This deliberately stronger
+application policy differs from Pocket's flag-only toggle and Companion's
+numeric clamping. There is no invented constraint requiring subtrim to lie
+between the stored endpoints: narrow travel with a larger subtrim is allowed,
+as are both endpoints at zero; center is independent.
+
+Immutable originals and exact scalar/block fragments preserve comments, line
+endings, unknown data and unrelated channels. Bounded undo/redo retains 100
+steps; rejected commands and byte-identical no-ops preserve redo. Reset restores
+the exact original bytes. Pending text and staged commands participate in
+model/profile/view/source/close/unload guards and must be applied or explicitly
+discarded before history movement. In **Model lifecycle**, choose **Edit selected
+collection Outputs RAM** to inspect the current model's exact bytes.
+Discarding that leaf workbench retains earlier collection frames.
+
+The complete source-bound plan includes every final changed or materialized row
+and any changed global Extended flag, not just retained command labels. A fresh
+independent `project(plan)` must reproduce the **entire** RAM model after bounded
+history, undo/redo/reset and reversion. Defensive original bytes, profile,
+provenance, shape and native constraints reject stale/foreign/unowned plans.
+Generic NativeEdit/scalar ownership remains unchanged.
+
+**This is C04 preparation, not a qualified writer or completed C04.** There is
+no Outputs offline download, genuine ETX writer, collection commit or source/radio
+apply. Actual named Companion 2.12.4 reexports plus separate Pocket
+opening/display confirmation are required before those boundaries can open.
+No calibration, automatic tuning, simulation or hardware release is claimed.
+
+Run `npm run outputs:fixtures` **after browser tests**, which clear
+`test-results/`. The ignored `test-results/c04-outputs/` handoff contains
+**16 test-only native YAML/minimal ETX cases** and independent expected-state review:
+eight suffixes each for `native` and `companion`.
+Fresh public native/Companion sources and independent seed fingerprints are
+checked; a separate pure projection must equal every complete RAM snapshot.
+Cases cover explicit first/last channels, names/direction/subtrim mode, normal
+limits, zero endpoints, center/subtrim boundaries, narrow travel, Extended
+boundaries and complete disable corrections. Positive seeds are nonzero:
+native serialization can omit an all-zero row, while Companion's explicit
+curve-CUSTOM-zero state can retain it. No generic empty-Output exception is used.
+
+Open the generated ETX cases **offline in Companion 2.12.4**, select the intended
+Pocket format and included model, and verify every documented channel/value/
+mode/global flag. Check percent values in the detailed Output controls, not a
+rounded radio overview. In the table, each row tuple is **name; min/max%;
+subtrim%; absolute center us; revert/symetrical**. Flags 0/1 mean normal/inverted
+and default/linear subtrim respectively; every present row has `curve: 0`.
+
+| Suffix                         | CH1                                   | CH32                                 | Extended final |
+| ------------------------------ | ------------------------------------- | ------------------------------------ | -------------- |
+| `insert-first`                 | FST1; -100.0/+100.0; +3.7; 1500; 0/0  | Omitted                              | 0              |
+| `insert-last`                  | Omitted                               | LAST; -100.0/+100.0; +0.1; 1500; 0/0 | 0              |
+| `names-direction-mode`         | DIR1; -90.1/+86.3; +3.7; 1517; 0/0    | REV.; -100.0/+100.0; +0.1; 1500; 1/1 | 0              |
+| `normal-bounds`                | C04; -100.0/+100.0; -100.0; 1000; 1/1 | LAST; -100.0/+100.0; +0.1; 1500; 0/0 | 0              |
+| `normal-zero-center-subtrim`   | C04; 0.0/0.0; +100.0; 2000; 1/1       | LAST; -100.0/+100.0; +0.1; 1500; 0/0 | 0              |
+| `narrow-travel-subtrim`        | C04; -10.0/+10.0; +20.0; 1517; 1/1    | LAST; -100.0/+100.0; +0.1; 1500; 0/0 | 0              |
+| `extended-bounds`              | C04; -150.0/+150.0; +3.7; 1517; 1/1   | LAST; -125.0/+130.0; +0.1; 1500; 0/0 | 1              |
+| `disable-extended-corrections` | C04; -100.0/+100.0; +3.7; 1517; 1/1   | LAST; -100.0/+100.0; +0.1; 1500; 0/0 | 0              |
+
+CH2..CH31 remain omitted. The last case starts with Extended enabled and the
+outward endpoint values from `extended-bounds`, then corrects **both channels
+and the flag atomically**. Subtrim +20% outside the narrow +/-10% interval is
+intentional and source-valid, not a condition to silently clamp.
+
+Each stem is `<origin>-outputs-<suffix>`: open its `.etx` and retain the exact
+`<stem>-companion-export.yml` model reexport in an explicitly
+supplied private directory outside the repository, then run
+`npm run outputs:compare -- "/absolute/path/to/private-exports"`.
+Comparison reconstructs fresh whole-model expectations, never treating mutable
+generated files or `expected.json` as authority. Private inputs are bounded
+and read-only; no directory scanning, rewriting, default normalization or
+unrelated-field ignoring is authorized. Native cases may match only their
+complete corresponding pinned Companion case, not a hybrid model.
+**Data equality alone cannot authenticate origin, confirm UI display or grant
+writer/hardware permission.** Synthetic cases remain test-only and contain
+synthetic calibration; never deploy them to a radio.
+
+The RAM checkpoint passes 141 focused domain/UI/tooling/root regression tests.
+The affected Models/Mixes/Companion/lifecycle/Outputs workflows pass in Chromium,
+Firefox and WebKit: 101 passes, including all 12 Outputs cases, and four
+existing unsupported skips. Types, build, full-repository lint and formatting
+checks pass. These checks alone do not grant Companion or writer ownership.
+
+The operator separately confirmed opening/display checks for all 16 models.
+All 16 named actual reexports now match after the operator corrected two
+filenames: eight native cases through their complete pinned Companion
+counterparts and eight Companion cases strictly. No private directory scans,
+guessed alternatives, renames, case substitutions or normalization exceptions
+were used. Actual-case and separate opening/display evidence is complete for
+this numeric/None-curve Pocket scope. The RAM prerequisite still exposes no
+Outputs offline writer or collection commit; those require separate
+source-bound integration before full C04 completion.
+
+```sh
+npm test -- tests/unit/ModelOutputs.test.ts tests/unit/ModelOutputsUi.test.ts
+npm test -- tests/unit/ModelOutputs.test.ts
+npm test -- tests/unit/ModelOutputsVerificationCli.test.ts
+npm test -- tests/unit/ModelOutputsVerificationCli.test.ts \
+  -t "generates exactly 16 full-model, complete-plan, raw RAM and minimal ETX cases"
+npm run test:smoke -- tests/smoke/outputs.spec.ts --workers=1
+npm run outputs:fixtures
+npm run outputs:compare -- "/absolute/path/to/private-exports"
 ```
 
 ### Radio preferences and separate app profiles (A01)

@@ -45,6 +45,8 @@
     "mixes:compare": "node scripts/model-mix-verification.mjs --compare",
     "mixes:workbench:fixtures": "node scripts/model-mix-workbench-verification.mjs",
     "mixes:workbench:compare": "node scripts/model-mix-workbench-verification.mjs --compare",
+    "outputs:fixtures": "node scripts/model-output-verification.mjs",
+    "outputs:compare": "node scripts/model-output-verification.mjs --compare",
     "firmware:verify": "node scripts/firmware-verification.mjs"
   },
   "dependencies": {

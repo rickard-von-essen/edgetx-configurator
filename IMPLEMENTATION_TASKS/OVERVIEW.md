@@ -169,6 +169,17 @@ frames. Pending/source/profile/plan/revision/busy/cancel/stale/root guards,
 separate output/collection reviews and prepare/download separation stay
 authoritative. C03 is complete in its qualified Pocket existing-record scope,
 not broader profiles, firmware simulation or source/radio/hardware release.
+C04 now has independent pinned Companion/Pocket Output oracles and an implemented
+RAM-only checkpoint with exclusive editing and 16 independent test-only cases.
+Canonical sparse channels, explicit qualified materialization,
+native endpoint/subtrim/center units, complete atomic Extended corrections and
+exact source-bound final plans are separate from generic scalar ownership.
+No silent clamping or invented stored subtrim-between-endpoints constraint.
+Focused tests, affected three-browser workflows and full lint/formatting pass.
+The operator confirmed all16Companion2.12.4 opening/display checks; all16actual
+reexports now match, including two operator-corrected filenames. Separate
+source-bound offline Output writers and collection integration remain pending; nonzero
+curve/GVar contexts, C05 objects and source/radio/hardware release remain closed.
 A01 provides protected speaker-volume RAM preferences and separate minimal
 app radio profiles with explicit opt-in browser retention; no settings write/export is enabled.
 U01 has an initial explicit official stable-release catalog, Pocket SD manifest

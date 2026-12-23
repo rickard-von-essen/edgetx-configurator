@@ -74,6 +74,12 @@
 | Generate 26 remaining test-only Mixes cases         | `npm run mixes:workbench:fixtures`                                                                                                        |
 | Compare remaining named Mixes reexports (data only) | `npm run mixes:workbench:compare -- "/absolute/path/to/private-exports"`                                                                  |
 | Remaining Mixes verification tooling tests          | `npm test -- tests/unit/ModelMixWorkbenchVerificationCli.test.ts`                                                                         |
+| Outputs RAM domain and UI tests                     | `npm test -- tests/unit/ModelOutputs.test.ts tests/unit/ModelOutputsUi.test.ts`                                                           |
+| Single Outputs domain test file                     | `npm test -- tests/unit/ModelOutputs.test.ts`                                                                                             |
+| Outputs RAM browser checks                          | `npm run test:smoke -- tests/smoke/outputs.spec.ts --workers=1`                                                                           |
+| Generate / compare test-only Outputs cases          | `npm run outputs:fixtures` / `npm run outputs:compare -- "/absolute/path/to/private-exports"`                                             |
+| Outputs qualification CLI tests                     | `npm test -- tests/unit/ModelOutputsVerificationCli.test.ts`                                                                              |
+| Single complete Outputs comparison test             | `npm test -- tests/unit/ModelOutputsVerificationCli.test.ts -t "compares every complete model"`                                           |
 | Empty Mixes comparison policy tests                 | `npm test -- tests/unit/ModelMixWorkbenchQualification.test.ts`                                                                           |
 | Existing Inputs draft/output domain/UI tests        | `npm test -- tests/unit/ModelInputs.test.ts tests/unit/ModelInputsUi.test.ts`                                                             |
 | Inputs native and notes-bundle export tests         | `npm test -- tests/unit/ModelNameExport.test.ts tests/unit/ModelBundle.test.ts`                                                           |
@@ -253,6 +259,38 @@ browser installation and smoke tests on pull requests and pushes to `main`.
 - Follow the backlog's data-preservation contract when implementing EdgeTX features: retain original/unknown data, distinguish `.etx` interchange from full SD backups, preserve target calibration, and qualify radio writes with pinned-format fixtures and matching hardware.
 - `tests/fixtures/pocket-2.12.4/` contains reviewed, sanitized snapshots and profile/provenance metadata. YAML snapshots are excluded from Prettier to preserve checksums, line endings and intentionally invalid cases; verify with `npm test -- tests/unit/PocketFixtures.test.ts`. Raw `tests/data/pocket-fixtures/` inputs are private and ignored; never force-add them. Fixture preparation optionally uses Python 3's standard library as documented in the corpus README.
 - `README.md` documents commands and dependency-audit limitations; follow its compatibility guidance when changing pinned tools. Keep it and these instructions synchronized with configuration changes.
+
+## Outputs RAM checkpoint
+
+- C04 `modelOutputs.ts` is a separate RAM-only source-certified engine, not generic NativeEdit, export or
+  collection ownership. Pinned def35ad Companion and Pocket radio oracles establish sparse canonical block
+  `limitData` keys 0..31, eight complete scalar fields and explicit omitted-channel materialization.
+  Materialization is a reviewed command using source-qualified zero initialization, never selection-time defaults.
+  Incomplete/flow/null/GVar/non-ASCII/nonzero-curve contexts stay opaque/read-only; preserve unknown row fields.
+- Output endpoints are biased native integers: minimum display `(min-1000)/10%`, maximum `(max+1000)/10%`;
+  normal min0..1000/max-1000..0, Extended min-500..1000/max-1000..500. Subtrim offset-1000..1000 uses
+  0.1%; ppmCenter-500..500 displays absolute 1500+offset us. Use exact decimal-grid parsing, no rounding,
+  exponent/coercion or PPM-relative-unit inference. Binary revert/symetrical and four-byte ASCII names are
+  explicit. Never invent a stored subtrim-between-endpoints constraint or conflate curve input inversion
+  f(-x) with reversal or -f(x).
+- C04 commands batch distinct selected rows and the global Extended flag atomically. Disabling Extended
+  requires the complete final numeric state and every explicitly reviewed correction; no silent clamping.
+  This is intentionally stronger than Pocket's flag-only toggle and differs from Companion clamping.
+  Complete plans bind defensive original bytes to all final existing/materialized rows plus the global flag;
+  fresh pure projection must equal every RAM byte despite bounded history, undo/redo/reset and reversion.
+  No-op/rejected commands retain redo and all unowned bytes remain exact.
+- `ModelOutputsPanel.vue` is exclusive to existing leaf editors, emits applied/pending/staged dirty state
+  and stages complete explicit commands before independent review/application. Root model/profile/view/
+  source/close/unload guards remain authoritative; handlers enforce disabled/profile/membership checks.
+  Collection leaf discard retains earlier collection frames. No Outputs download/collection commit is exposed
+  before actual named Companion 2.12.4 reexports plus separate Pocket opening/display qualification.
+- `scripts/model-output-verification.mjs` generates 16 new ignored `test-results/c04-outputs` cases only
+  after browser cleanup. Require fresh corpus/independent seed fingerprints, independent whole-model
+  expectations, separate fresh source-bound projection and exact minimal ETX members. Nonzero seeds avoid
+  native all-zero-row omission versus Companion explicit CUSTOM-zero persistence; do not add a generic
+  empty-Output exception. Comparison reconstructs authority, never regenerates or trusts mutable expected files,
+  and reads only exact named bounded regular private reexports. No scans/default normalization/ignored metadata,
+  older denied baseline refresh or source/radio/R04/curve-object/tuning/calibration release.
 
 ## Browser tooling
 

@@ -11,6 +11,7 @@ import ModelInputCurvesPanel from "./ModelInputCurvesPanel.vue";
 import ModelInputInsertionPanel from "./ModelInputInsertionPanel.vue";
 import ModelMixesPanel from "./ModelMixesPanel.vue";
 import ModelMixWorkbenchPanel from "./ModelMixWorkbenchPanel.vue";
+import ModelOutputsWorkbenchPanel from "./ModelOutputsWorkbenchPanel.vue";
 import ModelReferenceInspection from "./ModelReferenceInspection.vue";
 import ModelInputReferencesPanel from "./ModelInputReferencesPanel.vue";
 import type { DraftGuardState } from "./modelDraft";
@@ -22,7 +23,9 @@ const emit = defineEmits<{
     requestDiscard: [label: string, action: () => void];
     busy: [value: boolean];
 }>();
-const draftMode = ref<"scalar" | "input-lines" | "input-curves" | "input-insertion" | "mixes" | "mix-workbench">();
+const draftMode = ref<
+    "scalar" | "input-lines" | "input-curves" | "input-insertion" | "mixes" | "mix-workbench" | "outputs"
+>();
 const draftGuard = shallowRef<DraftGuardState>();
 const profileId = ref("");
 const catalogue = shallowRef<ModelCatalogue>();
@@ -161,8 +164,8 @@ function selectModel(id: number) {
         <p>
             Native YAML candidates in MODELS/ (or individually selected YAML files) are listed read-only. The dedicated
             Companion selector inspects native ETX members; ordinary file selection keeps archives opaque. Qualified
-            models can open separate RAM-only name/timer/Inputs/notes or existing-Mixes drafts. Originals remain
-            available in Inventory.
+            models can open separate RAM-only name/timer/Inputs/notes, existing-Mixes or Outputs drafts. Originals
+            remain available in Inventory.
         </p>
         <label for="model-profile" class="block font-medium">Model format context</label>
         <select
@@ -371,6 +374,28 @@ function selectModel(id: number) {
                 :file="detail.file"
                 :profile-id="profileId"
                 :busy="busy"
+                @guard="updateGuard"
+                @close="closeDraft"
+                @request-discard="guarded"
+                @busy="emit('busy', $event)"
+            />
+            <UButton
+                v-if="detail.role === 'model' && detail.file.data && !draftMode && !loading"
+                :disabled="busy"
+                @click="
+                    guarded('open Outputs RAM', () => {
+                        draftMode = 'outputs';
+                    })
+                "
+                >Outputs RAM</UButton
+            >
+            <ModelOutputsWorkbenchPanel
+                v-if="draftMode === 'outputs'"
+                :workspace="workspace"
+                :file="detail.file"
+                :profile-id="profileId || undefined"
+                :busy="busy"
+                :readonly="Boolean(companionIssues.length)"
                 @guard="updateGuard"
                 @close="closeDraft"
                 @request-discard="guarded"

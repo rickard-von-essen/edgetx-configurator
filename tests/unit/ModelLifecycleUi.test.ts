@@ -68,6 +68,137 @@ async function acknowledge(wrapper: VueWrapper) {
 }
 
 describe("collection lifecycle root guards and export", () => {
+    it("guards staged Outputs in an otherwise clean collection on unload and source replacement", async () => {
+        const wrapper = await widget();
+        const cleanUnload = new Event("beforeunload", { cancelable: true });
+        window.dispatchEvent(cleanUnload);
+        expect(cleanUnload.defaultPrevented).toBe(false);
+        await button(wrapper, "Edit selected collection Outputs RAM").trigger("click");
+        await vi.waitFor(() => expect(wrapper.get("#outputs-channel").attributes("disabled")).toBeUndefined());
+        await wrapper.get("#outputs-extended").setValue("1");
+        expect(wrapper.get('[data-testid="outputs-state"]').text()).toContain("Clean applied Outputs RAM");
+        expect(wrapper.get('[aria-label="Collection draft state"]').text()).toContain("Unsaved");
+        const pendingUnload = new Event("beforeunload", { cancelable: true });
+        window.dispatchEvent(pendingUnload);
+        expect(pendingUnload.defaultPrevented).toBe(true);
+        const input = wrapper.get<HTMLInputElement>("#local-file-input");
+        Object.defineProperty(input.element, "files", {
+            configurable: true,
+            value: [new File(["new source"], "opaque.bin")],
+        });
+        await input.trigger("change");
+        await button(wrapper, "Keep model draft").trigger("click");
+        expect(wrapper.get<HTMLSelectElement>("#outputs-extended").element.value).toBe("1");
+        expect(wrapper.find('[aria-label="Workspace inventory"]').exists()).toBe(false);
+        await input.trigger("change");
+        await button(wrapper, "Discard draft and continue").trigger("click");
+        await vi.waitFor(() =>
+            expect(wrapper.get('[aria-label="Workspace inventory"]').text()).toContain("opaque.bin"),
+        );
+        expect(wrapper.find("#outputs-extended").exists()).toBe(false);
+        const replacedUnload = new Event("beforeunload", { cancelable: true });
+        window.dispatchEvent(replacedUnload);
+        expect(replacedUnload.defaultPrevented).toBe(false);
+    });
+    it("keeps pending and applied Outputs exclusive, guards root changes, and discards only this current-model RAM leaf", async () => {
+        const wrapper = await widget();
+        await command(wrapper, "create", "0", "Default");
+        await wrapper.get('[aria-label="Select collection slot 7"]').trigger("click");
+        await button(wrapper, "Edit selected collection Outputs RAM").trigger("click");
+        await vi.waitFor(() => expect(wrapper.get("#outputs-channel").attributes("disabled")).toBeUndefined());
+        expect(wrapper.find("#draft-model-name").exists()).toBe(false);
+        expect(wrapper.find("#mix-line").exists()).toBe(false);
+        expect(wrapper.find('[aria-label="Collection native export"]').exists()).toBe(false);
+        expect(wrapper.get('[aria-label="Collection Outputs qualification gate"]').text()).toContain(
+            "unavailable until actual Companion",
+        );
+        await wrapper.get("#outputs-channel").setValue("31");
+        expect(wrapper.get<HTMLSelectElement>("#outputs-channel").element.value).toBe("31");
+        expect(wrapper.get("#outputs-materialize").attributes("disabled")).toBeUndefined();
+        await wrapper.get("#outputs-materialize").trigger("click");
+        expect(wrapper.get('[data-testid="outputs-batch-review"]').text()).toContain("CH32");
+        expect(wrapper.findComponent({ name: "ModelOutputsPanel" }).emitted("dirty")?.at(-1)?.[0]).toBe(true);
+        expect(wrapper.get('[aria-label="Collection draft state"]').text()).toContain("Unsaved");
+        const unload = new Event("beforeunload", { cancelable: true });
+        window.dispatchEvent(unload);
+        expect(unload.defaultPrevented).toBe(true);
+        await wrapper.get('[aria-label="Select collection slot 0"]').trigger("click");
+        await button(wrapper, "Keep model draft").trigger("click");
+        expect(wrapper.get<HTMLSelectElement>("#outputs-channel").element.value).toBe("31");
+        await wrapper.get("#lifecycle-profile").setValue("");
+        await button(wrapper, "Keep model draft").trigger("click");
+        expect(wrapper.get<HTMLSelectElement>("#lifecycle-profile").element.value).toBe("pocket-elrs-2.12.4");
+        await wrapper.get("#outputs-reviewed").setValue(true);
+        await wrapper.get("#outputs-apply").trigger("click");
+        expect(wrapper.get('[data-testid="outputs-state"]').text()).toContain("Unsaved");
+        await button(wrapper, "Inventory").trigger("click");
+        await button(wrapper, "Keep model draft").trigger("click");
+        await button(wrapper, "Close workspace").trigger("click");
+        await button(wrapper, "Keep model draft").trigger("click");
+        await button(wrapper, "Close Outputs RAM").trigger("click");
+        await button(wrapper, "Discard draft and continue").trigger("click");
+        expect(wrapper.find("#outputs-channel").exists()).toBe(false);
+        expect(wrapper.get('[aria-label="Collection models"]').text()).toContain("Default");
+        expect(wrapper.get('[aria-label="Collection draft state"]').text()).toContain("Unsaved");
+        await button(wrapper, "Undo collection command").trigger("click");
+        expect(wrapper.get('[aria-label="Collection models"]').text()).not.toContain("Default");
+        await button(wrapper, "Redo collection command").trigger("click");
+        await wrapper.get('[aria-label="Select collection slot 7"]').trigger("click");
+        await button(wrapper, "Edit selected collection Outputs RAM").trigger("click");
+        await vi.waitFor(() => expect(wrapper.get("#outputs-channel").attributes("disabled")).toBeUndefined());
+        expect(
+            Array.from(wrapper.findComponent({ name: "ModelOutputsPanel" }).props("document").originalBytes()),
+        ).toEqual(Array.from(baseline["MODELS/model07.yml"]!));
+        expect(wrapper.get('[data-testid="outputs-state"]').text()).toContain("Clean");
+        await wrapper.get("#outputs-channel").setValue("31");
+        expect(wrapper.get("#outputs-materialize").attributes("disabled")).toBeUndefined();
+        expect(wrapper.get('[aria-label="Collection models"]').text()).toContain("Default");
+    });
+    it("inspects the exact current collection model instead of the captured baseline and never commits Outputs", async () => {
+        const wrapper = await widget();
+        await command(wrapper, "create", "0", "Current");
+        await wrapper.get('[aria-label="Select collection slot 0"]').trigger("click");
+        await button(wrapper, "Edit selected collection Outputs RAM").trigger("click");
+        await vi.waitFor(() => expect(wrapper.get("#outputs-channel").attributes("disabled")).toBeUndefined());
+        const document = wrapper.findComponent({ name: "ModelOutputsPanel" }).props("document");
+        expect(document.scalarText(["header", "name"])).toBe("Current");
+        expect(wrapper.get('[aria-label="Selected model Outputs RAM"]').text()).toContain("MODELS/model00.yml");
+        const root = wrapper.findComponent({ name: "ModelLifecyclePanel" });
+        await (
+            root.vm as unknown as {
+                commitModel(value: {
+                    name: string;
+                    edits: readonly { path: readonly (string | number)[]; value: string }[];
+                    notes: undefined;
+                }): Promise<void>;
+            }
+        ).commitModel({
+            name: "Forbidden",
+            edits: [{ path: ["header", "name"], value: "Forbidden" }],
+            notes: undefined,
+        });
+        expect(wrapper.find("#outputs-channel").exists()).toBe(true);
+        expect(wrapper.get('[aria-label="Collection models"]').text()).toContain("Current");
+        expect(wrapper.get('[aria-label="Collection models"]').text()).not.toContain("Forbidden");
+        await wrapper.get("#outputs-channel").setValue("0");
+        await wrapper.get("#outputs-materialize").trigger("click");
+        expect(wrapper.get('[data-testid="outputs-batch-review"]').text()).toContain("CH1");
+        await wrapper.get("#outputs-reviewed").setValue(true);
+        await wrapper.get("#outputs-apply").trigger("click");
+        expect(wrapper.find('[aria-label="Collection native export"]').exists()).toBe(false);
+        expect(wrapper.text()).not.toContain("Apply reviewed Outputs to collection");
+        await button(wrapper, "Close Outputs RAM").trigger("click");
+        await button(wrapper, "Discard draft and continue").trigger("click");
+        await button(wrapper, "Edit selected collection Outputs RAM").trigger("click");
+        await vi.waitFor(() => expect(wrapper.get("#outputs-channel").attributes("disabled")).toBeUndefined());
+        expect(
+            Array.from(wrapper.findComponent({ name: "ModelOutputsPanel" }).props("document").originalBytes()),
+        ).toEqual(Array.from(document.originalBytes()));
+        expect(wrapper.get('[data-testid="outputs-state"]').text()).toContain("Clean");
+        await button(wrapper, "Close Outputs RAM").trigger("click");
+        await button(wrapper, "Undo collection command").trigger("click");
+        expect(wrapper.get('[aria-label="Collection models"]').text()).not.toContain("Current");
+    });
     it("commits an exclusive complete workbench plan with root guards and exact current collection output", async () => {
         const wrapper = await widget();
         await command(wrapper, "create", "0", "Default");

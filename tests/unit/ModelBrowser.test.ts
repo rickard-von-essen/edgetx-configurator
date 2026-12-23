@@ -6,11 +6,13 @@ import { enableAutoUnmount, mount } from "@vue/test-utils";
 import { browseModels, inspectModelFile } from "../../src/features/models/catalogue";
 import ModelBrowser from "../../src/features/models/ModelBrowser.vue";
 import ModelReferenceInspection from "../../src/features/models/ModelReferenceInspection.vue";
+import ModelOutputsWorkbenchPanel from "../../src/features/models/ModelOutputsWorkbenchPanel.vue";
 import { captureWorkspace } from "../../src/features/workspaces/workspace";
 import { inspectNativeYaml } from "../../src/domain/edgetx/nativeYaml";
 import { replaceRadioChecksum } from "../../src/domain/edgetx/checksum";
 import { POCKET_2_12_4 } from "../../src/domain/edgetx/profile";
 import { memoryDirectory, memoryFile } from "./helpers/memoryStorage";
+import * as snapshot from "../../src/services/storage/snapshot";
 
 enableAutoUnmount(afterEach);
 afterEach(() => vi.restoreAllMocks());
@@ -73,6 +75,225 @@ async function source(radioData: BlobPart = radio) {
 }
 
 describe("read-only native model browsing", () => {
+    it("propagates invalid pending Outputs text from a clean model before any command is staged or applied", async () => {
+        const original = `semver: 2.12.4
+header:
+  name: Current
+extendedLimits: 0
+limitData:
+  0:
+    min: 0
+    max: 0
+    revert: 0
+    offset: 0
+    ppmCenter: 0
+    symetrical: 0
+    name: Ail
+    curve: 0
+`;
+        const workspace = await captureWorkspace({
+            kind: "files",
+            name: "Outputs sources",
+            files: [memoryFile("model00.yml", [original]), memoryFile("model01.yml", [original])],
+        });
+        const wrapper = mount(ModelBrowser, {
+            props: { workspace, busy: false },
+            global: { stubs: { UButton: { template: "<button><slot /></button>" } } },
+        });
+        await vi.waitFor(() => expect(wrapper.find('[aria-label="Model catalogue"]').exists()).toBe(true));
+        await wrapper.get("#model-profile").setValue(POCKET_2_12_4.id);
+        await vi.waitFor(() =>
+            expect(wrapper.get('[aria-label="Model catalogue"]').text()).toContain("Pinned subset checked"),
+        );
+        await wrapper.get('[aria-label="Inspect model file model00.yml"]').trigger("click");
+        await vi.waitFor(() => expect(wrapper.find('[aria-label="Native scalar inventory"]').exists()).toBe(true));
+        await wrapper
+            .findAll("button")
+            .find((item) => item.text() === "Outputs RAM")!
+            .trigger("click");
+        await vi.waitFor(() => expect(wrapper.get("#outputs-channel").attributes("disabled")).toBeUndefined());
+        await wrapper.get("#outputs-channel").setValue("0");
+        await wrapper.get("#outputs-center").setValue("1500.1");
+        await wrapper.get("#outputs-stage-row").trigger("click");
+        expect(wrapper.get('[data-testid="outputs-error"]').text()).toContain("exact integer");
+        expect(wrapper.get('[data-testid="outputs-state"]').text()).toContain("Clean applied Outputs RAM");
+        expect(wrapper.get('[data-testid="outputs-state"]').text()).toContain("pending text");
+        expect(wrapper.emitted("draftGuard")?.at(-1)?.[0]).toMatchObject({ dirty: true });
+        await wrapper.get('[aria-label="Inspect model file model01.yml"]').trigger("click");
+        await wrapper.get("#model-profile").setValue("");
+        await wrapper
+            .findAll("button")
+            .find((item) => item.text() === "Close Outputs RAM")!
+            .trigger("click");
+        expect(wrapper.emitted("requestDiscard")).toHaveLength(3);
+        expect(wrapper.get<HTMLInputElement>("#outputs-center").element.value).toBe("1500.1");
+        expect(wrapper.get("#outputs-undo").attributes("disabled")).toBeDefined();
+        await wrapper.get("#outputs-discard-pending").trigger("click");
+        expect(wrapper.emitted("draftGuard")?.at(-1)?.[0]).toMatchObject({ dirty: false });
+        expect(wrapper.get<HTMLInputElement>("#outputs-center").element.value).toBe("1500");
+        expect(
+            Array.from(wrapper.findComponent({ name: "ModelOutputsPanel" }).props("document").originalBytes()),
+        ).toEqual(Array.from(new TextEncoder().encode(original)));
+    });
+    it("never publishes stale Outputs preparation after source replacement or unmount", async () => {
+        const workspace = await source();
+        const next = await captureWorkspace({
+            kind: "files",
+            name: "Replacement",
+            files: [memoryFile("model00.yml", [model.replace("Trainer", "Current")])],
+        });
+        const oldFile = workspace.entries.find((entry) => entry.name === "model07.yml");
+        const newFile = next.entries[0];
+        if (oldFile?.kind !== "file" || newFile?.kind !== "file") throw new Error("Missing captured models");
+        const reads: ((value: ArrayBuffer) => void)[] = [];
+        vi.spyOn(snapshot, "readBlobBytes").mockImplementation(() => new Promise((resolve) => reads.push(resolve)));
+        const wrapper = mount(ModelOutputsWorkbenchPanel, {
+            props: { workspace, file: oldFile, profileId: POCKET_2_12_4.id, busy: false },
+            global: {
+                stubs: {
+                    UButton: { template: "<button><slot /></button>" },
+                    ModelOutputsPanel: {
+                        name: "ModelOutputsPanel",
+                        props: ["document", "profileId", "disabled"],
+                        template: '<section data-test="outputs-stub"></section>',
+                    },
+                },
+            },
+        });
+        expect(wrapper.emitted("busy")?.at(-1)?.[0]).toBe(true);
+        await wrapper.setProps({ workspace: next, file: newFile });
+        reads[1]!(new TextEncoder().encode(model.replace("Trainer", "Current")).buffer);
+        await vi.waitFor(() => expect(wrapper.find('[data-test="outputs-stub"]').exists()).toBe(true));
+        reads[0]!(new TextEncoder().encode(model).buffer);
+        await wrapper.vm.$nextTick();
+        expect(
+            wrapper.findComponent({ name: "ModelOutputsPanel" }).props("document").scalarText(["header", "name"]),
+        ).toBe("Current");
+        expect(wrapper.emitted("busy")?.at(-1)?.[0]).toBe(false);
+        await wrapper.setProps({ workspace, file: oldFile });
+        wrapper.unmount();
+        reads[2]!(new TextEncoder().encode(model).buffer);
+        await Promise.resolve();
+        expect(wrapper.emitted("guard")?.at(-1)?.[0]).toBeUndefined();
+        expect(wrapper.emitted("busy")?.at(-1)?.[0]).toBe(false);
+    });
+    it("opens an exclusive source-bound Outputs leaf and guards dirty model/profile/close handlers even without DOM disabling", async () => {
+        const workspace = await source();
+        const wrapper = mount(ModelBrowser, {
+            props: { workspace, busy: false },
+            global: {
+                stubs: {
+                    UButton: { template: "<button><slot /></button>" },
+                    ModelOutputsPanel: {
+                        name: "ModelOutputsPanel",
+                        props: ["document", "profileId", "disabled"],
+                        emits: ["dirty"],
+                        template: '<section data-test="outputs-stub"></section>',
+                    },
+                },
+            },
+        });
+        await vi.waitFor(() => expect(wrapper.find('[aria-label="Model catalogue"]').exists()).toBe(true));
+        await wrapper.get("#model-profile").setValue(POCKET_2_12_4.id);
+        await vi.waitFor(() =>
+            expect(wrapper.get('[aria-label="Model catalogue"]').text()).toContain("Pinned subset checked"),
+        );
+        await wrapper.get('[aria-label="Inspect model file MODELS/model07.yml"]').trigger("click");
+        await vi.waitFor(() => expect(wrapper.find('[aria-label="Native scalar inventory"]').exists()).toBe(true));
+        await wrapper
+            .findAll("button")
+            .find((item) => item.text() === "Outputs RAM")!
+            .trigger("click");
+        await vi.waitFor(() => expect(wrapper.find('[data-test="outputs-stub"]').exists()).toBe(true));
+        const leaf = wrapper.findComponent(ModelOutputsWorkbenchPanel);
+        const panel = leaf.findComponent({ name: "ModelOutputsPanel" });
+        expect(panel.props("profileId")).toBe(POCKET_2_12_4.id);
+        expect(new TextDecoder().decode(panel.props("document").originalBytes())).toBe(model);
+        expect(wrapper.text()).not.toContain("Start RAM-only model draft");
+        expect(wrapper.text()).not.toContain("Start RAM Mixes workbench");
+        panel.vm.$emit("dirty", true);
+        await wrapper.vm.$nextTick();
+        expect(wrapper.emitted("draftGuard")?.at(-1)?.[0]).toMatchObject({ dirty: true });
+        await wrapper.get('[aria-label="Inspect model file MODELS/model09.yml"]').trigger("click");
+        await wrapper.get("#model-profile").setValue("");
+        await leaf
+            .findAll("button")
+            .find((item) => item.text() === "Close Outputs RAM")!
+            .trigger("click");
+        expect(wrapper.emitted("requestDiscard")?.map((event) => event[0])).toEqual([
+            "inspect another model",
+            "change the model format context",
+            "close Outputs RAM",
+        ]);
+        expect(wrapper.get<HTMLSelectElement>("#model-profile").element.value).toBe(POCKET_2_12_4.id);
+        await wrapper.setProps({ busy: true });
+        (wrapper.vm as unknown as { selectModel(id: number): void }).selectModel(
+            workspace.entries.find((entry) => entry.name === "model09.yml")!.id,
+        );
+        (leaf.vm as unknown as { close(): void }).close();
+        expect(wrapper.emitted("requestDiscard")).toHaveLength(3);
+        expect(panel.props("disabled")).toBe(true);
+        await wrapper.setProps({ busy: false });
+        const discard = wrapper.emitted("draftGuard")?.at(-1)?.[0] as { discard(): void };
+        discard.discard();
+        await wrapper.vm.$nextTick();
+        expect(wrapper.findComponent(ModelOutputsWorkbenchPanel).exists()).toBe(false);
+        expect(wrapper.emitted("draftGuard")?.at(-1)?.[0]).toBeUndefined();
+        expect(workspace.entries.find((entry) => entry.name === "model07.yml")?.kind).toBe("file");
+    });
+    it("passes unknown/unsupported Outputs context without fallback and releases the leaf on source replacement", async () => {
+        const wrapper = mount(ModelBrowser, {
+            props: { workspace: await source(), busy: false },
+            global: {
+                stubs: {
+                    UButton: { template: "<button><slot /></button>" },
+                    ModelOutputsPanel: {
+                        name: "ModelOutputsPanel",
+                        props: ["document", "profileId", "disabled"],
+                        emits: ["dirty"],
+                        template: '<section data-test="outputs-stub"></section>',
+                    },
+                },
+            },
+        });
+        await vi.waitFor(() => expect(wrapper.find('[aria-label="Model catalogue"]').exists()).toBe(true));
+        await wrapper.get('[aria-label="Inspect model file MODELS/future.yml"]').trigger("click");
+        await vi.waitFor(() => expect(wrapper.find('[aria-label="Native scalar inventory"]').exists()).toBe(true));
+        await wrapper
+            .findAll("button")
+            .find((item) => item.text() === "Outputs RAM")!
+            .trigger("click");
+        await vi.waitFor(() => expect(wrapper.find('[data-test="outputs-stub"]').exists()).toBe(true));
+        const panel = wrapper.findComponent({ name: "ModelOutputsPanel" });
+        expect(panel.props("profileId")).toBeUndefined();
+        expect(panel.props("document")).toMatchObject({ mode: "read-only", version: "99.0.0" });
+        await wrapper
+            .findAll("button")
+            .find((item) => item.text() === "Close Outputs RAM")!
+            .trigger("click");
+        await wrapper.get("#model-profile").setValue(POCKET_2_12_4.id);
+        await vi.waitFor(() =>
+            expect(wrapper.get('[aria-label="Model catalogue"]').text()).toContain("Pinned subset checked"),
+        );
+        await wrapper.get('[aria-label="Inspect model file MODELS/future.yml"]').trigger("click");
+        await vi.waitFor(() => expect(wrapper.find('[aria-label="Native scalar inventory"]').exists()).toBe(true));
+        await wrapper
+            .findAll("button")
+            .find((item) => item.text() === "Outputs RAM")!
+            .trigger("click");
+        await vi.waitFor(() => expect(wrapper.find('[data-test="outputs-stub"]').exists()).toBe(true));
+        const unsupported = wrapper.findComponent({ name: "ModelOutputsPanel" });
+        expect(unsupported.props("profileId")).toBe(POCKET_2_12_4.id);
+        expect(unsupported.props("document")).toMatchObject({ mode: "read-only", version: "99.0.0" });
+        unsupported.vm.$emit("dirty", true);
+        await wrapper.vm.$nextTick();
+        await wrapper.setProps({ workspace: await captureWorkspace({ kind: "files", name: "Next", files: [] }) });
+        await vi.waitFor(() => expect(wrapper.text()).toContain("No native YAML candidates"));
+        expect(wrapper.find('[data-test="outputs-stub"]').exists()).toBe(false);
+        expect(wrapper.get<HTMLSelectElement>("#model-profile").element.value).toBe("");
+        expect(wrapper.emitted("draftGuard")?.at(-1)?.[0]).toBeUndefined();
+        expect(wrapper.emitted("busy")?.at(-1)?.[0]).toBe(false);
+    });
     it("keeps bounded reference rows visible with truncation notices and retains the complete original raw value", async () => {
         const raw = "z".repeat(300);
         const original =
