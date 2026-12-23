@@ -143,6 +143,8 @@ include required system libraries. Chromium-only checks remain available with
 | Generate test-only Outputs qualification cases      | `npm run outputs:fixtures`                                                                                               |
 | Compare named Outputs reexports (data only)         | `npm run outputs:compare -- "/absolute/path/to/private-exports"`                                                         |
 | Outputs verification tooling tests                  | `npm test -- tests/unit/ModelOutputsVerificationCli.test.ts`                                                             |
+| Source-bound Outputs domain and export UI tests     | `npm test -- tests/unit/ModelOutputsExport.test.ts tests/unit/OutputsExportUi.test.ts`                                   |
+| Single complete Outputs source-plan export test     | `npm test -- tests/unit/ModelOutputsExport.test.ts -t "reconstructs every final materialized channel"`                   |
 | Single complete Outputs comparison test             | `npm test -- tests/unit/ModelOutputsVerificationCli.test.ts -t "compares every complete model"`                          |
 | Existing Inputs RAM domain and UI tests             | `npm test -- tests/unit/ModelInputs.test.ts tests/unit/ModelInputsUi.test.ts`                                            |
 | Generate test-only Inputs qualification candidates  | `npm run inputs:fixtures`                                                                                                |
@@ -2405,7 +2407,7 @@ npm test -- tests/unit/ModelLifecycle.test.ts -t "commits complete workbench ori
 npm run test:smoke -- tests/smoke/mixes.spec.ts --workers=1
 ```
 
-### Source-certified Outputs RAM preparation (C04)
+### Source-certified Outputs editing and reviewed output (C04)
 
 C04 adds a separate **Outputs RAM** workbench for the existing Pocket ELRS /
 EdgeTX 2.12.4 format context. It does not identify a radio or qualify hardware.
@@ -2475,18 +2477,44 @@ history, undo/redo/reset and reversion. Defensive original bytes, profile,
 provenance, shape and native constraints reject stale/foreign/unowned plans.
 Generic NativeEdit/scalar ownership remains unchanged.
 
-**This is C04 preparation, not a qualified writer or completed C04.** There is
-no Outputs offline download, genuine ETX writer, collection commit or source/radio
-apply. Actual named Companion 2.12.4 reexports plus separate Pocket
-opening/display confirmation are required before those boundaries can open.
-No calibration, automatic tuning, simulation or hardware release is claimed.
+Only separately reviewed **complete exact-source plans** can prepare Outputs
+offline output or become collection commands. `modelOutputsExport.ts` projects
+from immutable source bytes through the same native/shape/range validators,
+preserves the captured model header and numbered filename, and reuses fresh
+capture/path/size/hash/cancellation guards. Replacement model blobs, partial
+command history and stale/foreign certificates are never accepted.
+
+In the standalone workbench, resolve pending/staged commands, independently
+review every final changed/materialized row and global Extended flag, then
+acknowledge a new empty offline destination away from the source/radio/SD card.
+Preparation and download are separate actions. A loose native source produces
+YAML; a genuine captured Companion workspace produces ETX without a fallback.
+No-op ETX output retains the exact whole original archive. Edits replace only
+the selected model; every other model/radio/note/asset/directory remains exact.
+ZIP compression/metadata can change.
+
+Collection mode hides standalone output and separately reviews the full applied
+plan before `modelLifecycle.editOutputs` reconstructs against the **current**
+selected model bytes. Earlier rename/move/notes/Input/Mixes frames, identity,
+slot, active selection and radio/assets remain intact. One changed plan is one
+reversible atomic frame; rejected/cancelled/stale/no-op commands preserve redo.
+Leaf discard retains earlier collection frames, and exporting the collection
+does not clear dirty state.
+
+Source/workspace/file/profile/plan/revision/pending/review changes invalidate
+prepared bytes and acknowledgements. Busy/cancel/stale/unmount and root guards
+remain authoritative. Download never confirms saving, destination, retention
+or final filename and never clears the draft's dirty state. Nonzero curves/GVars,
+source/radio apply, calibration, automatic tuning, simulation and hardware
+release remain closed.
 
 Run `npm run outputs:fixtures` **after browser tests**, which clear
 `test-results/`. The ignored `test-results/c04-outputs/` handoff contains
 **16 test-only native YAML/minimal ETX cases** and independent expected-state review:
 eight suffixes each for `native` and `companion`.
 Fresh public native/Companion sources and independent seed fingerprints are
-checked; a separate pure projection must equal every complete RAM snapshot.
+checked; a separate pure projection and public native output must both equal
+every complete RAM snapshot.
 Cases cover explicit first/last channels, names/direction/subtrim mode, normal
 limits, zero endpoints, center/subtrim boundaries, narrow travel, Extended
 boundaries and complete disable corrections. Positive seeds are nonzero:
@@ -2529,11 +2557,13 @@ complete corresponding pinned Companion case, not a hybrid model.
 writer/hardware permission.** Synthetic cases remain test-only and contain
 synthetic calibration; never deploy them to a radio.
 
-The RAM checkpoint passes 141 focused domain/UI/tooling/root regression tests.
+The completed qualified integration passes 225 focused domain/UI/tooling/root
+regression tests and the full 863-test unit suite.
 The affected Models/Mixes/Companion/lifecycle/Outputs workflows pass in Chromium,
-Firefox and WebKit: 101 passes, including all 12 Outputs cases, and four
+Firefox and WebKit: 107 passes, including all 18 Outputs cases, and four
 existing unsupported skips. Types, build, full-repository lint and formatting
-checks pass. These checks alone do not grant Companion or writer ownership.
+checks pass. Scoped read-only review found no significant correctness issues.
+These checks alone do not grant Companion origin or hardware qualification.
 
 The operator separately confirmed opening/display checks for all 16 models.
 All 16 named actual reexports now match after the operator corrected two
@@ -2541,9 +2571,11 @@ filenames: eight native cases through their complete pinned Companion
 counterparts and eight Companion cases strictly. No private directory scans,
 guessed alternatives, renames, case substitutions or normalization exceptions
 were used. Actual-case and separate opening/display evidence is complete for
-this numeric/None-curve Pocket scope. The RAM prerequisite still exposes no
-Outputs offline writer or collection commit; those require separate
-source-bound integration before full C04 completion.
+this numeric/None-curve Pocket scope. Source certificates and comparison alone
+do not grant broader ownership; the separate native/genuine ETX and collection
+adapters require complete-source reconstruction and independent final-plan review.
+This C04 numeric/None-curve Pocket scope is implemented; other profiles,
+nonzero/custom curves, GVars and source/radio/hardware release remain closed.
 
 ```sh
 npm test -- tests/unit/ModelOutputs.test.ts tests/unit/ModelOutputsUi.test.ts
@@ -2551,6 +2583,9 @@ npm test -- tests/unit/ModelOutputs.test.ts
 npm test -- tests/unit/ModelOutputsVerificationCli.test.ts
 npm test -- tests/unit/ModelOutputsVerificationCli.test.ts \
   -t "generates exactly 16 full-model, complete-plan, raw RAM and minimal ETX cases"
+npm test -- tests/unit/ModelOutputsExport.test.ts tests/unit/OutputsExportUi.test.ts
+npm test -- tests/unit/ModelOutputsExport.test.ts -t "reconstructs every final materialized channel"
+npm test -- tests/unit/CompanionEtx.test.ts -t "source-bound qualified Outputs"
 npm run test:smoke -- tests/smoke/outputs.spec.ts --workers=1
 npm run outputs:fixtures
 npm run outputs:compare -- "/absolute/path/to/private-exports"

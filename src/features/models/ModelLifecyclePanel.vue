@@ -16,6 +16,7 @@ import type { MixPlan } from "./modelMixes";
 import ModelMixWorkbenchPanel from "./ModelMixWorkbenchPanel.vue";
 import ModelOutputsWorkbenchPanel from "./ModelOutputsWorkbenchPanel.vue";
 import type { MixWorkbenchPlan } from "./modelMixWorkbench";
+import type { ModelOutputsEditorSnapshot, ModelOutputsPlan } from "./modelOutputs";
 import ModelNotesEditor from "./ModelNotesEditor.vue";
 import type { DraftGuardState } from "./modelDraft";
 import type { NativeEdit } from "../../domain/edgetx/nativeYaml";
@@ -41,6 +42,8 @@ const editorMode = ref<
 >("scalar");
 const leafGuard = shallowRef<DraftGuardState>();
 const leafBusy = ref(false);
+const outputsSnapshot = shallowRef<ModelOutputsEditorSnapshot>();
+const outputsReviewed = ref(false);
 const operationNotesBusy = ref(false);
 const includeNotes = ref(false);
 const operationNotes = shallowRef<NotesEditorReview>();
@@ -147,6 +150,8 @@ watch(
         state.value = undefined;
         editorId.value = undefined;
         leafGuard.value = undefined;
+        outputsSnapshot.value = undefined;
+        outputsReviewed.value = false;
         discardOperation();
         errorMessage.value = "";
         if (!profileId.value) return;
@@ -205,6 +210,8 @@ function closeEditor() {
     editorId.value = undefined;
     editorMode.value = "scalar";
     leafGuard.value = undefined;
+    outputsSnapshot.value = undefined;
+    outputsReviewed.value = false;
 }
 function discardOperation() {
     operation.value = "";
@@ -282,8 +289,14 @@ async function chooseImport(event: Event) {
 async function runCommand(
     action: (engine: ModelLifecycle, signal: AbortSignal) => Promise<boolean>,
     closeLeaf = false,
+    outputsCommand = false,
 ) {
-    if (!draft.value || disabled.value || (editorId.value !== undefined && editorMode.value === "outputs")) return;
+    if (
+        !draft.value ||
+        disabled.value ||
+        (editorId.value !== undefined && editorMode.value === "outputs" && !outputsCommand)
+    )
+        return;
     const current = ++generation;
     const abort = new AbortController();
     controller = abort;
@@ -371,6 +384,23 @@ async function commitMixWorkbench(value: { plan: MixWorkbenchPlan }) {
     const id = editorId.value;
     if (id === undefined) return;
     await runCommand((engine, signal) => engine.editMixWorkbench(id, { ...value, reviewed: true, signal }), true);
+}
+async function commitOutputs(plan: ModelOutputsPlan) {
+    const id = editorId.value;
+    if (
+        disabled.value ||
+        id === undefined ||
+        editorMode.value !== "outputs" ||
+        selectedId.value !== id ||
+        !editor.value ||
+        profileId.value !== POCKET_2_12_4.id ||
+        !outputsSnapshot.value?.state?.qualified ||
+        outputsSnapshot.value.pending ||
+        outputsSnapshot.value.plan !== plan ||
+        !outputsReviewed.value
+    )
+        return;
+    await runCommand((engine, signal) => engine.editOutputs(id, { plan, reviewed: true, signal }), true, true);
 }
 async function prepare() {
     if (!canExport.value || !draft.value) return;
@@ -671,6 +701,9 @@ async function download() {
                 @busy="leafBusy = $event"
                 @close="closeEditor"
                 @request-discard="(label, action) => guarded(label, action)"
+                @change="outputsSnapshot = $event"
+                @review="outputsReviewed = $event"
+                @commit="commitOutputs"
             />
             <section v-else aria-label="Collection operation" class="space-y-2">
                 <label for="lifecycle-operation" class="block">Lifecycle command</label>
@@ -801,10 +834,10 @@ async function download() {
             <section v-if="editorMode !== 'outputs'" aria-label="Collection native export" class="space-y-2">
                 <h5 class="font-semibold">Reviewed native collection export</h5>
                 <p>
-                    Changed model membership/name/timers/qualified Inputs and optional notes are rebuilt from immutable
-                    captured bytes. Unknown member bytes and empty directories are retained; ZIP metadata/compression
-                    may change. No-op returns the exact original archive. Generation/download never clears the draft or
-                    confirms a save.
+                    Changed model membership/name/timers/qualified Inputs/Mixes/Outputs and optional notes are rebuilt
+                    from immutable captured bytes. Unknown member bytes and empty directories are retained; ZIP
+                    metadata/compression may change. No-op returns the exact original archive. Generation/download never
+                    clears the draft or confirms a save.
                 </p>
                 <ol aria-label="Collection command review">
                     <li v-for="(command, index) in state.operations" :key="index">{{ command }}</li>

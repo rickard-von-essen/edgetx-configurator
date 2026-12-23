@@ -629,10 +629,29 @@ through their complete pinned Companion counterparts and eight Companion cases
 strictly. No private scans/renames/substitutions or general normalization
 exception was introduced.
 
-**Source-bound integration remains pending:** Separate Outputs native/genuine
-ETX output and reversible current-model collection commits must reconstruct the
-complete exact-source plan and pass their own integration tests before ownership.
-Synthetic cases/source certificates alone are not actual proof or completed C04.
+**Qualified source-bound integration complete:** Separate native/genuine ETX
+Outputs adapters reconstruct the complete exact-source plan through existing
+capture/name/filename/hash/cancellation and genuine archive-provenance guards.
+Whole-archive no-op and every unedited model/radio/notes/assets/directory remain
+exact; ZIP metadata can change. Parent native/archive/export tests pass52.
+All16fresh qualification cases now check public native output equals the entire
+RAM snapshot before generation/comparison, using independent seeds and complete
+plans. This does not authenticate origin or grant broader ownership.
+
+The separately reviewed output UI and reversible `modelLifecycle.editOutputs`
+command use current-model byte reconstruction, earlier
+frame/slot/identity/active/radio/asset preservation and authoritative root/
+pending/busy/cancel/stale/unmount guards. No replacement model blob or partial
+history is accepted. All225focused tests and the full863-test unit suite pass;
+affected Chromium/Firefox/WebKit workflows pass107 with four existing unsupported
+skips, including all18Outputs cases. Types/lint/format/build pass and scoped
+read-only review found no significant issues. Final16test-only packets were
+regenerated after browser cleanup; all16actual reexports still match and every
+public native output equals the complete fresh RAM case.
+
+C04 is implemented for this qualified numeric/None-curve Pocket scope, not other
+profiles, nonzero/custom curves, GVars or firmware/hardware/source-radio release.
+Synthetic cases alone are not actual proof.
 Nonzero custom curve contexts and GVar editing remain unqualified; C05 objects,
 simulation, tuning/calibration, source/radio writes and hardware release stay closed.
 

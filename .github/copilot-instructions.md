@@ -79,6 +79,8 @@
 | Outputs RAM browser checks                          | `npm run test:smoke -- tests/smoke/outputs.spec.ts --workers=1`                                                                           |
 | Generate / compare test-only Outputs cases          | `npm run outputs:fixtures` / `npm run outputs:compare -- "/absolute/path/to/private-exports"`                                             |
 | Outputs qualification CLI tests                     | `npm test -- tests/unit/ModelOutputsVerificationCli.test.ts`                                                                              |
+| Source-bound Outputs domain and export UI tests     | `npm test -- tests/unit/ModelOutputsExport.test.ts tests/unit/OutputsExportUi.test.ts`                                                    |
+| Single complete Outputs source-plan export test     | `npm test -- tests/unit/ModelOutputsExport.test.ts -t "reconstructs every final materialized channel"`                                    |
 | Single complete Outputs comparison test             | `npm test -- tests/unit/ModelOutputsVerificationCli.test.ts -t "compares every complete model"`                                           |
 | Empty Mixes comparison policy tests                 | `npm test -- tests/unit/ModelMixWorkbenchQualification.test.ts`                                                                           |
 | Existing Inputs draft/output domain/UI tests        | `npm test -- tests/unit/ModelInputs.test.ts tests/unit/ModelInputsUi.test.ts`                                                             |
@@ -262,8 +264,9 @@ browser installation and smoke tests on pull requests and pushes to `main`.
 
 ## Outputs RAM checkpoint
 
-- C04 `modelOutputs.ts` is a separate RAM-only source-certified engine, not generic NativeEdit, export or
-  collection ownership. Pinned def35ad Companion and Pocket radio oracles establish sparse canonical block
+- C04 `modelOutputs.ts` is a separate RAM-only source-certified engine, not generic NativeEdit ownership.
+  Separately qualified `modelOutputsExport.ts` and current-model collection adapters reconstruct complete plans.
+  Pinned def35ad Companion and Pocket radio oracles establish sparse canonical block
   `limitData` keys 0..31, eight complete scalar fields and explicit omitted-channel materialization.
   Materialization is a reviewed command using source-qualified zero initialization, never selection-time defaults.
   Incomplete/flow/null/GVar/non-ASCII/nonzero-curve contexts stay opaque/read-only; preserve unknown row fields.
@@ -282,11 +285,19 @@ browser installation and smoke tests on pull requests and pushes to `main`.
 - `ModelOutputsPanel.vue` is exclusive to existing leaf editors, emits applied/pending/staged dirty state
   and stages complete explicit commands before independent review/application. Root model/profile/view/
   source/close/unload guards remain authoritative; handlers enforce disabled/profile/membership checks.
-  Collection leaf discard retains earlier collection frames. No Outputs download/collection commit is exposed
-  before actual named Companion 2.12.4 reexports plus separate Pocket opening/display qualification.
+  `ModelOutputsEditorSnapshot` carries only complete applied state/plan and explicit pending status.
+  `OutputsExportPanel.vue` independently reviews every final row/global flag and an offline destination,
+  separates prepare/download and invalidates output on source/profile/plan/revision/pending/review changes.
+  Native YAML and genuine ETX adapters preserve exact no-op, header/filename and every unowned member;
+  no fallback, replacement bytes, source/radio writes or inferred save confirmation.
+  `ModelOutputsWorkbenchPanel.vue` hides standalone output in collection mode and separately reviews a
+  complete plan for `modelLifecycle.editOutputs`, which reconstructs against current exact bytes and preserves
+  earlier frames/identity/slots/active/radio/assets. No-op/rejected/cancelled/stale commands retain redo.
+  Collection leaf discard retains earlier collection frames. All 16 actual named Companion 2.12.4 reexports
+  and separate Pocket opening/display checks are confirmed for the numeric/None-curve scope only.
 - `scripts/model-output-verification.mjs` generates 16 new ignored `test-results/c04-outputs` cases only
   after browser cleanup. Require fresh corpus/independent seed fingerprints, independent whole-model
-  expectations, separate fresh source-bound projection and exact minimal ETX members. Nonzero seeds avoid
+  expectations, separate fresh source-bound projection, public native equality and exact minimal ETX members. Nonzero seeds avoid
   native all-zero-row omission versus Companion explicit CUSTOM-zero persistence; do not add a generic
   empty-Output exception. Comparison reconstructs authority, never regenerates or trusts mutable expected files,
   and reads only exact named bounded regular private reexports. No scans/default normalization/ignored metadata,

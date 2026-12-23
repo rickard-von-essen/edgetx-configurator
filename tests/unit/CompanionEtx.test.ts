@@ -14,6 +14,7 @@ import {
     prepareInputInsertionEtxExport,
     prepareMixEtxExport,
     prepareMixWorkbenchEtxExport,
+    prepareOutputsEtxExport,
     qualifyEtx,
 } from "../../src/features/companion/document";
 import { createInputLineDraft } from "../../src/features/models/modelInputLines";
@@ -26,6 +27,7 @@ import type { RawWorkspace } from "../../src/features/workspaces/workspace";
 import { createModelDraft } from "../../src/features/models/modelDraft";
 import { createMixDraft } from "../../src/features/models/modelMixes";
 import { createMixWorkbench } from "../../src/features/models/modelMixWorkbench";
+import { createModelOutputsDraft } from "../../src/features/models/modelOutputs";
 
 beforeEach(() => vi.stubGlobal("crypto", webcrypto));
 afterEach(() => {
@@ -75,6 +77,71 @@ function model(workspace: RawWorkspace) {
     if (file?.kind !== "file") throw new Error("Missing test model");
     return file;
 }
+
+describe("source-bound qualified Outputs Companion output", () => {
+    it.each([0, 6] as const)(
+        "preserves the whole level %s archive on no-op and every other member for complete channel and global edits",
+        async (level) => {
+            const input = { ...files(), "MODELS/model08.yml": fixture("companion/MODELS/model07.yml") };
+            const workspace = await document({ "MODELS/model08.yml": input["MODELS/model08.yml"] }, level);
+            const file = model(workspace);
+            const original = await bytes(file.data!);
+            const draft = createModelOutputsDraft(original, { profileId });
+            const noOp = await prepareOutputsEtxExport(workspace, file, { profileId, plan: draft.plan() });
+            expect(noOp.blob).toBe(originalEtx(workspace).original);
+            expect(noOp.noOp).toBe(true);
+            equalBytes(await bytes(noOp.blob), await bytes(originalEtx(workspace).original));
+            draft.materialize(0);
+            draft.update(0, { name: "C04", offset: 37, ppmCenter: 17 });
+            draft.materialize(31);
+            draft.update(31, { name: "LAST", offset: 1 });
+            draft.apply({
+                extendedLimits: 1,
+                rows: [
+                    { kind: "update", channel: 0, values: { min: -500, max: 500 } },
+                    { kind: "update", channel: 31, values: { min: -250, max: 300 } },
+                ],
+            });
+            const output = await prepareOutputsEtxExport(workspace, file, { profileId, plan: draft.plan() });
+            expect(output.noOp).toBe(false);
+            const members = unzipSync(await bytes(output.blob));
+            expect(Object.keys(members).sort()).toEqual(Object.keys(input).sort());
+            equalBytes(members[file.path]!, draft.draftBytes());
+            for (const [path, data] of Object.entries(input)) if (path !== file.path) equalBytes(members[path]!, data);
+            equalBytes(await bytes(file.data!), original);
+            draft.reset();
+            const restored = await prepareOutputsEtxExport(workspace, file, { profileId, plan: draft.plan() });
+            expect(restored.blob).toBe(originalEtx(workspace).original);
+        },
+    );
+
+    it("rejects cloned provenance foreign members stale plans unsupported profiles and cancellation", async () => {
+        const workspace = await document();
+        const file = model(workspace);
+        const original = await bytes(file.data!);
+        const draft = createModelOutputsDraft(original, { profileId });
+        draft.materialize(0);
+        draft.update(0, { name: "C04", offset: 1 });
+        await expect(
+            prepareOutputsEtxExport({ ...workspace }, file, { profileId, plan: draft.plan() }),
+        ).rejects.toThrow("flags");
+        await expect(
+            prepareOutputsEtxExport(workspace, { ...file }, { profileId, plan: draft.plan() }),
+        ).rejects.toThrow("belong");
+        const stale = draft.plan();
+        stale.originalBytes[0] = 0;
+        await expect(prepareOutputsEtxExport(workspace, file, { profileId, plan: stale })).rejects.toThrow();
+        await expect(prepareOutputsEtxExport(workspace, file, { profileId: "", plan: draft.plan() })).rejects.toThrow(
+            "Explicit Pocket",
+        );
+        const abort = new AbortController();
+        abort.abort();
+        await expect(
+            prepareOutputsEtxExport(workspace, file, { profileId, plan: draft.plan(), signal: abort.signal }),
+        ).rejects.toMatchObject({ kind: "cancelled" });
+        equalBytes(await bytes(file.data!), original);
+    });
+});
 
 describe("source-bound existing Mixes Companion output", () => {
     it.each([0, 6] as const)(

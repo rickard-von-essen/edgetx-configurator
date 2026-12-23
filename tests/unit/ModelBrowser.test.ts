@@ -13,9 +13,16 @@ import { replaceRadioChecksum } from "../../src/domain/edgetx/checksum";
 import { POCKET_2_12_4 } from "../../src/domain/edgetx/profile";
 import { memoryDirectory, memoryFile } from "./helpers/memoryStorage";
 import * as snapshot from "../../src/services/storage/snapshot";
+import { webcrypto } from "node:crypto";
+import LocalFilesPanel from "../../src/features/local-files/LocalFilesPanel.vue";
+import * as browserStorage from "../../src/services/storage/browser";
+import { createModelOutputsDraft } from "../../src/features/models/modelOutputs";
 
 enableAutoUnmount(afterEach);
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+});
 const model = `semver: 2.12.4
 header:
   name: Trainer
@@ -75,6 +82,126 @@ async function source(radioData: BlobPart = radio) {
 }
 
 describe("read-only native model browsing", () => {
+    it("keeps aggregate loading/export ownership and rejects late old-source busy events without feeding disabled back into its own export", async () => {
+        const workspace = await source();
+        const next = await captureWorkspace({
+            kind: "files",
+            name: "Replacement",
+            files: [memoryFile("model00.yml", [model.replace("Trainer", "Current")])],
+        });
+        const file = workspace.entries.find((entry) => entry.name === "model07.yml");
+        const replacement = next.entries[0];
+        if (file?.kind !== "file" || replacement?.kind !== "file") throw new Error("Missing source");
+        const wrapper = mount(ModelOutputsWorkbenchPanel, {
+            props: { workspace, file, profileId: POCKET_2_12_4.id, busy: false },
+            global: {
+                stubs: {
+                    UButton: { template: "<button><slot /></button>" },
+                    ModelOutputsPanel: {
+                        name: "ModelOutputsPanel",
+                        props: ["document", "profileId", "disabled"],
+                        emits: ["dirty", "change"],
+                        template: "<section></section>",
+                    },
+                    OutputsExportPanel: {
+                        name: "OutputsExportPanel",
+                        props: ["workspace", "file", "profileId", "snapshot", "disabled"],
+                        emits: ["busy"],
+                        template: '<section data-test="export-stub"></section>',
+                    },
+                },
+            },
+        });
+        await vi.waitFor(() => expect(wrapper.find('[data-test="export-stub"]').exists()).toBe(true));
+        const oldExport = wrapper.findComponent({ name: "OutputsExportPanel" });
+        oldExport.vm.$emit("busy", true);
+        await wrapper.setProps({ busy: true });
+        expect(oldExport.props("disabled")).toBe(false);
+        expect(wrapper.findComponent({ name: "ModelOutputsPanel" }).props("disabled")).toBe(true);
+        (wrapper.vm as unknown as { close(): void }).close();
+        expect(wrapper.emitted("close")).toBeUndefined();
+        expect(wrapper.emitted("busy")?.at(-1)?.[0]).toBe(true);
+        await wrapper.setProps({ workspace: next, file: replacement, busy: false });
+        await vi.waitFor(() => expect(wrapper.find('[data-test="export-stub"]').exists()).toBe(true));
+        const currentExport = wrapper.findComponent({ name: "OutputsExportPanel" });
+        currentExport.vm.$emit("busy", true);
+        oldExport.vm.$emit("busy", false);
+        await wrapper.vm.$nextTick();
+        expect(wrapper.emitted("busy")?.at(-1)?.[0]).toBe(true);
+        expect(currentExport.props("file")).toBe(replacement);
+        currentExport.vm.$emit("busy", false);
+        await wrapper.vm.$nextTick();
+        expect(wrapper.emitted("busy")?.at(-1)?.[0]).toBe(false);
+        await wrapper.setProps({ busy: true });
+        expect(currentExport.props("disabled")).toBe(true);
+        wrapper.unmount();
+        expect(wrapper.emitted("busy")?.at(-1)?.[0]).toBe(false);
+    });
+    it("prepares and downloads complete native Outputs through root busy feedback without clearing applied dirty or source bytes", async () => {
+        vi.stubGlobal("crypto", webcrypto);
+        const original = new Uint8Array(
+            readFileSync(
+                resolve(dirname(fileURLToPath(import.meta.url)), "../fixtures/pocket-2.12.4/native/MODELS/model07.yml"),
+            ),
+        );
+        const wrapper = mount(LocalFilesPanel, {
+            global: { stubs: { UButton: { template: "<button><slot /></button>" } } },
+        });
+        const button = (name: string) => wrapper.findAll("button").find((item) => item.text() === name)!;
+        const input = wrapper.get<HTMLInputElement>("#local-file-input");
+        Object.defineProperty(input.element, "files", {
+            configurable: true,
+            value: [new File([original], "model07.yml")],
+        });
+        await input.trigger("change");
+        await vi.waitFor(() => expect(wrapper.find('[aria-label="Workspace inventory"]').exists()).toBe(true));
+        await button("Models").trigger("click");
+        await vi.waitFor(() => expect(wrapper.get("#model-profile").attributes("disabled")).toBeUndefined());
+        await wrapper.get("#model-profile").setValue(POCKET_2_12_4.id);
+        await vi.waitFor(() =>
+            expect(wrapper.get('[aria-label="Model catalogue"]').text()).toContain("Pinned subset checked"),
+        );
+        await vi.waitFor(() =>
+            expect(wrapper.find('[aria-label="Inspect model file model07.yml"]').exists()).toBe(true),
+        );
+        await wrapper.get('[aria-label="Inspect model file model07.yml"]').trigger("click");
+        await vi.waitFor(() => expect(wrapper.find('[aria-label="Native scalar inventory"]').exists()).toBe(true));
+        await button("Outputs RAM").trigger("click");
+        await vi.waitFor(() => expect(wrapper.get("#outputs-channel").attributes("disabled")).toBeUndefined());
+        await wrapper.get("#outputs-channel").setValue("31");
+        await wrapper.get("#outputs-materialize").trigger("click");
+        await wrapper.get("#outputs-reviewed").setValue(true);
+        await wrapper.get("#outputs-apply").trigger("click");
+        await wrapper.get("#outputs-name").setValue("End");
+        await wrapper.get("#outputs-offset").setValue("-0.1");
+        await wrapper.get("#outputs-stage-row").trigger("click");
+        await wrapper.get("#outputs-reviewed").setValue(true);
+        await wrapper.get("#outputs-apply").trigger("click");
+        await wrapper.get("#outputs-export-reviewed").setValue(true);
+        await wrapper.get("#outputs-export-offline").setValue(true);
+        let downloaded: Uint8Array | undefined;
+        vi.spyOn(browserStorage, "downloadOriginal").mockImplementation(async (request) => {
+            downloaded = new Uint8Array(await snapshot.readBlobBytes(await request.getBlob()));
+        });
+        await wrapper.get("#outputs-export-prepare").trigger("click");
+        expect(button("Inventory").attributes("disabled")).toBeDefined();
+        expect(wrapper.findComponent({ name: "OutputsExportPanel" }).props("disabled")).toBe(false);
+        expect(wrapper.get("#outputs-name").attributes("disabled")).toBeDefined();
+        await vi.waitFor(() => expect(wrapper.find('[data-testid="outputs-export-prepared"]').exists()).toBe(true));
+        await wrapper.get("#outputs-export-download").trigger("click");
+        await vi.waitFor(() => expect(downloaded).toBeDefined());
+        const expected = createModelOutputsDraft(original, { profileId: POCKET_2_12_4.id });
+        expected.materialize(31);
+        expected.update(31, { name: "End", offset: -1 });
+        expect(Array.from(downloaded!)).toEqual(Array.from(expected.draftBytes()));
+        expect(wrapper.get('[data-testid="outputs-state"]').text()).toContain("Unsaved");
+        expect(
+            Array.from(wrapper.findComponent({ name: "ModelOutputsPanel" }).props("document").originalBytes()),
+        ).toEqual(Array.from(original));
+        await button("Inventory").trigger("click");
+        await button("Keep model draft").trigger("click");
+        expect(wrapper.find("#outputs-channel").exists()).toBe(true);
+    });
     it("propagates invalid pending Outputs text from a clean model before any command is staged or applied", async () => {
         const original = `semver: 2.12.4
 header:
@@ -234,6 +361,11 @@ limitData:
         expect(wrapper.emitted("requestDiscard")).toHaveLength(3);
         expect(panel.props("disabled")).toBe(true);
         await wrapper.setProps({ busy: false });
+        const root = wrapper.vm as unknown as { updateBusy(value: boolean): void; selectModel(id: number): void };
+        root.updateBusy(true);
+        root.selectModel(workspace.entries.find((entry) => entry.name === "model09.yml")!.id);
+        expect(wrapper.emitted("requestDiscard")).toHaveLength(3);
+        root.updateBusy(false);
         const discard = wrapper.emitted("draftGuard")?.at(-1)?.[0] as { discard(): void };
         discard.discard();
         await wrapper.vm.$nextTick();

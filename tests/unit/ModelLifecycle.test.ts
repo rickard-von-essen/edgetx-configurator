@@ -18,9 +18,15 @@ import { createInputCurveDraft } from "../../src/features/models/modelInputCurve
 import { createInputInsertionDraft } from "../../src/features/models/modelInputInsertion";
 import { createMixDraft } from "../../src/features/models/modelMixes";
 import { createMixWorkbench } from "../../src/features/models/modelMixWorkbench";
+import { createModelOutputsDraft } from "../../src/features/models/modelOutputs";
+import type { ModelOutputsPlan } from "../../src/features/models/modelOutputs";
+import * as snapshot from "../../src/services/storage/snapshot";
 
 beforeEach(() => vi.stubGlobal("crypto", webcrypto));
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+});
 const profileId = POCKET_2_12_4.id;
 const fixture = (path: string) =>
     new Uint8Array(
@@ -77,6 +83,160 @@ describe("qualified Pocket default", () => {
 });
 
 describe("immutable native collection lifecycle", () => {
+    it("commits the whole evicted-history Outputs plan against exact CURRENT renamed/moved/notes/Input/Mix bytes in one reversible frame", async () => {
+        const { draft } = await setup();
+        const id = draft.state().activeId;
+        const sourceId = draft.state().workspace.entries.find((entry) => entry.path === "MODELS/trainer.txt")!.id;
+        await draft.create(0, { ...review, name: "Default" });
+        await draft.edit(id, {
+            ...review,
+            name: "Renamed",
+            edits: [{ path: ["expoData", 0, "weight"], value: 75 }],
+            notes: { sourceId, text: "Reviewed\n" },
+        });
+        await draft.move(id, 3, review);
+        const mixes = createMixDraft(await read(draft.state().models.find((model) => model.id === id)!.file.data!), {
+            profileId,
+        });
+        mixes.apply([{ path: ["mixData", 0, "weight"], value: 65 }]);
+        await draft.editMixes(id, { ...review, plan: mixes.plan() });
+        const before = draft.state();
+        const current = before.models.find((model) => model.id === id)!;
+        const currentBytes = await read(current.file.data!);
+        const beforeMembers = unzipSync(await read((await draft.prepareExport(exportReview)).blob));
+        const outputs = createModelOutputsDraft(currentBytes, { profileId });
+        outputs.apply({
+            extendedLimits: 1,
+            rows: [
+                { kind: "materialize", channel: 0 },
+                { kind: "materialize", channel: 31 },
+            ],
+        });
+        outputs.apply({
+            rows: [
+                { kind: "update", channel: 0, values: { max: 250, name: "Ail", revert: 1 } },
+                { kind: "update", channel: 31, values: { offset: -1, ppmCenter: 1, name: "End" } },
+            ],
+        });
+        for (let offset = 1; offset <= 105; offset++) outputs.update(0, { offset });
+        expect(outputs.state().undoSteps).toBe(100);
+        expect(outputs.state().discardedUndoSteps).toBeGreaterThan(0);
+        const plan = outputs.plan();
+        expect(plan.changes.map((change) => change.channel)).toEqual([0, 31]);
+        const stale = createModelOutputsDraft(fixture("MODELS/model07.yml"), { profileId });
+        stale.materialize(0);
+        await expect(draft.editOutputs(id, { ...review, plan: stale.plan() })).rejects.toThrow();
+        expect(draft.state()).toEqual(before);
+        expect(await draft.editOutputs(id, { ...review, plan })).toBe(true);
+        expect(draft.state().undoSteps).toBe(before.undoSteps + 1);
+        expect(draft.state().activeId).toBe(id);
+        expect(draft.state().models.find((model) => model.id === id)).toMatchObject({
+            id,
+            slot: 3,
+            name: "Renamed",
+            file: { path: "MODELS/model03.yml", name: "model03.yml" },
+        });
+        const afterMembers = unzipSync(await read((await draft.prepareExport(exportReview)).blob));
+        expect(Array.from(afterMembers[current.file.path]!)).toEqual(Array.from(outputs.draftBytes()));
+        for (const [path, bytes] of Object.entries(beforeMembers))
+            if (path !== current.file.path) expect(Array.from(afterMembers[path]!)).toEqual(Array.from(bytes));
+        const document = inspectNativeYaml(afterMembers[current.file.path]!, { profileId });
+        expect(document.scalarText(["expoData", 0, "weight"])).toBe("75");
+        expect(document.scalarText(["mixData", 0, "weight"])).toBe("65");
+        expect(document.scalarText(["extendedLimits"])).toBe("1");
+        expect(document.scalarText(["limitData", 31, "name"])).toBe("End");
+        expect(decode(afterMembers["MODELS/renamed.txt"]!)).toBe("Reviewed\r\n");
+        expect(draft.state().dirty).toBe(true);
+        draft.undo();
+        expect(Array.from(await read(draft.state().models.find((model) => model.id === id)!.file.data!))).toEqual(
+            Array.from(currentBytes),
+        );
+        expect(draft.state().undoSteps).toBe(before.undoSteps);
+        expect(draft.state().models.some((model) => model.slot === 0)).toBe(true);
+        draft.redo();
+        expect(Array.from(await read(draft.state().models.find((model) => model.id === id)!.file.data!))).toEqual(
+            Array.from(outputs.draftBytes()),
+        );
+    });
+    it("rejects unreviewed/foreign/stale/forged Outputs plans and unknown identities without consuming redo; exact no-op remains clean", async () => {
+        const { draft } = await setup();
+        const id = draft.state().activeId;
+        await draft.move(id, 3, review);
+        draft.undo();
+        const before = draft.state();
+        const bytes = await read(before.models.find((model) => model.id === id)!.file.data!);
+        const outputs = createModelOutputsDraft(bytes, { profileId });
+        outputs.materialize(0);
+        outputs.update(0, { name: "Ail", offset: 10 });
+        const plan = outputs.plan();
+        const invalidPlans = [
+            { ...plan, profileId: "unknown" },
+            { ...plan, originalBytes: encode(decode(bytes).replace("Trainer", "Other")) },
+            { ...plan, changes: [...plan.changes, ...plan.changes] },
+            { ...plan, changes: [{ ...plan.changes[0]!, values: { ...plan.changes[0]!.values, curve: 1 } }] },
+            { ...plan, changes: [{ ...plan.changes[0]!, values: { ...plan.changes[0]!.values, name: "ABCDE" } }] },
+            { ...plan, changes: [{ ...plan.changes[0]!, values: { ...plan.changes[0]!.values, offset: "GV1" } }] },
+            { ...plan, replacementBytes: outputs.draftBytes() },
+        ];
+        for (const invalid of invalidPlans) {
+            await expect(
+                draft.editOutputs(id, { ...review, plan: invalid as unknown as ModelOutputsPlan }),
+            ).rejects.toThrow();
+            expect(draft.state()).toEqual(before);
+        }
+        for (const reviewed of [false, "true" as unknown as boolean]) {
+            await expect(draft.editOutputs(id, { reviewed, plan })).rejects.toThrow("review");
+            expect(draft.state()).toEqual(before);
+        }
+        await expect(draft.editOutputs(99999, { ...review, plan })).rejects.toThrow("existing model identity");
+        const abort = new AbortController();
+        abort.abort();
+        await expect(draft.editOutputs(id, { ...review, plan, signal: abort.signal })).rejects.toMatchObject({
+            kind: "cancelled",
+        });
+        expect(draft.state()).toEqual(before);
+        expect(
+            await draft.editOutputs(id, { ...review, plan: createModelOutputsDraft(bytes, { profileId }).plan() }),
+        ).toBe(false);
+        expect(draft.state()).toEqual(before);
+        expect(draft.state().redoSteps).toBe(1);
+        expect(draft.state().dirty).toBe(false);
+        draft.redo();
+        expect(draft.state().models.find((model) => model.id === id)?.slot).toBe(3);
+    });
+    it("retains Outputs redo and all exact current bytes on in-flight cancellation and blocks competing collection/history/export operations", async () => {
+        const { draft } = await setup();
+        const id = draft.state().activeId;
+        await draft.move(id, 3, review);
+        draft.undo();
+        const before = draft.state();
+        const bytes = await read(before.models.find((model) => model.id === id)!.file.data!);
+        const outputs = createModelOutputsDraft(bytes, { profileId });
+        outputs.materialize(31);
+        outputs.update(31, { name: "End" });
+        const capture = vi.spyOn(snapshot, "readBlobBytes").mockImplementationOnce(
+            (_blob, signal) =>
+                new Promise((_resolve, reject) => {
+                    signal?.addEventListener("abort", () => reject(new Error("Current model capture cancelled.")));
+                }),
+        );
+        const abort = new AbortController();
+        const operation = draft.editOutputs(id, { ...review, plan: outputs.plan(), signal: abort.signal });
+        await expect(draft.editOutputs(id, { ...review, plan: outputs.plan() })).rejects.toThrow("already in progress");
+        expect(() => draft.undo()).toThrow("in progress");
+        expect(() => draft.redo()).toThrow("in progress");
+        await expect(draft.prepareExport(exportReview)).rejects.toThrow("in progress");
+        abort.abort();
+        await expect(operation).rejects.toThrow("cancelled");
+        expect(draft.state()).toEqual(before);
+        capture.mockRestore();
+        expect(await draft.editOutputs(id, { ...review, plan: outputs.plan() })).toBe(true);
+        expect(draft.state().undoSteps).toBe(1);
+        expect(draft.state().redoSteps).toBe(0);
+        expect(Array.from(await read(draft.state().models.find((model) => model.id === id)!.file.data!))).toEqual(
+            Array.from(outputs.draftBytes()),
+        );
+    });
     it("commits complete workbench origins and values against the current model with empty deletion and reversible preservation", async () => {
         const { draft, workspace } = await setup();
         const id = draft.state().activeId;

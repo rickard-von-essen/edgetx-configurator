@@ -5,7 +5,7 @@ import { POCKET_2_12_4 as profile } from "../../domain/edgetx/profile";
 
 export const MODEL_OUTPUTS_HISTORY_LIMIT = 100;
 export const MODEL_OUTPUTS_GATE =
-    "Source-bound Pocket ELRS 2.12.4 Outputs RAM only: complete existing literal rows and explicitly selected omitted-row materialization. Incomplete rows, GVars, non-ASCII names and nonzero custom curves remain read-only, not invalid radio data. No output/collection/source/radio writes, calibration, automatic defaults, curve objects or simulation. Extended-limit changes validate all captured numeric values and reject without explicit corrections: deliberately stricter than native flag-only toggling and Companion clamping.";
+    "Qualified source-bound Pocket ELRS 2.12.4 Outputs: all 16 actual canonical Companion reexports and separate Pocket/Companion opening/display checks passed. Complete existing literal/None rows and explicit default-row materialization support separately reviewed offline native/ETX output and collection apply. Incomplete rows, GVars, non-ASCII names and nonzero custom curves remain read-only, not invalid radio data. No source/radio writes, hardware qualification, calibration, automatic defaults, curve objects or simulation. Extended-limit changes validate all captured numeric values and reject without explicit corrections: deliberately stricter than native flag-only toggling and Companion clamping.";
 
 export interface ModelOutputValues {
     readonly min: number;
@@ -75,6 +75,11 @@ export interface ModelOutputsState extends ModelOutputsView {
     readonly redoSteps: number;
     readonly discardedUndoSteps: number;
     readonly operations: readonly string[];
+}
+export interface ModelOutputsEditorSnapshot {
+    readonly state: ModelOutputsState | undefined;
+    readonly plan: ModelOutputsPlan | undefined;
+    readonly pending: boolean;
 }
 export interface ModelOutputsDraft {
     state(): ModelOutputsState;

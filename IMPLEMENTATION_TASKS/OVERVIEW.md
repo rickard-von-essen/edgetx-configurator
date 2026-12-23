@@ -178,7 +178,12 @@ No silent clamping or invented stored subtrim-between-endpoints constraint.
 Focused tests, affected three-browser workflows and full lint/formatting pass.
 The operator confirmed all16Companion2.12.4 opening/display checks; all16actual
 reexports now match, including two operator-corrected filenames. Separate
-source-bound offline Output writers and collection integration remain pending; nonzero
+source-bound native/genuine ETX adapters now preserve complete plans/no-op/unowned
+members and every fresh qualification case checks public output equals whole RAM.
+Qualified output UI/current-model collection integration and final workflow checks
+are complete:863unit tests and107affectedthree-browser cases pass, with four
+existing unsupported skips. All16actual reexports and public-native/whole-RAM
+equality pass; types/lint/format/build and scoped correctness review pass. Nonzero
 curve/GVar contexts, C05 objects and source/radio/hardware release remain closed.
 A01 provides protected speaker-volume RAM preferences and separate minimal
 app radio profiles with explicit opt-in browser retention; no settings write/export is enabled.

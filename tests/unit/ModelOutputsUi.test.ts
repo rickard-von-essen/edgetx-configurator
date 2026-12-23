@@ -1,13 +1,15 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { enableAutoUnmount, mount } from "@vue/test-utils";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import type { VueWrapper } from "@vue/test-utils";
 import ModelOutputsPanel from "../../src/features/models/ModelOutputsPanel.vue";
 import { inspectNativeYaml } from "../../src/domain/edgetx/nativeYaml";
 import { POCKET_2_12_4 } from "../../src/domain/edgetx/profile";
 import { MODEL_OUTPUT_DEFAULTS } from "../../src/features/models/modelOutputs";
-import type { ModelOutputValues } from "../../src/features/models/modelOutputs";
+import type { ModelOutputValues, ModelOutputsEditorSnapshot } from "../../src/features/models/modelOutputs";
+import * as outputs from "../../src/features/models/modelOutputs";
 
 enableAutoUnmount(afterEach);
+afterEach(() => vi.restoreAllMocks());
 const profileId = POCKET_2_12_4.id;
 const global = { stubs: { UButton: { template: "<button><slot /></button>" } } };
 const outputRow = (channel: number, patch: Partial<ModelOutputValues> = {}) =>
@@ -50,8 +52,109 @@ async function stage(wrapper: VueWrapper, channel: number, field: string, value:
 function dirty(wrapper: VueWrapper) {
     return wrapper.emitted("dirty")?.at(-1)?.[0];
 }
+function editorSnapshot(wrapper: VueWrapper) {
+    return wrapper.emitted("change")?.at(-1)?.[0] as ModelOutputsEditorSnapshot | undefined;
+}
 
 describe("source-qualified RAM-only Outputs UI", () => {
+    it("publishes only complete applied snapshots with pending/staged guards, including history/source/profile/reset transitions, without self-invalidating on disabled feedback", async () => {
+        const { wrapper } = panel(source(outputRow(0) + outputRow(31)));
+        await flushPromises();
+        expect(editorSnapshot(wrapper)).toMatchObject({
+            state: { dirty: false, revision: 0 },
+            plan: { changes: [] },
+            pending: false,
+        });
+        await element(wrapper, "outputs-channel").setValue("0");
+        await element(wrapper, "outputs-offset").setValue("2");
+        expect(editorSnapshot(wrapper)).toMatchObject({
+            state: { dirty: false },
+            plan: { changes: [] },
+            pending: true,
+        });
+        await element(wrapper, "outputs-stage-row").trigger("click");
+        expect(editorSnapshot(wrapper)).toMatchObject({ plan: { changes: [] }, pending: true });
+        await apply(wrapper);
+        expect(editorSnapshot(wrapper)).toMatchObject({
+            state: { dirty: true, undoSteps: 1 },
+            plan: { changes: [{ channel: 0, values: { offset: 20 } }] },
+            pending: false,
+        });
+        const snapshot = editorSnapshot(wrapper);
+        const eventCount = wrapper.emitted("change")?.length;
+        await wrapper.setProps({ disabled: true });
+        expect(editorSnapshot(wrapper)).toBe(snapshot);
+        expect(wrapper.emitted("change")).toHaveLength(eventCount!);
+        await wrapper.setProps({ disabled: false });
+        await element(wrapper, "outputs-undo").trigger("click");
+        expect(editorSnapshot(wrapper)).toMatchObject({
+            state: { dirty: false },
+            plan: { changes: [] },
+            pending: false,
+        });
+        await element(wrapper, "outputs-redo").trigger("click");
+        expect(editorSnapshot(wrapper)?.plan?.changes[0]?.values.offset).toBe(20);
+        await element(wrapper, "outputs-extended").setValue("1");
+        expect(editorSnapshot(wrapper)?.pending).toBe(true);
+        expect(editorSnapshot(wrapper)?.plan?.extendedLimits).toBeUndefined();
+        await element(wrapper, "outputs-discard-staged").trigger("click");
+        expect(editorSnapshot(wrapper)?.pending).toBe(false);
+        await element(wrapper, "outputs-reset").trigger("click");
+        expect(editorSnapshot(wrapper)).toMatchObject({
+            state: { dirty: false },
+            plan: { changes: [] },
+            pending: false,
+        });
+        await wrapper.setProps({ document: document(source(outputRow(31))) });
+        expect(editorSnapshot(wrapper)).toMatchObject({
+            state: { dirty: false },
+            plan: { changes: [] },
+            pending: false,
+        });
+        await wrapper.setProps({ profileId: undefined });
+        expect(editorSnapshot(wrapper)).toEqual({ state: undefined, plan: undefined, pending: false });
+        wrapper.unmount();
+        expect(editorSnapshot(wrapper)).toEqual({ state: undefined, plan: undefined, pending: false });
+    });
+
+    it("surfaces unexpected plan projection failures and does not publish an earlier or fallback plan", async () => {
+        const draft = outputs.createModelOutputsDraft(new TextEncoder().encode(source()), { profileId });
+        vi.spyOn(outputs, "createModelOutputsDraft").mockReturnValue({
+            ...draft,
+            plan() {
+                throw new Error("Unexpected source-bound projection failure");
+            },
+        });
+        const { wrapper } = panel();
+        await flushPromises();
+        expect(element(wrapper, "outputs-error").text()).toContain("Unexpected source-bound projection failure");
+        expect(editorSnapshot(wrapper)).toMatchObject({ state: { qualified: true }, plan: undefined, pending: false });
+        expect(dirty(wrapper)).toBe(false);
+    });
+
+    it("reports a review failure after an accepted atomic apply without claiming RAM/history were unchanged", async () => {
+        const draft = outputs.createModelOutputsDraft(new TextEncoder().encode(source()), { profileId });
+        let reads = 0;
+        vi.spyOn(outputs, "createModelOutputsDraft").mockReturnValue({
+            ...draft,
+            plan() {
+                if (reads++) throw new Error("Complete projection unavailable after apply");
+                return draft.plan();
+            },
+        });
+        const { wrapper } = panel();
+        await stage(wrapper, 0, "offset", "2");
+        await apply(wrapper);
+        expect(element(wrapper, "outputs-error").text()).toContain("Complete projection unavailable after apply");
+        expect(element(wrapper, "outputs-status").text()).toContain("RAM batch accepted");
+        expect(editorSnapshot(wrapper)).toMatchObject({
+            state: { dirty: true, undoSteps: 1 },
+            plan: undefined,
+            pending: true,
+        });
+        expect(dirty(wrapper)).toBe(true);
+    });
+
     it("explicitly materializes one omitted complete default row, then edits and reviews all eight final fields without a writer", async () => {
         const { wrapper, original, text } = panel(source(""));
         expect(element(wrapper, "outputs-channel").element).toHaveProperty("value", "");

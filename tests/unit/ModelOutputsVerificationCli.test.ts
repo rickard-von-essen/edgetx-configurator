@@ -4,12 +4,13 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createServer } from "vite";
 import type { ViteDevServer } from "vite";
 import { unzipSync } from "fflate";
 import { parseDocument } from "yaml";
-import type { ModelOutputsDraft, ModelOutputValues } from "../../src/features/models/modelOutputs";
+import type { ModelOutputsDraft, ModelOutputsPlan, ModelOutputValues } from "../../src/features/models/modelOutputs";
+import type { NativeModelNameBytes } from "../../src/features/models/modelNameExport";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const output = resolve(root, "test-results/c04-outputs");
@@ -38,6 +39,8 @@ interface Prepared {
     bytes: Uint8Array;
     archive: Uint8Array;
     seed: Uint8Array;
+    plan: ModelOutputsPlan;
+    publicBytes: Uint8Array;
     expected: unknown;
     record: {
         name: string;
@@ -45,6 +48,8 @@ interface Prepared {
         kind: string;
         sourceSha256: string;
         seedSha256: string;
+        modelSha256: string;
+        publicModelSha256: string;
         sourceExtendedLimits: number;
         finalExtendedLimits: number;
         expectedModel: unknown;
@@ -71,6 +76,11 @@ let server: ViteDevServer;
 let harness: Harness;
 let prepared: Prepared[];
 let createDraft: (bytes: Uint8Array, options: { profileId: string }) => ModelOutputsDraft;
+type PublicCreator = (
+    bytes: Uint8Array,
+    options: { filename: string; profileId: string; plan: ModelOutputsPlan },
+) => NativeModelNameBytes;
+let createPublicOutput: PublicCreator;
 const options = { profileId: "pocket-elrs-2.12.4" };
 function run(...args: string[]) {
     const result = spawnSync(process.execPath, ["scripts/model-output-verification.mjs", ...args], {
@@ -107,6 +117,9 @@ beforeAll(async () => {
     harness = (await import(modulePath)) as Harness;
     ({ prepared } = await harness.buildOutputCases(server));
     ({ createModelOutputsDraft: createDraft } = await server.ssrLoadModule("/src/features/models/modelOutputs.ts"));
+    ({ createOutputsExportBytes: createPublicOutput } = await server.ssrLoadModule(
+        "/src/features/models/modelOutputsExport.ts",
+    ));
 });
 afterAll(async () => {
     await server?.close();
@@ -124,16 +137,21 @@ describe("Output-only independent test qualification tooling", () => {
         expect(metadata.cases.map((entry: { name: string }) => entry.name)).toEqual(names);
         expect(metadata.warning).toContain("Never deploy");
         expect(metadata.status).toContain("NOT actual Companion");
-        expect(metadata.gate).toContain("No output/collection/source/radio writes");
-        expect(metadata.instructions).toContain("Pocket opening/display");
+        expect(metadata.scope).toContain("No source/radio writes");
+        expect(metadata.scope).toContain("current-collection owners");
+        expect(metadata.scope).toContain("never authenticates origin or hardware");
+        expect(metadata.instructions).toContain("Pocket/Companion opening/display");
         for (const candidate of prepared) {
             const record = metadata.cases.find((entry: { name: string }) => entry.name === candidate.record.name);
             expect(record.expectedModel).toEqual(candidate.expected);
             expect(record.expectedTypedModelSha256).toBe(hash(JSON.stringify(candidate.expected)));
             expect(record.seedSha256).toBe(hash(candidate.seed));
+            expect(record.publicModelSha256).toBe(hash(candidate.publicBytes));
+            expect(record.publicModelSha256).toBe(record.modelSha256);
             expect(record.actualCompanionReexportRequired).toBe(`${record.name}-companion-export.yml`);
             const raw = await readFile(resolve(output, `${record.name}.yml`));
             expect(raw).toEqual(Buffer.from(candidate.bytes));
+            expect(raw).toEqual(Buffer.from(candidate.publicBytes));
             const members = unzipSync(await readFile(resolve(output, `${record.name}.etx`)));
             expect(Object.keys(members)).toEqual(["RADIO/radio.yml", "MODELS/model07.yml"]);
             expect(Buffer.from(members["MODELS/model07.yml"]!)).toEqual(raw);
@@ -173,6 +191,99 @@ describe("Output-only independent test qualification tooling", () => {
                 { channel: 31, kind: "existing" },
             ],
         });
+    });
+
+    it("uses the actual public native creator for all 16 exact-seed complete plans", async () => {
+        const path = "/src/features/models/modelOutputsExport.ts";
+        const load = server.ssrLoadModule.bind(server);
+        const module = await load(path);
+        const creator = vi.fn(createPublicOutput);
+        const loading = vi
+            .spyOn(server, "ssrLoadModule")
+            .mockImplementation((url, options) =>
+                url === path ? Promise.resolve({ ...module, createOutputsExportBytes: creator }) : load(url, options),
+            );
+        try {
+            const rebuilt = (await harness.buildOutputCases(server)).prepared;
+            expect(creator).toHaveBeenCalledTimes(16);
+            for (const [index, candidate] of rebuilt.entries()) {
+                const [seed, input] = creator.mock.calls[index]!;
+                expect(Buffer.from(seed)).toEqual(Buffer.from(candidate.seed));
+                expect(input.filename).toBe("model07.yml");
+                expect(input.profileId).toBe(options.profileId);
+                expect(input.plan).toBe(candidate.plan);
+                expect(Buffer.from(input.plan.originalBytes)).toEqual(Buffer.from(candidate.seed));
+                expect(Buffer.from(candidate.publicBytes)).toEqual(Buffer.from(candidate.bytes));
+                expect(Buffer.from(createPublicOutput(seed, input).bytes)).toEqual(Buffer.from(candidate.bytes));
+            }
+        } finally {
+            loading.mockRestore();
+        }
+    });
+
+    it("fails closed on public creation errors, mismatched bytes and foreign or invalid certificates", async () => {
+        const path = "/src/features/models/modelOutputsExport.ts";
+        const load = server.ssrLoadModule.bind(server);
+        const module = await load(path);
+        for (const [creator, reason] of [
+            [
+                vi.fn<PublicCreator>(() => {
+                    throw new Error("Public creation refused.");
+                }),
+                "Public creation refused.",
+            ],
+            [
+                vi.fn<PublicCreator>((seed, input) => {
+                    const result = createPublicOutput(seed, input);
+                    const bytes = new Uint8Array(result.bytes);
+                    bytes[0] = bytes[0]! ^ 1;
+                    return { ...result, bytes };
+                }),
+                "differs from WHOLE RAM",
+            ],
+        ] as const) {
+            const loading = vi
+                .spyOn(server, "ssrLoadModule")
+                .mockImplementation((url, options) =>
+                    url === path
+                        ? Promise.resolve({ ...module, createOutputsExportBytes: creator })
+                        : load(url, options),
+                );
+            try {
+                await expect(harness.buildOutputCases(server)).rejects.toThrow(reason);
+                expect(creator).toHaveBeenCalledTimes(1);
+            } finally {
+                loading.mockRestore();
+            }
+        }
+        const candidate = item("disable-extended-corrections");
+        const input = { filename: "model07.yml", profileId: options.profileId, plan: candidate.plan };
+        expect(() => createPublicOutput(candidate.original, input)).toThrow();
+        for (const plan of [
+            { ...candidate.plan, profileId: "foreign-profile" },
+            { ...candidate.plan, replacementBytes: candidate.bytes },
+            {
+                ...candidate.plan,
+                changes: candidate.plan.changes.map((change) => ({
+                    ...change,
+                    kind: "materialized",
+                })),
+            },
+            {
+                ...candidate.plan,
+                changes: candidate.plan.changes.map((change) => ({
+                    ...change,
+                    values: { ...change.values, curve: 1 },
+                })),
+            },
+        ]) {
+            expect(() =>
+                createPublicOutput(candidate.seed, {
+                    ...input,
+                    plan: plan as ModelOutputsPlan,
+                }),
+            ).toThrow();
+        }
     });
 
     it("compares every complete model without trusting or regenerating expected.json", async () => {

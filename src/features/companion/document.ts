@@ -19,6 +19,8 @@ import { prepareMixExport } from "../models/modelMixExport";
 import type { MixPlan } from "../models/modelMixes";
 import { prepareMixWorkbenchExport } from "../models/modelMixWorkbenchExport";
 import type { MixWorkbenchPlan } from "../models/modelMixWorkbench";
+import { prepareOutputsExport } from "../models/modelOutputsExport";
+import type { ModelOutputsPlan } from "../models/modelOutputs";
 import { prepareModelNotes } from "../models/modelBundle";
 import type { NotesSelection } from "../models/notesDraft";
 
@@ -263,6 +265,18 @@ export async function prepareMixWorkbenchEtxExport(
 ) {
     const document = await exportModelSource(workspace, file, options.profileId, options.signal);
     const model = await prepareMixWorkbenchExport(file, options);
+    const replacements = new Map<string, Blob>();
+    if (!model.noOp) replacements.set(file.path, model.blob);
+    return finishEtxExport(workspace, document, model, replacements, options.signal);
+}
+
+export async function prepareOutputsEtxExport(
+    workspace: RawWorkspace,
+    file: WorkspaceFile,
+    options: { readonly profileId: string; readonly plan: ModelOutputsPlan; readonly signal?: AbortSignal },
+) {
+    const document = await exportModelSource(workspace, file, options.profileId, options.signal);
+    const model = await prepareOutputsExport(file, options);
     const replacements = new Map<string, Blob>();
     if (!model.noOp) replacements.set(file.path, model.blob);
     return finishEtxExport(workspace, document, model, replacements, options.signal);

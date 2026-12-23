@@ -13,6 +13,8 @@ const corpus = resolve(root, "tests/fixtures/pocket-2.12.4");
 const output = resolve(root, "test-results/c04-outputs");
 const sourceCommit = "def35ad324896b45d6607d4778536b1bc5360d20";
 const policy = "pocket-2.12.4-outputs-complete-pinned-counterparts-v1";
+const scope =
+    "The core engine stages source-bound RAM plans only. Separately qualified complete exact-source plans have offline native, genuine Companion ETX and current-collection owners. No source/radio writes, hardware qualification, calibration, GVar or nonzero/custom curve ownership. Data comparison never authenticates origin or hardware and does not expand ownership.";
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const keys = ["min", "max", "revert", "offset", "ppmCenter", "symetrical", "name", "curve"];
 const pins = {
@@ -280,6 +282,7 @@ export async function buildOutputCases(server) {
     const { createModelOutputsDraft, inspectModelOutputs, MODEL_OUTPUTS_GATE } = await server.ssrLoadModule(
         "/src/features/models/modelOutputs.ts",
     );
+    const { createOutputsExportBytes } = await server.ssrLoadModule("/src/features/models/modelOutputsExport.ts");
     const { POCKET_2_12_4: profile } = await server.ssrLoadModule("/src/domain/edgetx/profile.ts");
     const publicProfile = JSON.parse((await fixture("profile.json")).toString("utf8"));
     if (
@@ -336,6 +339,13 @@ export async function buildOutputCases(server) {
             const view = inspectModelOutputs(bytes, { profileId: profile.id });
             if (!view.qualified || view.rows.some((row) => row.present && !row.editable))
                 throw new Error(`Expected independently eligible complete Output candidate: ${origin}/${item.kind}`);
+            const publicModel = createOutputsExportBytes(seed, {
+                filename: "model07.yml",
+                profileId: profile.id,
+                plan,
+            });
+            if (!Buffer.from(publicModel.bytes).equals(Buffer.from(bytes)))
+                throw new Error(`Complete public native Output differs from WHOLE RAM: ${origin}/${item.kind}`);
             const name = `${origin}-outputs-${item.kind}`;
             const mtime = new Date(1980, 0, 1, 0, 0, 0);
             // Test-only container assembly, not an application Output export writer.
@@ -358,6 +368,8 @@ export async function buildOutputCases(server) {
                 bytes,
                 archive,
                 seed,
+                plan,
+                publicBytes: publicModel.bytes,
                 expected,
                 record: {
                     name,
@@ -374,6 +386,7 @@ export async function buildOutputCases(server) {
                     finalExtendedLimits: expected.extendedLimits,
                     completeFinalPlan: certificate,
                     modelSha256: hash(bytes),
+                    publicModelSha256: hash(publicModel.bytes),
                     radioSha256: hash(radio),
                     archiveSha256: hash(archive),
                     actualCompanionReexportRequired: `${name}-companion-export.yml`,
@@ -417,7 +430,7 @@ async function runVerification(server, directory) {
             }
         }
         console.log(
-            "DATA COMPARISON ONLY. Companion origin is UNVERIFIED. Separate Companion 2.12.4 and Pocket opening/display confirmation and complete-plan review are still required. No Output ownership, hardware evidence or source/radio writes.",
+            `DATA COMPARISON ONLY. Companion origin is UNVERIFIED by this comparator. Separate Pocket/Companion 2.12.4 opening/display evidence and complete-plan review are distinct requirements. ${scope}`,
         );
         return;
     }
@@ -434,8 +447,9 @@ async function runVerification(server, directory) {
                 sourceCommit,
                 sourcePins: pins,
                 warning: "TEST ONLY. Synthetic Output seeds, calibration and identifiers. Never deploy onto a radio.",
-                status: "Generated RAM-only qualification candidates, NOT actual Companion reexports or hardware evidence.",
+                status: "Generated TEST-ONLY RAM/public-native equality cases, NOT actual Companion reexports or hardware evidence.",
                 gate: MODEL_OUTPUTS_GATE,
+                scope,
                 comparisonPolicy: policy,
                 defaultsPolicy:
                     "Independent source-qualified zero initialization; explicit materialization only. Positive final rows have nonzero name/offset, never an all-zero omission exception.",
@@ -449,14 +463,14 @@ async function runVerification(server, directory) {
                     curve: "Only literal 0; signed custom curves and GVars remain unqualified.",
                 },
                 instructions:
-                    "Open all 16 named TEST-ONLY ETX cases offline in Companion 2.12.4. Check CH1/CH32 sparse placement, complete explicit defaults, ASCII names, reversal/subtrim mode, endpoint percentages, subtrim and center, Extended on/off and both atomic disable corrections; check all preserved model data and unchanged radio metadata. Save each exact named model reexport privately outside the repository. Run npm run outputs:compare -- /absolute/path/to/private-exports. It reads only the named bounded files and reconstructs independent expectations, never expected.json. Native cases may match only their whole corresponding Companion case, not hybrids or ignored defaults. Separately confirm Pocket opening/display without restoring these synthetic files or writing a radio. Actual proof and complete-plan review must precede any future application writer.",
+                    "Open all 16 named TEST-ONLY ETX cases offline in Companion 2.12.4. Check CH1/CH32 sparse placement, complete explicit defaults, ASCII names, reversal/subtrim mode, endpoint percentages, subtrim and center, Extended on/off and both atomic disable corrections; check all preserved model data and unchanged radio metadata. Save each exact named model reexport privately outside the repository. Run npm run outputs:compare -- /absolute/path/to/private-exports. It reads only the named bounded files and reconstructs independent expectations, never expected.json. Each fresh case must first reproduce WHOLE RAM through the public native creator using its exact captured seed and complete plan. Native cases may match only their whole corresponding Companion case, not hybrids or ignored defaults. Keep separate Pocket/Companion opening/display confirmation and complete-plan review distinct from data equality. Separately qualified exact-source complete plans have offline/native, genuine ETX and current-collection owners; this tooling never authenticates origin or hardware, expands ownership or authorizes source/radio writes. Never restore these synthetic files onto a radio.",
                 cases: prepared.map((item) => item.record),
             },
             null,
             2,
         ) + "\n",
     );
-    console.log(`Created 16 TEST-ONLY RAM Output cases in ${output}`);
+    console.log(`Created 16 TEST-ONLY RAM/public-native equality Output cases in ${output}`);
     console.log(MODEL_OUTPUTS_GATE);
 }
 

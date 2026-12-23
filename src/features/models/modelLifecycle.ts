@@ -21,6 +21,8 @@ import { prepareMixExport } from "./modelMixExport";
 import type { MixPlan } from "./modelMixes";
 import { prepareMixWorkbenchExport } from "./modelMixWorkbenchExport";
 import type { MixWorkbenchPlan } from "./modelMixWorkbench";
+import { createOutputsExportBytes } from "./modelOutputsExport";
+import type { ModelOutputsPlan } from "./modelOutputs";
 import type { NotesSelection } from "./notesDraft";
 
 export const MODEL_LIFECYCLE_LIMITS = Object.freeze({ slots: POCKET_2_12_4.modelSlots, history: 100 });
@@ -572,6 +574,35 @@ export async function createModelLifecycle(workspace: RawWorkspace, profileId: s
                     workspace: nextWorkspace,
                     models: current().models.map((item) =>
                         item.id === id ? modelRecord(file, model.slot, doc) : item,
+                    ),
+                    activeId: current().activeId,
+                };
+            });
+        },
+        async editOutputs(id: number, options: LifecycleReview & { readonly plan: ModelOutputsPlan }) {
+            if (options.reviewed !== true) throw new Error("Explicit complete Outputs plan review is required.");
+            return command("Apply reviewed complete Outputs plan", options, async () => {
+                const model = selected(id);
+                if (!model.file.data) throw new Error("Missing current collection model bytes.");
+                const bytes = new Uint8Array(await readBlobBytes(model.file.data, options.signal));
+                const candidate = createOutputsExportBytes(bytes, {
+                    filename: model.file.name,
+                    profileId,
+                    plan: options.plan,
+                });
+                checkCaptureCancellation(options.signal);
+                const file = candidate.noOp
+                    ? model.file
+                    : fileWith(model.file, model.file.path, new Blob([candidate.bytes], { type: "application/yaml" }));
+                return {
+                    workspace: workspaceWith(
+                        workspace,
+                        current().workspace.entries.map((entry) => (entry.id === id ? file : entry)),
+                    ),
+                    models: current().models.map((item) =>
+                        item.id === id
+                            ? modelRecord(file, model.slot, qualified(candidate.bytes, profileId, "model"))
+                            : item,
                     ),
                     activeId: current().activeId,
                 };

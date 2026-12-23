@@ -27,6 +27,8 @@ const draftMode = ref<
     "scalar" | "input-lines" | "input-curves" | "input-insertion" | "mixes" | "mix-workbench" | "outputs"
 >();
 const draftGuard = shallowRef<DraftGuardState>();
+const childBusy = ref(false);
+const disabled = computed(() => props.busy || childBusy.value);
 const profileId = ref("");
 const catalogue = shallowRef<ModelCatalogue>();
 const detail = shallowRef<ModelRow>();
@@ -131,8 +133,12 @@ function closeDraft() {
     draftMode.value = undefined;
     updateGuard(undefined);
 }
+function updateBusy(value: boolean) {
+    childBusy.value = value;
+    emit("busy", value);
+}
 function guarded(label: string, action: () => void) {
-    if (props.busy) return;
+    if (disabled.value) return;
     if (draftGuard.value?.dirty) {
         status.value = "Unsaved draft changes require discard review before continuing.";
         emit("requestDiscard", label, action);
@@ -164,14 +170,14 @@ function selectModel(id: number) {
         <p>
             Native YAML candidates in MODELS/ (or individually selected YAML files) are listed read-only. The dedicated
             Companion selector inspects native ETX members; ordinary file selection keeps archives opaque. Qualified
-            models can open separate RAM-only name/timer/Inputs/notes, existing-Mixes or Outputs drafts. Originals
-            remain available in Inventory.
+            models can open separate RAM-only name/timer/Inputs/notes, existing-Mixes or Outputs drafts. Outputs has
+            independently reviewed qualified offline native/Companion output. Originals remain available in Inventory.
         </p>
         <label for="model-profile" class="block font-medium">Model format context</label>
         <select
             id="model-profile"
             :value="profileId"
-            :disabled="busy || loading"
+            :disabled="disabled || loading"
             class="rounded-md border border-default bg-default p-2"
             @change="selectProfile"
         >
@@ -253,7 +259,7 @@ function selectModel(id: number) {
                             </td>
                             <td class="p-2">
                                 <UButton
-                                    :disabled="busy"
+                                    :disabled="disabled"
                                     :aria-label="`Inspect model file ${row.file.path}`"
                                     @click="selectModel(row.file.id)"
                                     >Inspect</UButton
@@ -292,7 +298,7 @@ function selectModel(id: number) {
                 @guard="updateGuard"
                 @close="closeDraft"
                 @request-discard="guarded"
-                @busy="emit('busy', $event)"
+                @busy="updateBusy"
             />
             <UButton
                 v-if="detail.draftEligible && !draftMode && !loading && !companionIssues.length"
@@ -309,7 +315,7 @@ function selectModel(id: number) {
                 @guard="updateGuard"
                 @close="closeDraft"
                 @request-discard="guarded"
-                @busy="emit('busy', $event)"
+                @busy="updateBusy"
             />
             <UButton
                 v-if="detail.draftEligible && !draftMode && !loading && !companionIssues.length"
@@ -326,7 +332,7 @@ function selectModel(id: number) {
                 @guard="updateGuard"
                 @close="closeDraft"
                 @request-discard="guarded"
-                @busy="emit('busy', $event)"
+                @busy="updateBusy"
             />
             <UButton
                 v-if="detail.draftEligible && !draftMode && !loading && !companionIssues.length"
@@ -343,7 +349,7 @@ function selectModel(id: number) {
                 @guard="updateGuard"
                 @close="closeDraft"
                 @request-discard="guarded"
-                @busy="emit('busy', $event)"
+                @busy="updateBusy"
             />
             <UButton
                 v-if="detail.draftEligible && !draftMode && !loading && !companionIssues.length"
@@ -360,7 +366,7 @@ function selectModel(id: number) {
                 @guard="updateGuard"
                 @close="closeDraft"
                 @request-discard="guarded"
-                @busy="emit('busy', $event)"
+                @busy="updateBusy"
             />
             <UButton
                 v-if="detail.draftEligible && !draftMode && !loading && !companionIssues.length"
@@ -377,11 +383,11 @@ function selectModel(id: number) {
                 @guard="updateGuard"
                 @close="closeDraft"
                 @request-discard="guarded"
-                @busy="emit('busy', $event)"
+                @busy="updateBusy"
             />
             <UButton
                 v-if="detail.role === 'model' && detail.file.data && !draftMode && !loading"
-                :disabled="busy"
+                :disabled="disabled"
                 @click="
                     guarded('open Outputs RAM', () => {
                         draftMode = 'outputs';
@@ -399,7 +405,7 @@ function selectModel(id: number) {
                 @guard="updateGuard"
                 @close="closeDraft"
                 @request-discard="guarded"
-                @busy="emit('busy', $event)"
+                @busy="updateBusy"
             />
             <p>
                 Setup is recorded under header/top-level fields; timers use timers, inputs expoData, mixes mixData,

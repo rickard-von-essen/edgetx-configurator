@@ -17,6 +17,7 @@ import type {
     ModelOutputValues,
     ModelOutputsCommand,
     ModelOutputsDraft,
+    ModelOutputsEditorSnapshot,
     ModelOutputsPlan,
     ModelOutputsState,
 } from "./modelOutputs";
@@ -25,7 +26,7 @@ const props = withDefaults(
     defineProps<{ document: NativeDocument; profileId: string | undefined; disabled?: boolean }>(),
     { disabled: false },
 );
-const emit = defineEmits<{ dirty: [value: boolean] }>();
+const emit = defineEmits<{ dirty: [value: boolean]; change: [snapshot: ModelOutputsEditorSnapshot] }>();
 type Field = keyof ModelOutputValues;
 type StagedRow = {
     readonly channel: number;
@@ -67,6 +68,11 @@ const dirty = computed(() => Boolean(state.value?.dirty || pending.value || hasS
 
 watch(dirty, (value) => emit("dirty", value), { immediate: true, flush: "sync" });
 watch(
+    [state, appliedPlan, text, stagedRows, stagedExtended],
+    () => emit("change", { state: state.value, plan: appliedPlan.value, pending: pending.value || hasStaged.value }),
+    { immediate: true, deep: true, flush: "post" },
+);
+watch(
     [selected, text, stagedRows, stagedExtended, state, () => props.disabled],
     () => {
         reviewed.value = false;
@@ -98,10 +104,14 @@ watch(
     },
     { immediate: true, flush: "sync" },
 );
-onBeforeUnmount(() => emit("dirty", false));
+onBeforeUnmount(() => {
+    emit("dirty", false);
+    emit("change", { state: undefined, plan: undefined, pending: false });
+});
 
 function sync(message: string) {
     if (!draft.value) throw new Error("The captured Outputs RAM draft is unavailable.");
+    appliedPlan.value = undefined;
     state.value = draft.value.state();
     appliedPlan.value = state.value.qualified ? draft.value.plan() : undefined;
     errorMessage.value = "";
@@ -250,6 +260,7 @@ function apply() {
         );
         return;
     }
+    let accepted = false;
     try {
         const rows = stagedRows.value.map((item) => {
             const current = state.value?.rows.find((candidate) => candidate.channel === item.channel);
@@ -265,6 +276,7 @@ function apply() {
         const command: ModelOutputsCommand =
             stagedExtended.value === undefined ? { rows } : { rows, extendedLimits: stagedExtended.value };
         const changed = draft.value.apply(command);
+        accepted = true;
         sync(
             changed
                 ? "Applied one complete reviewed atomic Outputs batch to RAM only."
@@ -275,8 +287,9 @@ function apply() {
         reviewed.value = false;
     } catch (error) {
         reject(error instanceof Error ? error.message : "Outputs atomic batch rejected.");
-        status.value =
-            "Entire batch rejected; pending staged values, last valid RAM bytes and history remain unchanged. No flag-only change or clamp.";
+        status.value = accepted
+            ? "RAM batch accepted, but complete applied-plan review failed; no output plan was published. Applied state and staged commands remain visible."
+            : "Entire batch rejected; pending staged values, last valid RAM bytes and history remain unchanged. No flag-only change or clamp.";
     }
 }
 function discardPending() {
@@ -366,10 +379,10 @@ function userMessage(value: string) {
         <h6 class="font-semibold">Outputs (RAM only)</h6>
         <p data-testid="outputs-gate" role="status" aria-label="Outputs qualification gate">{{ MODEL_OUTPUTS_GATE }}</p>
         <p>
-            Source-qualified Pocket ELRS / EdgeTX 2.12.4 only. No source, radio, offline export or collection writer
-            exists. Actual named Companion reexports and separate Pocket opening/display proof are still required. Curve
-            None (native 0) is the only initially supported curve; GV values, unsupported names, custom curves and
-            incomplete rows remain opaque/read-only.
+            Source-qualified Pocket ELRS / EdgeTX 2.12.4 only. This editor changes RAM only; qualified offline output
+            and collection apply require their own complete applied-plan review. No source or radio writes. Curve None
+            (native 0) is the only supported curve; GV values, unsupported names, custom curves and incomplete rows
+            remain opaque/read-only.
         </p>
         <p>Linear subtrim exposes the exact binary native flag; its On/Off polarity is not inferred.</p>
         <p>
@@ -678,7 +691,10 @@ function userMessage(value: string) {
                         </tr>
                     </tbody>
                 </table>
-                <p>No source, radio, offline or collection write is available for this plan.</p>
+                <p>
+                    Offline output and collection apply are reviewed separately; this RAM plan confirms neither saving
+                    nor a destination. No source or radio writes.
+                </p>
             </section>
             <details>
                 <summary>Captured/current Outputs inventory (all 32 channels)</summary>
