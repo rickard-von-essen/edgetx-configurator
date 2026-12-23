@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { unzipSync } from "fflate";
 import { isScalar, parseDocument } from "yaml";
+import { compareModelInputQualification } from "../../src/features/models/modelInputQualification";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const output = resolve(root, "test-results/c03-mixes");
@@ -156,11 +157,13 @@ describe("ten-case test-only Mixes verification tooling", () => {
                 changed(candidates[6]!, ["varioData", "min"], "1"),
                 candidates[7]!,
             ]) {
-                await writeFile(path, bytes);
-                const result = run("--compare", privateExports);
-                expect(result.status, result.text).not.toBe(0);
-                expect(result.text).toContain("native-mixes-rates-source-companion-export.yml");
+                expect(() => compareModelInputQualification(candidate, bytes)).toThrow();
+                expect(() => compareModelInputQualification(candidates[6]!, bytes)).toThrow();
             }
+            await writeFile(path, changed(candidates[6]!, ["mixData", 0, "weight"], "76"));
+            const result = run("--compare", privateExports);
+            expect(result.status, result.text).not.toBe(0);
+            expect(result.text).toContain("native-mixes-rates-source-companion-export.yml");
         } finally {
             await writeFile(path, candidate);
         }
